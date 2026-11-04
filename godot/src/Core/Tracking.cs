@@ -82,10 +82,33 @@ public sealed class Tracking
     // "A" or "An" before a name.
     public static string Article(string name) => "AEIOU".Contains(name[0]) ? "An" : "A";
 
+    // ==== PLAYTEST LOG ==== \\
+    // A balancing aid (Jeremy, Nov 4, after the first playtest), exported beside the journal and never shown in the game:
+    // what the player did and what the garden went through, as the pacing run reports it. Events: every purchase and Hub
+    // level, the game hidden and shown, seedlings from emerging to bloom, every prune, the garden starving and
+    // recovering. Snapshots: the garden as each hour of its age ends (see Garden.SnapshotNow).
+
+    public readonly List<LogEntry> Events = new();
+    public readonly List<Snapshot> Snapshots = new();
+    // The flowers bloomed from seedlings (by part id), so a prune can tell them from wild ones grown passively.
+    public readonly HashSet<int> BloomedIds = new();
+    // Each seedling growing (by part id): when it emerged, the garden's stored power then, and the lowest since.
+    public readonly Dictionary<int, SeedlingWatch> Seedlings = new();
+    // Since when the garden has been starving (its labs low on power), if it is.
+    public double? StarvingSince;
+
+    // Logs a playtest event now.
+    public void Event(string kind, string text) => Events.Add(new LogEntry(Age, kind, text));
+
+    // A part's name with its article, lower case: "a lab", "an Ember".
+    public static string Named(NodeSpec spec) =>
+        $"{Article(spec.Name).ToLowerInvariant()} {(spec.IsWild || spec.Kind == NodeKind.Hub ? spec.Name : spec.Name.ToLowerInvariant())}";
+
     // ==== SAVES ==== \\
 
     public TrackingSave ToSave() => new(Age, new(Grown), Pruned, PassiveBuds, MostParts, History.ToSave(),
-        Journal.ToList(), Firsts.ToList(), MostMainNodes, new(Discovered), new(EndedCount));
+        Journal.ToList(), Firsts.ToList(), MostMainNodes, new(Discovered), new(EndedCount), Events.ToList(),
+        Snapshots.ToList(), BloomedIds.ToList(), new(Seedlings), StarvingSince);
 
     public static Tracking FromSave(TrackingSave? save)
     {
@@ -104,6 +127,12 @@ public sealed class Tracking
         if (save.Discovered != null) foreach (var (kind, age) in save.Discovered) tracking.Discovered[kind] = age;
         else foreach (var kind in save.Grown.Keys.Append(NodeKind.Core)) tracking.Discovered[kind] = 0;
         foreach (var (kind, count) in save.Ended ?? []) tracking.EndedCount[kind] = count;
+        // (The playtest log since Nov 4.)
+        tracking.Events.AddRange(save.Events ?? []);
+        tracking.Snapshots.AddRange(save.Snapshots ?? []);
+        tracking.BloomedIds.UnionWith(save.BloomedIds ?? []);
+        foreach (var (id, watch) in save.Seedlings ?? []) tracking.Seedlings[id] = watch;
+        tracking.StarvingSince = save.StarvingSince;
         return tracking;
     }
 
@@ -152,8 +181,36 @@ public sealed class Tracking
         Row("hub_genes", garden.HubGenes);
         Row("hub_points_earned", garden.HubPointsEarned);
         Row("hub_levels", garden.HubLevelsBought);
+        Row("hub_points_unspent", garden.HubPoints);
+        foreach (var path in garden.HubLevels.Where(l => l.Value > 0).OrderBy(l => l.Key.ToString()))
+            Row($"hub_level_{path.Key.ToString().ToLowerInvariant()}", path.Value);
+        // The wildflowers growing now, by kind.
+        foreach (var kind in garden.Nodes.Where(n => n.Spec.IsWild).GroupBy(n => n.Spec.Kind).OrderBy(g => g.Key.ToString()))
+            Row($"wild_now_{kind.Key.ToString().ToLowerInvariant()}", kind.Count());
         foreach (var kind in Enum.GetValues<NodeKind>())
             if (Grown.TryGetValue(kind, out var count)) Row($"grown_{kind.ToString().ToLowerInvariant()}", count);
+        return csv.ToString();
+    }
+
+    // The playtest log's events, as the journal.
+    public string EventsCsv()
+    {
+        var csv = new StringBuilder("age_hours,day,time,kind,text\n");
+        foreach (var e in Events)
+            csv.Append(Invariant($"{e.Age / 3600:0.####},{DayOf(e.Age)},{ClockOf(e.Age)},{e.Kind},\"{e.Text.Replace("\"", "\"\"")}\"\n"));
+        return csv.ToString();
+    }
+
+    // The playtest log's hourly snapshots.
+    public string SnapshotsCsv()
+    {
+        var csv = new StringBuilder("age_hours,genes,gene_balance,hub_genes,hub_points_unspent,parts,main_parts,stems,stem_cap,"
+            + "generators,generator_cap,labs,groves,core_links,core_link_cap,wild,wild_limit,lab_fill,stored_power,"
+            + "full_gen_per_s,full_drain_per_s\n");
+        foreach (var s in Snapshots)
+            csv.Append(Invariant($"{s.Age / 3600:0.##},{s.Genes:0},{s.Balance:0},{s.HubGenes:0},{s.HubPoints},{s.Parts},{s.MainParts},")
+                + Invariant($"{s.Stems},{s.StemCap},{s.Generators},{s.GeneratorCap},{s.Labs},{s.Groves},{s.CoreLinks},{s.CoreLinkCap},")
+                + Invariant($"{s.Wild},{s.WildLimit},{s.LabFill:0.###},{s.Stored:0},{s.FullGen:0.##},{s.FullDrain:0.##}\n"));
         return csv.ToString();
     }
 
@@ -400,6 +457,22 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
 
 public sealed record HistorySave(List<Sample> Minutes, List<Sample> Hours, List<Sample> Days, Sample Open);
 
+// One playtest log event: when (the garden's age), what sort ("Purchase", "Shown", "Seedling", "Prune", ...), and what.
+public sealed record LogEntry(double Age, string Kind, string Text);
+
+// A seedling growing, for its bloom's line: when it emerged, the garden's stored power then, and the lowest since.
+public sealed record SeedlingWatch(double Since, float Start, float Low);
+
+// The garden as an hour of its age ended: genes, the Hub's, parts, the caps against what's grown (stems and generators
+// grown or forming, their wild stand-ins too), the labs' average fill, stored power, and power gen and drain as if full
+// (drain above gen: overloaded).
+public sealed record Snapshot(double Age, double Genes, double Balance, double HubGenes, int HubPoints, int Parts, int MainParts,
+    int Stems, int StemCap, int Generators, int GeneratorCap, int Labs, int Groves, int CoreLinks, int CoreLinkCap, int Wild,
+    int WildLimit, float LabFill, float Stored, float FullGen, float FullDrain);
+
+// (Events to StarvingSince since Nov 4: the playtest log.)
 public sealed record TrackingSave(double Age, Dictionary<NodeKind, int> Grown, int Pruned, int PassiveBuds, int MostParts,
     HistorySave History, List<JournalEntry> Journal, List<string> Firsts, int MostMainNodes = 0,
-    Dictionary<NodeKind, double>? Discovered = null, Dictionary<NodeKind, int>? Ended = null);
+    Dictionary<NodeKind, double>? Discovered = null, Dictionary<NodeKind, int>? Ended = null, List<LogEntry>? Events = null,
+    List<Snapshot>? Snapshots = null, List<int>? BloomedIds = null, Dictionary<int, SeedlingWatch>? Seedlings = null,
+    double? StarvingSince = null);

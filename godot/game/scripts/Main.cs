@@ -84,6 +84,7 @@ public partial class Main : Node2D
             journalShown = Garden.Tracking.Journal.Count;
             double away = Time.GetUnixTimeFromSystem() - save.LastSeenUnix;
             if (args.TryGetValue("away", out var hours)) away = double.Parse(hours) * 3600;
+            Garden.Tracking.Event("Opened", $"After {Tracking.AgeText(away)} closed");
             awayNote = CatchUp(away * GrowthSpeed);
         }
         else Garden = Garden.New(layout, seed);
@@ -195,8 +196,8 @@ public partial class Main : Node2D
         return note.Any ? note : null;
     }
 
-    // Debug aid (the Developer menu, or --export=PATH): the history, totals and journal as three CSV files, PATH and
-    // beside it PATH-totals.csv and PATH-journal.csv (by default stamped with the time in the user folder's exports).
+    // Debug aid (the Developer menu, or --export=PATH): the history, totals, journal and playtest log as five CSV files,
+    // PATH and beside it PATH-totals.csv, PATH-journal.csv, PATH-events.csv and PATH-hourly.csv (by default stamped with the time in the user folder's exports).
     public void ExportTracking(string? path)
     {
         path ??= $"user://exports/tracking-{DateTime.Now:yyyyMMdd-HHmmss}.csv";
@@ -209,6 +210,8 @@ public partial class Main : Node2D
         System.IO.File.WriteAllText(full, tracking.HistoryCsv());
         System.IO.File.WriteAllText(Beside("-totals"), tracking.TotalsCsv(Garden));
         System.IO.File.WriteAllText(Beside("-journal"), tracking.JournalCsv());
+        System.IO.File.WriteAllText(Beside("-events"), tracking.EventsCsv());
+        System.IO.File.WriteAllText(Beside("-hourly"), tracking.SnapshotsCsv());
         GD.Print($"Tracking exported: {full}");
         Toast($"Exported the history to {full}");
     }
@@ -352,10 +355,12 @@ public partial class Main : Node2D
         {
             if (Garden.Held != null) Garden.LetGo();
             hiddenSinceUnix = now;
+            Garden.Tracking.Event("Hidden", reason);
             Save();
         }
         else if (reason == null && HiddenReason != null)
         {
+            Garden.Tracking.Event("Shown", $"After {Tracking.AgeText(now - hiddenSinceUnix)} hidden ({HiddenReason})");
             var note = CatchUp((now - hiddenSinceUnix) * GrowthSpeed);
             if (note != null && note.Seconds >= AwayNoteSeconds) ShowAwayNote(note);
             if (args.ContainsKey("fpslog")) GD.Print($"SHOWN after {now - hiddenSinceUnix:0.0} s hidden ({HiddenReason}): {string.Join(" ", note?.Lines ?? [])}");
