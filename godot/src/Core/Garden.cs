@@ -218,6 +218,7 @@ public sealed class Garden
             : GrowsWild(node, kind, passive: false, CountKinds());
         node.Growth = 0;
         node.FormingLook = 0;
+        Tracking.Event("Bud", $"Planted {BudText(node, kind)}");
         return true;
     }
 
@@ -228,6 +229,7 @@ public sealed class Garden
     {
         if (node.Spec.IsFruit && node.Parent != null) node = node.Parent;
         if (!node.FormingBud) return false;
+        Tracking.Event("Bud", $"Cancelled {BudText(node, node.Forming!.Value)}");
         node.Forming = null;
         node.Growth = 0;
         node.FormingLook = 0;
@@ -894,7 +896,9 @@ public sealed class Garden
         {
             float stored = StoredPower();
             Tracking.Seedlings[node.Id] = new(Tracking.Age, stored, stored);
-            Tracking.Event("Seedling", node.Evolution is { } waiting ? $"Emerged, taking up {waiting.Name}" : "Emerged");
+            Tracking.Event("Seedling", (node.Evolution is { } waiting ? $"Emerged, taking up {waiting.Name}" : "Emerged")
+                + $" at depth {node.Depth}, {Near(node, n => IsBudOf(n.Spec.Kind, NodeKind.Generator))} generators and {Near(node, IsGeneFlower)} labs"
+                + $" within {LogReach} links; {GardenState()}");
         }
         if (parent != null && !loading) Tracking.Grew(spec, Nodes.Count);
         // A Comet Bloom bursts every kind of blob as it appears.
@@ -1705,7 +1709,7 @@ public sealed class Garden
             return false;
         var evolution = new Evolution { Kind = kind, Level = Taken(kind) + 1, Target = NextTarget, ChosenAt = Tracking.Age };
         Evolved.Add(evolution);
-        Tracking.Event("Seedling", $"Chose {evolution.Name} (target {evolution.Target:#,0} power)");
+        Tracking.Event("Seedling", $"Chose {evolution.Name} (target {evolution.Target:#,0} power); {GardenState()}");
         seedling.Evolution = evolution;
         seedling.Offers = null;
         Tracking.Log(JournalKind.Chosen, $"Evolution chosen: {evolution.Name}");
@@ -2147,10 +2151,40 @@ public sealed class Garden
         Tracking.BloomedIds.Add(flower.Id);
         string text = $"{evolution.Name} bloomed into {Tracking.Named(flower.Spec)}, {Tracking.AgeText(Tracking.Age - evolution.ChosenAt)} after choosing";
         if (Tracking.Seedlings.Remove(seedling.Id, out var watch))
-            text += $" and {Tracking.AgeText(Tracking.Age - watch.Since)} after emerging; stored power fell to {watch.Low:#,0} at its lowest"
-                + $" ({(watch.Start > 0 ? watch.Low / watch.Start : 1):0%} of the {watch.Start:#,0} as it emerged)";
-        Tracking.Event("Seedling", text);
+        {
+            double took = Tracking.Age - watch.Since;
+            text += $" and {Tracking.AgeText(took)} after emerging (drawing {(took > 0 ? evolution.Target / took : 0):0.#}/s on average);"
+                + $" stored power fell to {watch.Low:#,0} at its lowest ({(watch.Start > 0 ? watch.Low / watch.Start : 1):0%} of the"
+                + $" {watch.Start:#,0} as it emerged)";
+        }
+        Tracking.Event("Seedling", $"{text}; {GardenState()}");
     }
+
+    // How many main parts within LogReach links of a seedling are of a sort (for its emerging line).
+    const int LogReach = 3;
+    static int Near(PlantNode node, Func<PlantNode, bool> sort) => Within(node, LogReach).Count(n => n != node && sort(n));
+
+    // The garden now, for a seedling's lines: stored power against what the parts can hold, the labs' fill, and the
+    // genes that reached the core in the last hour.
+    string GardenState()
+    {
+        float stored = 0, store = 0;
+        foreach (var node in Nodes)
+            if (node.HoldsGardenPower)
+            {
+                stored += node.Power;
+                store += node.Store;
+            }
+        var labs = Nodes.Where(IsGeneFlower).ToList();
+        double genes = Tracking.History.Minutes.Where(s => s.Start >= Tracking.Age - History.Hour).Sum(s => s.Genes);
+        return $"stored power {stored:#,0} ({(store > 0 ? stored / store : 0):0%} full), labs at "
+            + $"{(labs.Count == 0 ? 0 : labs.Average(n => n.Fill)):0%}, {genes:#,0} genes in the last hour";
+    }
+
+    // A bud for its line: the kind, the part it forms on and its depth there, and the wildflower it became, if one did.
+    static string BudText(PlantNode node, NodeKind kind) =>
+        $"{Tracking.Named(NodeSpecs.All[kind])} on {Tracking.Named(node.Spec)} (depth {node.Depth + 1})"
+        + (node.Forming is { } forming && forming != kind ? $", growing wild as {Tracking.Named(NodeSpecs.All[forming])}" : "");
 
     // After each economy step: the seedlings' lowest stored power, the garden starving or recovering, and a snapshot as
     // each hour of the garden's age ends.

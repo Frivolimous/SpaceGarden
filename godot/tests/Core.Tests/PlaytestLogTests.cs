@@ -48,6 +48,18 @@ public class PlaytestLogTests
     }
 
     [Fact]
+    public void ThePlayersBudsAreLoggedPlantedAndCancelled()
+    {
+        var (garden, stem, _) = Growing();
+        Assert.True(garden.SproutFrom(stem, NodeKind.Generator));
+        Assert.True(garden.CancelBud(stem));
+        var log = Texts(garden, "Bud");
+        Assert.Equal(2, log.Count);
+        Assert.StartsWith("Planted a generator on a stem (depth 2)", log[0]);
+        Assert.StartsWith("Cancelled ", log[1]);
+    }
+
+    [Fact]
     public void APruneNamesWhatWasCutAndAnUndoIsLogged()
     {
         var (garden, stem, lab) = Growing();
@@ -69,11 +81,13 @@ public class PlaytestLogTests
         garden.FillSeedling(seedling, (float)Tuning.FirstBloom);
         Assert.Equal(1, garden.Blooms);
         var log = Texts(garden, "Seedling");
-        Assert.Equal("Emerged", log[0]);
+        Assert.StartsWith("Emerged at depth 2, 0 generators and 1 labs within 3 links; stored power ", log[0]);
         Assert.StartsWith("Offers: ", log[1]);
         Assert.StartsWith($"Chose {garden.Evolved[0].Name}", log[2]);
         Assert.Contains("bloomed into", log[3]);
         Assert.Contains("stored power fell to", log[3]);
+        Assert.Contains("/s on average", log[3]);
+        Assert.Contains("genes in the last hour", log[2]);
 
         var flower = garden.Nodes.Single(n => garden.Tracking.BloomedIds.Contains(n.Id));
         garden.Prune(flower);
