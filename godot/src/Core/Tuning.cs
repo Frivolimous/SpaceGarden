@@ -110,6 +110,10 @@ public static class Tuning
     // keep making at least this share, so it recovers). A Pulsar's burst ignores it. Not const: the pacing run takes
     // MAKER_FILL to compare.
     public static float MakerSendFill = 0.6f;
+    // On trial (Jeremy, Nov 4): a part sends to a neighbour only while its fill is above
+    // 1 - (1 - the neighbour's fill) * its PowerWeight / the neighbour's (see Garden.Feeds), instead of whenever it's
+    // fuller. Off until chosen; the pacing run takes WEIGHTED=1.
+    public static bool WeightedTransfer;
 
     // Fruit holds power too (the original's powerFruits, FRUIT_THRESHOLD): a part at least FeedFruitFill full feeds its
     // emptiest fruit (at its PowerToFruitPerSecond), so new fruit fill and brighten as they grow in.

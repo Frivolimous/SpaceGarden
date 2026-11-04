@@ -1076,11 +1076,18 @@ public sealed class Garden
         void Consider(PlantNode other)
         {
             float otherFill = FlowFill(other), weighed = otherFill / other.Spec.PowerWeight;
-            if (Math.Min(1, otherFill) >= fill || weighed >= bestWeighed) return;
+            if (!Feeds(node, fill, other, Math.Min(1, otherFill)) || weighed >= bestWeighed) return;
             best = other;
             bestWeighed = weighed;
         }
     }
+
+    // Whether a part this full may send to a neighbour that full: one less full than itself, or with WeightedTransfer
+    // (Jeremy, Nov 4, on trial) only while its fill is above 1 - (1 - the neighbour's fill) * its weight / the
+    // neighbour's: a heavier neighbour takes power from a fuller part sooner, a lighter one later.
+    static bool Feeds(PlantNode node, float fill, PlantNode other, float otherFill) => Tuning.WeightedTransfer
+        ? fill > Math.Max(0, 1 - (1 - otherFill) * node.Spec.PowerWeight / other.Spec.PowerWeight)
+        : otherFill < fill;
 
     // The clump of power a part sends in one transfer: its rate now times the step's length, so the rate holds
     // whatever the step (a longer step sends bigger, rarer clumps).
