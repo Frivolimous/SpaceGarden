@@ -1083,10 +1083,10 @@ public sealed class Garden
     }
 
     // Whether a part this full may send to a neighbour that full: one less full than itself, or with WeightedTransfer
-    // (Jeremy, Nov 4, on trial) only while its fill is above 1 - (1 - the neighbour's fill) * its weight / the
-    // neighbour's: a heavier neighbour takes power from a fuller part sooner, a lighter one later.
+    // (Jeremy, Nov 4, on trial) one less full than 1 - (1 - its own fill) * its weight / the neighbour's: a heavy part
+    // holds on to its power as it runs low, and a heavy neighbour draws power even when a little fuller.
     static bool Feeds(PlantNode node, float fill, PlantNode other, float otherFill) => Tuning.WeightedTransfer
-        ? fill > Math.Max(0, 1 - (1 - otherFill) * node.Spec.PowerWeight / other.Spec.PowerWeight)
+        ? otherFill < Math.Max(0, 1 - (1 - fill) * node.Spec.PowerWeight / other.Spec.PowerWeight)
         : otherFill < fill;
 
     // The clump of power a part sends in one transfer: its rate now times the step's length, so the rate holds
