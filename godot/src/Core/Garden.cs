@@ -1059,11 +1059,13 @@ public sealed class Garden
     // Where a part sends a clump of power this step, if anywhere (the original's attemptTransferPower): once it's
     // fuller than SendFill and has a whole clump to spare, to the neighbour (not fruit) with the lowest fill for its
     // weight among those less full than itself (fills past full count as full; an Ember's counted against its PowerCap,
-    // so it isn't fed past it and sends on what's over it). A part with no transfer rate (a seedling) sends nothing. A
+    // so it isn't fed past it and sends on what's over it). A power maker sends only above Tuning.MakerSendFill. A part with no transfer rate (a seedling) sends nothing. A
     // Pulsar's burst (see EconomyStep) needs only somewhere to go.
     PlantNode? SendTo(PlantNode node, float spare, bool burst = false)
     {
         if (!burst && (FlowFill(node) <= Tuning.SendFill || Clump(node) <= 0 || spare < Clump(node))) return null;
+        // (A maker's clump mustn't take it below its floor.)
+        if (!burst && node.Spec.PowerPerSecond > 0 && node.Power - Clump(node) < PowerCap(node) * Tuning.MakerSendFill) return null;
         float fill = Math.Min(1, FlowFill(node));
         PlantNode? best = null;
         float bestWeighed = float.MaxValue;

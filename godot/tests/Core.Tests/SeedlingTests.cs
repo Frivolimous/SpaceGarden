@@ -282,4 +282,31 @@ public class SeedlingTests
         Assert.Equal(1, second.Level);
         Assert.Equal(1, garden.Taken(EvolutionKind.BuildYourCore));
     }
+
+    [Fact]
+    public void ASeedlingDrainsTheGardenButNotItsMakers()
+    {
+        // Jeremy, Nov 4: a seedling still drains the garden (the puzzle), but the core and generators keep at least
+        // MakerSendFill, so they keep making power and the garden recovers. Here it hangs off the core, which sends
+        // faster than it makes; the generator feeds the core through its stem.
+        var garden = Garden.New(Layout.Radial, 3);
+        garden.PassiveGrowth = false;
+        garden.Capacity = new Capacity(10, 4, 2, Seedlings: 1);
+        var generator = Add(garden, Add(garden, garden.Core, NodeKind.Stem), NodeKind.Generator);
+        var seedling = Add(garden, garden.Core, NodeKind.Seedling);
+        foreach (var n in garden.Nodes) n.Power = n.Store;
+        garden.FillSeedling(seedling, Choice);
+        seedling.Offers = [EvolutionKind.BuildYourCore];
+        Assert.True(garden.Choose(seedling, EvolutionKind.BuildYourCore));
+        seedling.Power = 0;
+        float lowestCore = 1, lowestGenerator = 1;
+        for (int t = 0; t < 1200; t++)
+        {
+            garden.Grow(1);
+            (lowestCore, lowestGenerator) = (Math.Min(lowestCore, garden.Core.Fill), Math.Min(lowestGenerator, generator.Fill));
+        }
+        Assert.True(seedling.Power > 0);
+        Assert.True(lowestCore >= Tuning.MakerSendFill - 0.001f, $"core fell to {lowestCore:0%}");
+        Assert.True(lowestGenerator >= Tuning.MakerSendFill - 0.001f, $"generator fell to {lowestGenerator:0%}");
+    }
 }

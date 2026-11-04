@@ -492,6 +492,7 @@ public class PacingTests
         if (double.TryParse(Environment.GetEnvironmentVariable("HUB_STEP"), out double step)) Tuning.HubPointStep = step;
         if (double.TryParse(Environment.GetEnvironmentVariable("HUB_GROWTH"), out double growth)) Tuning.HubPointGrowth = growth;
         if (double.TryParse(Environment.GetEnvironmentVariable("HUB_POWER"), out double power)) Tuning.HubPointPower = power;
+        if (float.TryParse(Environment.GetEnvironmentVariable("MAKER_FILL"), out float makerFill)) Tuning.MakerSendFill = makerFill;
         // The player (PLAYER: bad, medium or best; see SmartPlayer.Style).
         SmartPlayer.Style = Enum.TryParse<SmartPlayer.PlayStyle>(Environment.GetEnvironmentVariable("PLAYER"), true, out var style)
             ? style : SmartPlayer.PlayStyle.Medium;

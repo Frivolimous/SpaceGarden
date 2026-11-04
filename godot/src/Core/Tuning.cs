@@ -104,6 +104,12 @@ public static class Tuning
     // sends its clump of power to its emptiest neighbour that's less full than itself, emptiest by fill over weight
     // (stems, then the core, count as emptier than they are, so power heads out along the stems).
     public const float SendFill = 0.25f;
+    // A power maker (the core, generators and the wildflowers that make power) keeps itself at least MakerSendFill full:
+    // it sends nothing on below it (Jeremy, Nov 4: a seedling drained the garden, the makers with it, and as they make
+    // power by their fill the garden spiralled down; now the rest of the garden still drains, the puzzle, but the makers
+    // keep making at least this share, so it recovers). A Pulsar's burst ignores it. Not const: the pacing run takes
+    // MAKER_FILL to compare.
+    public static float MakerSendFill = 0.6f;
 
     // Fruit holds power too (the original's powerFruits, FRUIT_THRESHOLD): a part at least FeedFruitFill full feeds its
     // emptiest fruit (at its PowerToFruitPerSecond), so new fruit fill and brighten as they grow in.
