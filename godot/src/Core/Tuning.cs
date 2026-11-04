@@ -100,19 +100,13 @@ public static class Tuning
     // a drain costs its rate times its fill, so nothing ever quite empties. A new part starts empty. A fruit's effect on
     // its part (FlowerPowerFactor, FlowerBonus) is in the fruit's NodeSpec.
 
-    // Power transfer (the original's attemptTransferPower and POWER_THRESHOLD): each step, a part fuller than SendFill
-    // sends its clump of power to its emptiest neighbour that's less full than itself, emptiest by fill over weight
-    // (stems, then the core, count as emptier than they are, so power heads out along the stems).
-    public const float SendFill = 0.25f;
-    // A power maker (the core, generators and the wildflowers that make power) keeps itself at least MakerSendFill full:
-    // it sends nothing on below it (Jeremy, Nov 4: a seedling drained the garden, the makers with it, and as they make
-    // power by their fill the garden spiralled down; now the rest of the garden still drains, the puzzle, but the makers
-    // keep making at least this share, so it recovers). A Pulsar's burst ignores it. Not const: the pacing run takes
-    // MAKER_FILL to compare.
-    public static float MakerSendFill = 0.6f;
-    // On trial (Jeremy, Nov 4): a part sends to a neighbour only while the neighbour's fill is below
-    // 1 - (1 - its own fill) * its PowerWeight / the neighbour's (see Garden.Feeds), instead of whenever it's fuller. Off until chosen; the pacing run takes WEIGHTED=1.
-    public static bool WeightedTransfer;
+    // Power transfer (the original's attemptTransferPower, its POWER_THRESHOLD gone): each step, a part sends its clump of
+    // power to the neighbour emptiest by fill over weight among those it may feed (Jeremy, Nov 4): one less full than
+    // 1 - (1 - its own fill) * its PowerWeight / the neighbour's (see Garden.Feeds). Between equal weights that's any
+    // neighbour less full than itself; a heavy part holds on to its power as it runs low, and a heavy neighbour draws
+    // power even when a little fuller. It replaced a floor (no sending below a quarter full) and, briefly, a guard on the
+    // power makers (none below 60%): a seedling drained the garden, the makers with it, and as they make power by their
+    // fill the garden spiralled down; the generators' weight (1.3) now does the guarding.
 
     // Fruit holds power too (the original's powerFruits, FRUIT_THRESHOLD): a part at least FeedFruitFill full feeds its
     // emptiest fruit (at its PowerToFruitPerSecond), so new fruit fill and brighten as they grow in.

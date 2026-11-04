@@ -284,11 +284,12 @@ public class SeedlingTests
     }
 
     [Fact]
-    public void ASeedlingDrainsTheGardenButNotItsMakers()
+    public void ASeedlingDrainsTheGardenButItsMakersHoldOn()
     {
-        // Jeremy, Nov 4: a seedling still drains the garden (the puzzle), but the core and generators keep at least
-        // MakerSendFill, so they keep making power and the garden recovers. Here it hangs off the core, which sends
-        // faster than it makes; the generator feeds the core through its stem.
+        // Jeremy, Nov 4: a seedling still drains the garden (the puzzle), but the core and generators hold on to their
+        // power by their weight (see Garden.Feeds): the core stops feeding an empty seedling at 1 - 1.2 / 1.5 = 20%, a
+        // generator an empty stem at 1 - 1.1 / 1.3, about 15%, so they keep making power and the garden recovers. Here
+        // the seedling hangs off the core, which sends faster than it makes; the generator feeds the core through its stem.
         var garden = Garden.New(Layout.Radial, 3);
         garden.PassiveGrowth = false;
         garden.Capacity = new Capacity(10, 4, 2, Seedlings: 1);
@@ -306,7 +307,9 @@ public class SeedlingTests
             (lowestCore, lowestGenerator) = (Math.Min(lowestCore, garden.Core.Fill), Math.Min(lowestGenerator, generator.Fill));
         }
         Assert.True(seedling.Power > 0);
-        Assert.True(lowestCore >= Tuning.MakerSendFill - 0.001f, $"core fell to {lowestCore:0%}");
-        Assert.True(lowestGenerator >= Tuning.MakerSendFill - 0.001f, $"generator fell to {lowestGenerator:0%}");
+        static float HoldsAt(NodeKind kind, NodeKind feeding) =>
+            1 - NodeSpecs.All[feeding].PowerWeight / NodeSpecs.All[kind].PowerWeight;
+        Assert.True(lowestCore >= HoldsAt(NodeKind.Core, NodeKind.Seedling) - 0.02f, $"core fell to {lowestCore:0%}");
+        Assert.True(lowestGenerator >= HoldsAt(NodeKind.Generator, NodeKind.Stem) - 0.02f, $"generator fell to {lowestGenerator:0%}");
     }
 }

@@ -934,7 +934,7 @@ public sealed class Garden
     //   - flowers make blobs in proportion to their fill: labs gene blobs, groves growth blobs, each sent off on its
     //     walk as it's made (see SendGenes, SendGrowth);
     //   - every bud forming grows a little on its own, in proportion to its part's fill (see GrowBuds);
-    //   - each part fuller than SendFill sends a clump of power to its emptiest neighbour that's less full than it
+    //   - each part sends a clump of power to its emptiest neighbour among those it may feed (see Feeds), by weight
     //     (see SendTo). Clumps, not a smooth flow, so the fills never settle: they rock around a moving balance, and
     //     a branch far from the sources runs lower (there is no global pool).
     // Nothing checks whether the garden can afford what grows: that's the player's to judge (prune what drains it).
@@ -1057,15 +1057,13 @@ public sealed class Garden
     }
 
     // Where a part sends a clump of power this step, if anywhere (the original's attemptTransferPower): once it's
-    // fuller than SendFill and has a whole clump to spare, to the neighbour (not fruit) with the lowest fill for its
-    // weight among those less full than itself (fills past full count as full; an Ember's counted against its PowerCap,
-    // so it isn't fed past it and sends on what's over it). A power maker sends only above Tuning.MakerSendFill. A part with no transfer rate (a seedling) sends nothing. A
+    // has a whole clump to spare, to the neighbour (not fruit) with the lowest fill for its weight among those it may feed
+    // (see Feeds; fills past full count as full; an Ember's counted against its PowerCap, so it isn't fed past it and
+    // sends on what's over it). A part with no transfer rate (a seedling) sends nothing. A
     // Pulsar's burst (see EconomyStep) needs only somewhere to go.
     PlantNode? SendTo(PlantNode node, float spare, bool burst = false)
     {
-        if (!burst && (FlowFill(node) <= Tuning.SendFill || Clump(node) <= 0 || spare < Clump(node))) return null;
-        // (A maker's clump mustn't take it below its floor.)
-        if (!burst && node.Spec.PowerPerSecond > 0 && node.Power - Clump(node) < PowerCap(node) * Tuning.MakerSendFill) return null;
+        if (!burst && (Clump(node) <= 0 || spare < Clump(node))) return null;
         float fill = Math.Min(1, FlowFill(node));
         PlantNode? best = null;
         float bestWeighed = float.MaxValue;
@@ -1082,12 +1080,11 @@ public sealed class Garden
         }
     }
 
-    // Whether a part this full may send to a neighbour that full: one less full than itself, or with WeightedTransfer
-    // (Jeremy, Nov 4, on trial) one less full than 1 - (1 - its own fill) * its weight / the neighbour's: a heavy part
-    // holds on to its power as it runs low, and a heavy neighbour draws power even when a little fuller.
-    static bool Feeds(PlantNode node, float fill, PlantNode other, float otherFill) => Tuning.WeightedTransfer
-        ? otherFill < Math.Max(0, 1 - (1 - fill) * node.Spec.PowerWeight / other.Spec.PowerWeight)
-        : otherFill < fill;
+    // Whether a part this full may send to a neighbour that full (Jeremy, Nov 4): one less full than
+    // 1 - (1 - its own fill) * its weight / the neighbour's. Between equal weights, any less full than itself; a heavy
+    // part holds on to its power as it runs low, and a heavy neighbour draws power even when a little fuller.
+    static bool Feeds(PlantNode node, float fill, PlantNode other, float otherFill) =>
+        otherFill < 1 - (1 - fill) * node.Spec.PowerWeight / other.Spec.PowerWeight;
 
     // The clump of power a part sends in one transfer: its rate now times the step's length, so the rate holds
     // whatever the step (a longer step sends bigger, rarer clumps).

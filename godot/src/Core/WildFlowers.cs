@@ -100,14 +100,14 @@ static class WildFlowers
             "A generator that continues the branch: 2 links. Takes a wildflower and a generator slot.", "Generator with 2 links.") with
         {
             MaxLinks = 2, Fruit = NodeKind.Berry,
-            PowerStore = 200, PowerPerSecond = 14, PowerWeight = 1.1f, PowerTransferPerSecond = 42, // (Nov 4, the balance test: was 12)
+            PowerStore = 200, PowerPerSecond = 14, PowerWeight = 1.3f, PowerTransferPerSecond = 42, // (Nov 4, the balance test: was 12; weight 1.1 before)
         };
         yield return Wild(generator, NodeKind.Ember, "Ember", Shape.Flame, 0xF0BE50, WildUnlock.Start,
             "Starts with a high power gen that fades over 24h. Takes a wildflower and a generator slot.",
             "Powerful, but burns out after 24h.") with
         {
             LifeSeconds = Tuning.EmberLifeSeconds, Dims = true, Fruit = null, MaxFruits = 0,
-            PowerStore = 200, PowerPerSecond = 36, PowerWeight = 1, PowerTransferPerSecond = 54, // (Nov 4, the balance test: was 30)
+            PowerStore = 200, PowerPerSecond = 36, PowerWeight = 1.3f, PowerTransferPerSecond = 54, // (Nov 4, the balance test: was 30; weight 1 before)
         };
 
         // The grove kinds. A growth blob of BlobValue 2 carries 0.2 growth, twice a grove's.
