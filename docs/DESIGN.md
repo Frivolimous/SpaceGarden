@@ -168,7 +168,7 @@ Implemented in step 1.
 
 - **Wall-clock driven.** Growth advances by real elapsed time, not frames.
 - **Low-power idle.** When nothing is being touched or moving, rendering drops to the idle frame rate.
-- **Catch-up on return.** The save stores when the garden was last seen; on launch the elapsed time is simulated without drawing, capped at **72 hours** (`Tuning.CatchUpCapSeconds`, to be tuned). Time hidden behind a lock screen or full-screen app is caught up the same way when the garden shows again.
+- **Catch-up on return.** The save stores when the garden was last seen; on launch the elapsed time is simulated without drawing, capped at **72 hours** (`Tuning.CatchUpCapSeconds`, to be tuned). Time hidden behind a lock screen or full-screen app is caught up the same way when the garden shows again. So is time the computer slept with the garden showing: a jump of over a minute in the clock between two visibility checks counts as time away, caught up on waking (or folded into the hidden spell, when it wakes to the lock screen). (Playtest 2: a night asleep was lost.)
 - **Absence never hurts.** Catch-up can't destroy nodes (bar a wild flower whose own life cycle ends it, such as Ember; see Wild flowers); the worst case is an overloaded garden running low, which the player fixes by pruning.
 - **While you were away** (step 4): on return, a short note says what changed (new growth, power dips, and in step 5 seedlings bloomed, new wild flowers, Hub points and burned-out Embers), drawn from the tracking and the Almanac. The old "unlocks reached" went with the unlock track; since 5b it lists shaping tools gained from the garden's size.
 
