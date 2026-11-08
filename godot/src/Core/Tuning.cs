@@ -272,6 +272,8 @@ public static class Tuning
     // The three upgrade tracks (DESIGN.md, Upgrade tracks): genes from the balance buy each track's next upgrade, in
     // order. Placeholders for playtesting (Jeremy's balance pass, Nov 1: dearer overall than 5b's, the early steps
     // most; all three again, Nov 3-4: dearer from the middle, to meet the rebalanced wild flowers and evolutions).
+    // Generators, Nov 8 (after playtest 2: cheap in a power-surplus build and a power-short one alike): from the
+    // third, about twice the stem a garden buys beside it (3 stems a generator), so a generator is saved up for.
     // Stems and generators each raise their cap by 1 (to 47 stems and 44 generators); the core's track is its own
     // list, the Hub ninth. Past these each track ends, as long-term pacing isn't designed yet.
     public static readonly double[] StemCosts =
@@ -284,10 +286,10 @@ public static class Tuning
 
     public static readonly double[] GeneratorCosts =
     [
-        1_000, 2_000, 8_000, 11_000, 15_000, 20_000, 31_000, 55_000, 90_000, 138_000, 200_000, 278_000, 375_000, 535_000,
-        682_000, 737_000, 797_000, 862_000, 932_000, 1_003_000, 1_075_000, 1_148_000, 1_222_000, 1_297_000, 1_373_000,
-        1_450_000, 1_528_000, 1_607_000, 1_687_000, 1_768_000, 1_850_000, 1_933_000, 2_017_000, 2_102_000, 2_188_000,
-        2_275_000, 2_363_000, 2_452_000, 2_542_000, 2_633_000, 2_725_000, 2_818_000, 2_912_000,
+        1_000, 2_500, 12_000, 21_000, 32_000, 62_000, 110_000, 180_000, 275_000, 400_000, 556_000, 750_000, 983_000,
+        1_360_000, 1_500_000, 1_621_000, 1_753_000, 1_896_000, 2_050_000, 2_207_000, 2_365_000, 2_526_000, 2_688_000,
+        2_853_000, 3_021_000, 3_190_000, 3_362_000, 3_535_000, 3_711_000, 3_890_000, 4_070_000, 4_253_000, 4_437_000,
+        4_624_000, 4_814_000, 5_005_000, 5_199_000, 5_394_000, 5_592_000, 5_793_000, 5_995_000, 6_200_000, 6_406_000,
     ];
 
     public static readonly (UpgradeKind Kind, double Cost)[] CoreCosts =
