@@ -557,7 +557,7 @@ The genes reaching the core are limited by delivery (gene motes wandering to two
 
 ## Crawlers
 
-Crawlers aren't developed until after the public beta (step 7+). When they arrive, they should feel like the garden coming alive. When they unlock in a garden's life is a placeholder until then. Starting assumption: around week two of a garden's life, after the Hub (moved from week one in step 5), to be confirmed in step 7.
+Crawlers aren't developed until after the public beta (step 7+). When they arrive, they should feel like the garden coming alive. **They unlock from the core track** (Jeremy, Nov 8, after playtest 2): the step after the 11th (the wild flower slot at 250,000), where the Seedling slot at 682,000 sits now, becomes **Home Node**, which plants the crawlers' home and so unlocks them. Playtest 2 showed why there: by then (day 3.5 for Jeremy, later for a newcomer) the paths of the Hub that fit a garden's build are bought and the track's next steps are far off, so the garden's own goals run out. Crawlers arrive as the next thing to do, keyed to the garden's progress rather than a date (the earlier assumption was around week two). Until step 7 the slot stays as it is.
 
 - They start simple, keeping the original's traits: a home node, preferences, autonomous behaviour.
 - They eat fruit. A fruit is either a modifier on its node or food for a crawler, so eating a leaf removes the stem's bonus until it regrows.
