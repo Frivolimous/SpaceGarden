@@ -72,7 +72,7 @@ public static class SmartPlayer
         Hub(garden);
         while (BudSided(garden, NodeKind.Stem)) { }
         BalanceGenes(garden);
-        while (Spare(garden) >= -NodeSpecs.All[NodeKind.Lab].PowerPerSecond + Reserve && FreeLinks(garden) > 1
+        while (Spare(garden) >= -NodeSpecs.All[NodeKind.Lab].PowerPerSecond + Reserve && LabFill(garden) >= 0.5f && FreeLinks(garden) > 1
             && BudSided(garden, NodeKind.Lab)) { }
         while (Bud(garden, NodeKind.Generator, nearFirst: false, hungriest: true)) { }
         // (Grove buds forming count: they come out within minutes, and the player doesn't start one on every free link.)
@@ -254,8 +254,10 @@ public static class SmartPlayer
     {
         while (true)
         {
-            bool shortOfPower = Spare(garden) < -NodeSpecs.All[NodeKind.Lab].PowerPerSecond + Reserve
-                && Count(garden, NodeKind.Generator) >= garden.Capacity.Generators;
+            // (Or its labs run under half full whatever the full-power sums say: Nov 9, gardens balanced on paper sat
+            // at a quarter full and never saved for a generator.)
+            bool shortOfPower = (Spare(garden) < -NodeSpecs.All[NodeKind.Lab].PowerPerSecond + Reserve || LabFill(garden) < 0.5f)
+                && InSlots(garden, NodeKind.Generator) >= garden.Capacity.Generators;
             var core = garden.Next(Track.Core);
             var next = shortOfPower && garden.Next(Track.Generators) is { } generator ? generator
                 : core != null && garden.Next(Track.Stems) is { } stem && core.Cost <= 2 * stem.Cost ? core
@@ -305,10 +307,18 @@ public static class SmartPlayer
             garden.Prune(flower);
     }
 
-    static bool NeedsRoom(Garden garden, NodeKind kind, int cap) => Count(garden, kind) < cap
+    static bool NeedsRoom(Garden garden, NodeKind kind, int cap) => InSlots(garden, kind) < cap
         && !garden.Nodes.Any(n => !n.Spec.IsFruit && n.Parent != null && garden.CanSproutFrom(n, kind));
 
     static int Count(Garden garden, NodeKind kind) => garden.Nodes.Count(n => n.Spec.Kind == kind);
+    // How full the gene makers are, on average (1 with none).
+    static float LabFill(Garden garden) => garden.Nodes.Where(n => n.Spec.Sends == BlobKind.Genes).Select(n => n.Fill)
+        .DefaultIfEmpty(1).Average();
+    // The stem or generator slots taken: the kind's parts, the wild ones standing in for it (a Twin Star or Pulsar takes a
+    // generator's), and its buds forming. (Nov 9: counting plain generators alone, a garden with a Twin Star was never
+    // "short of power" with its cap full, so it never saved for the next one.)
+    static int InSlots(Garden garden, NodeKind kind) => garden.Nodes.Count(n => Garden.SlotOf(n.Spec.Kind) == kind)
+        + garden.Nodes.Count(n => n.FormingBud && Garden.SlotOf(n.Forming!.Value) == kind);
     static bool Forming(Garden garden, NodeKind kind) => garden.Nodes.Any(n => n.Forming == kind);
 
     // What the garden would make at full power, less what all its parts would cost: below 0 it's overloaded, and
