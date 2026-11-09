@@ -154,7 +154,14 @@ public partial class Card : PanelContainer
         else if (spec.PowerPerSecond < 0) Line(ref used, $"Drain: {stats.Upkeep * speed:0}/s{sends}");
         else if (sends != "") Line(ref used, $"Sends: {stats.Sends * speed:0}/s");
         if (spec.Sends == BlobKind.Growth) Line(ref used, $"Growth: {stats.GrowthBlobsPerHour / 60 * speed:0}/min");
-        if (spec.Sends == BlobKind.Genes) Line(ref used, $"Genes: {stats.GenesPerHour / 60 * speed:0}/min");
+        if (spec.Sends == BlobKind.Genes)
+        {
+            Line(ref used, $"Genes: {stats.GenesPerHour / 60 * speed:0}/min");
+            // How many of its gene motes find the core (and a Hub), from where it stands (Jeremy, Nov 9: the legibility
+            // audit's biggest placement lever, made visible). Its odds, as the garden's gene rate counts them.
+            var (core, hub) = GardenStats.GeneReaches(garden, node);
+            Line(ref used, $"Reaching the core: {core:0%}" + (hub >= 0.005 ? $", the Hub: {hub:0%}" : ""));
+        }
         if (stats.Links >= 2) Line(ref used, $"Links: {stats.Links} / {stats.MaxLinks}");
         // A seedling's evolution, once chosen (its Power line is its progress: its store is the evolution's target).
         if (stats.Evolution is { } evolution)

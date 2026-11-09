@@ -512,7 +512,7 @@ The genes reaching the core are limited by delivery (gene motes wandering to two
 | Stem | +20% transfer | Stem max power +150 (Nov 3; was buds self-growing twice as fast) | Stem cap +2 |
 | Generator | +20% power | Power transfer ×1.5 | Output ranges 50–100% with stored power, instead of 0–100% |
 | Grove | +20% growth | +1 berry slot | +2 berry slots |
-| Lab | +20% genes and drain (Nov 8) | Gene blobs that fade give 25% of their genes to the core, every gene blob from any source (Nov 3) | The same, 50% |
+| Lab | +20% genes and drain (Nov 8) | Gene blobs that fade give 25% of their genes to the core, every gene blob from any source (Nov 3); the panel says "Faded motes give the core 25%" (Nov 9, to fit its row) | The same, 50% |
 
 | Wild flower | Per level | Level 3 milestone |
 | --- | --- | --- |
@@ -599,7 +599,7 @@ Step 3b, revised in step 3d (Jeremy's decisions, Oct 29). The plant is stupid an
 | Stem | Power, Drain X/s (sends Y/s), Connections |
 | Generator | Power, Gen X/s (sends Y/s) |
 | Grove | Power, Drain X/s, Growth X/min |
-| Lab | Power, Drain X/s, Genes X/min |
+| Lab | Power, Drain X/s, Genes X/min, Reaching the core: X% (and ", the Hub: X%" while a Hub catches some; Jeremy, Nov 9: the odds its gene motes find each, from where it stands, the placement lever made visible) |
 
 - **Power** is held against its store. **Sends** is how fast it sends power on now (its transfer rate times its fill, up to full, since Nov 3), beside Gen or Drain on every power maker and every part that can have 2 or more links (a stem, the core, the inline wild flowers; Oct 31).
 - **Growth** (growth blobs a minute) and **Genes** (genes a minute) are what the flower makes, not what arrives: many of a far lab's genes never find the core.

@@ -104,8 +104,8 @@ public static class Hubs
                 new HubMilestone(3, "+1 fruit slot") { Fruits = 1 },
                 new HubMilestone(5, "+2 fruit slots") { Fruits = 2 }),
             Path(lab, Basic, "+20% genes and drain", [new(lab, HubAxis.Blobs, 0.2f), new(lab, HubAxis.Upkeep, 0.2f)],
-                new HubMilestone(3, $"Gene motes that fade give {Tuning.HubFadedGenes3:0%} of their genes to the core"),
-                new HubMilestone(5, $"Gene motes that fade give {Tuning.HubFadedGenes5:0%} of their genes to the core")),
+                new HubMilestone(3, $"Faded motes give the core {Tuning.HubFadedGenes3:0%}"),
+                new HubMilestone(5, $"Faded motes give the core {Tuning.HubFadedGenes5:0%}")),
 
             Path(NodeKind.Amplifier, Short, "+10% chance to double a mote's value; core +20% power gen",
                 CorePower(NodeKind.Amplifier, HubAxis.Chance, 0.1f),
