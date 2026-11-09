@@ -273,6 +273,9 @@ public static class Tuning
     // The three upgrade tracks (DESIGN.md, Upgrade tracks): genes from the balance buy each track's next upgrade, in
     // order. Placeholders for playtesting (Jeremy's balance pass, Nov 1: dearer overall than 5b's, the early steps
     // most; all three again, Nov 3-4: dearer from the middle, to meet the rebalanced wild flowers and evolutions).
+    // Stems 7-16 and the core track from its 4th step, Nov 9 (after playtest 2: day 1 had 23 upgrades in 18 hours):
+    // dearer, the ramp starting after the opening (the first six stems, and the core's first three, which bring in a
+    // wild flower, a core link and a seedling one by one, stay as they were); stems one more at the end to keep 43.
     // Generators, Nov 8 (after playtest 2: cheap in a power-surplus build and a power-short one alike): from the
     // third, easing up to twice the stem a garden buys beside it (3 stems a generator) by the sixth, so a generator
     // is saved up for (Jeremy's first ten).
@@ -280,10 +283,10 @@ public static class Tuning
     // list, the Hub ninth. Past these each track ends, as long-term pacing isn't designed yet.
     public static readonly double[] StemCosts =
     [
-        100, 150, 250, 450, 750, 1_150, 3_000, 4_500, 6_000, 7_500, 9_000, 10_500, 12_350, 14_000, 15_850, 20_100, 25_200,
+        100, 150, 250, 450, 750, 1_150, 6_000, 8_000, 10_000, 12_000, 14_000, 16_500, 19_000, 22_000, 25_000, 28_000,
         31_200, 38_200, 46_250, 55_400, 65_750, 77_350, 90_300, 104_650, 120_450, 137_800, 156_750, 177_400, 199_800,
         224_000, 250_100, 278_150, 308_250, 340_450, 374_800, 411_400, 450_300, 491_600, 535_350, 581_600, 630_450,
-        681_950,
+        681_950, 735_000,
     ];
 
     public static readonly double[] GeneratorCosts =
@@ -299,11 +302,11 @@ public static class Tuning
         (UpgradeKind.WildFlower, 1_500),
         (UpgradeKind.CoreLink, 2_500),
         (UpgradeKind.Seedling, 3_500),
-        (UpgradeKind.WildFlower, 6_000),
-        (UpgradeKind.Seedling, 10_000),
-        (UpgradeKind.WildFlower, 16_000),
-        (UpgradeKind.Seedling, 31_000),
-        (UpgradeKind.WildFlower, 46_000),
+        (UpgradeKind.WildFlower, 8_000),
+        (UpgradeKind.Seedling, 14_000),
+        (UpgradeKind.WildFlower, 22_000),
+        (UpgradeKind.Seedling, 34_000),
+        (UpgradeKind.WildFlower, 48_000),
         (UpgradeKind.Hub, 56_000),
         (UpgradeKind.Seedling, 138_000),
         (UpgradeKind.WildFlower, 250_000),

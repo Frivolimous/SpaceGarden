@@ -355,20 +355,22 @@ Nothing resets: every upgrade applies immediately and permanently. Step 5 (Oct 3
 
 **Genes are spent.** Labs' gene blobs still end at the core, which adds them to the garden's gene balance. (5a: `Garden.GeneBalance`, beside `Garden.Genes`, the genes earned over the garden's life, which never drop; spending takes from the balance alone. 5b replaced the old unlock track, which counted genes earned.) The core menu's **Research** slot opens a panel with three columns (Stems, Generators, Core), each showing **only its next upgrade and its cost**. An affordable upgrade rings the core and dots the Research slot (see Alerts, under Information display). A new garden starts with the core at 1 link, 4 stems, 1 generator, no seedling slot and 1 Gravity Pot (the starting slot dropped in the balance pass, Nov 1: a holdover from testing).
 
-- **Stems (+1 cap each):** 100, 150, 250, 450, 750, 1,150, 3,000, 4,500, 6,000, 7,500, 9,000, 10,500, 12,350, 14,000, 15,850, 20,100, 25,200, 31,200, 38,200, 46,250, 55,400, 65,750, 77,350, 90,300, 104,650, 120,450, 137,800, 156,750, 177,400, 199,800, 224,000, 250,100, 278,150, 308,250, 340,450, 374,800, 411,400, 450,300, 491,600, 535,350, 581,600, 630,450, 681,950 (43 upgrades, to 47 stems; Jeremy, Nov 4: the first 13 as Nov 1's, then dearer, to 681,950 from 508,050).
+- **Stems (+1 cap each):** 100, 150, 250, 450, 750, 1,150, 6,000, 8,000, 10,000, 12,000, 14,000, 16,500, 19,000, 22,000, 25,000, 28,000, 31,200, 38,200, 46,250, 55,400, 65,750, 77,350, 90,300, 104,650, 120,450, 137,800, 156,750, 177,400, 199,800, 224,000, 250,100, 278,150, 308,250, 340,450, 374,800, 411,400, 450,300, 491,600, 535,350, 581,600, 630,450, 681,950, 735,000 (43 upgrades, to 47 stems). Jeremy, Nov 9, after playtest 2 (23 upgrades on day 1, in 18 hours): the first six kept for the opening, then 7-16 dearer (they were 3,000 … 20,100, 25,200), the rest as Nov 4's with one more at the end. Nov 4: the first 13 as Nov 1's, then dearer, to 681,950 from 508,050.
 - **Generators (+1 cap each):** 1,000, 2,000, 10,000, 20,000, 32,000, 62,000, 110,000, 180,000, 275,000, 400,000 (Jeremy's, Nov 9), 556,000, 750,000, 983,000, 1,360,000, then Nov 4's later steps ×2.2 (1,500,000 … 6,406,000; 43 upgrades, to 44 generators). Jeremy, Nov 8, after playtest 2: generators felt cheap in both a power-surplus and a power-short build (the next one always under an hour's genes away), so from the third each eases up to about twice the stem a garden buys beside it by the sixth, at 3 stems a generator (it was 0.56–0.95× from the fifth). Was Nov 4's 1,000, 2,000, 8,000, 11,000, 15,000, 20,000, 31,000, 55,000 … 2,912,000, and Nov 1's 1,000, 2,000, 3,000, 5,000, 9,000 … 2,515,000. In the 7-day pacing run, paired (16 seeds, wild kinds, offers and picks on their own dice, so both runs see the same ones) against Nov 4's: genes by day 5 unchanged (medium 396k, 395k before); by day 7 medium 583k (was 684k, −15%; per seed 0.55–1.16×, better in 5 of 16), best 670k (824k, −19%; better in 2 of 16); the Hub mean day 6.2 and 6.4 (6.0, 5.7), not reached by day 7 in 1 and 2 of 16 gardens. The best player then runs overloaded 13–21 hours a day on days 3–6: it doesn't save up for a generator (to fix in the sim). Unpaired 8-seed runs first tried twice the stem from the third and 1.5 times; they were too noisy to rank. The full lists are in `Tuning` (Research).
 - **Core**, in order:
+
+(Jeremy, Nov 9: the first three, which bring in a wild flower, a core link and a seedling one after another for a new player, stay as they were; the ramp starts after them.)
 
 | Upgrade | Cost |
 | --- | --- |
 | Wild flower limit +1 | 1,500 |
 | Core link +1 | 2,500 |
 | Seedling slot +1 | 3,500 |
-| Wild flower limit +1 | 6,000 |
-| Seedling slot +1 | 10,000 |
-| Wild flower limit +1 | 16,000 |
-| Seedling slot +1 | 31,000 |
-| Wild flower limit +1 | 46,000 |
+| Wild flower limit +1 | 8,000 (Nov 9: was 6,000) |
+| Seedling slot +1 | 14,000 (was 10,000) |
+| Wild flower limit +1 | 22,000 (was 16,000) |
+| Seedling slot +1 | 34,000 (was 31,000) |
+| Wild flower limit +1 | 48,000 (was 46,000) |
 | Hub | 56,000 (Nov 4: was 66,000) |
 | Seedling slot +1, then wild flower limit +1, by turns | 138,000, 250,000, 682,000, 823,000, 974,000, 1,135,000, 1,306,000, 1,487,000, 1,678,000, 1,879,000, 2,090,000, then each step about 10,000 wider than the last, to 9,703,000 |
 

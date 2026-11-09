@@ -46,8 +46,8 @@ public class ResearchTests
         var stems = BuyAll(garden, Track.Stems);
         Assert.Equal(43, stems.Count);
         Assert.Equal([100, 150, 250, 450, 750], stems.Take(5).Select(u => u.Cost));
-        Assert.Equal(681_950, stems[^1].Cost);
-        Assert.Equal(6_970_000 + 20_550, stems.Sum(u => u.Cost)); // (Nov 4: stems 7-14 dearer, so day 1 ends at 10)
+        Assert.Equal(735_000, stems[^1].Cost);
+        Assert.Equal(7_758_050, stems.Sum(u => u.Cost)); // (Nov 9: stems 7-16 dearer, and one more at the end)
         Assert.All(stems, u => Assert.Equal(UpgradeKind.Stem, u.Kind));
         Assert.Equal(47, garden.Capacity.Stems);
 
@@ -66,10 +66,10 @@ public class ResearchTests
         var garden = NewGarden();
         var core = BuyAll(garden, Track.Core);
         Assert.Equal([(UpgradeKind.WildFlower, 1_500.0), (UpgradeKind.CoreLink, 2_500), (UpgradeKind.Seedling, 3_500),
-                (UpgradeKind.WildFlower, 6_000), (UpgradeKind.Seedling, 10_000), (UpgradeKind.WildFlower, 16_000),
-                (UpgradeKind.Seedling, 31_000), (UpgradeKind.WildFlower, 46_000), (UpgradeKind.Hub, 56_000)],
+                (UpgradeKind.WildFlower, 8_000), (UpgradeKind.Seedling, 14_000), (UpgradeKind.WildFlower, 22_000),
+                (UpgradeKind.Seedling, 34_000), (UpgradeKind.WildFlower, 48_000), (UpgradeKind.Hub, 56_000)],
             core.Take(9).Select(u => (u.Kind, u.Cost)));
-        Assert.Equal(172_500, core.Take(9).Sum(u => u.Cost)); // the core to the Hub
+        Assert.Equal(189_500, core.Take(9).Sum(u => u.Cost)); // the core to the Hub (Nov 9: 172,500 before)
         // After the core link, seedling slots and the wild flower limit by turns (the Hub in among them), each dearer
         // than the last.
         var rest = core.Skip(2).Where(u => u.Kind != UpgradeKind.Hub).ToList();
