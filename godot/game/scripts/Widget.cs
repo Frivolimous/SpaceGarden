@@ -1040,6 +1040,14 @@ public partial class Widget : Node
             SetResearch(true);
             if (shown == "hint") research.Hinting = Track.Stems; // as if the pointer were on its (i)
         }
+        // As if the biggest branch off a stem were tapped and Prune picked once: the prune's question showing.
+        if (Value("askprune") != null && Garden.Nodes.Where(n => n.Parent is { } p && p != Garden.Core && !n.Spec.IsFruit)
+                .MaxBy(PartsIn) is { } branch)
+        {
+            Tap(branch);
+            devTapped = true;
+            Use(Tool.Prune);
+        }
         // As if the Hub were tapped and its upgrades button pressed: its card, toolbar and panel.
         if (Value("hubpanel") != null && Garden.Hub is { } hub)
         {
