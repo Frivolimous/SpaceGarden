@@ -278,7 +278,8 @@ public static class Tuning
     // wild flower, a core link and a seedling one by one, stay as they were); stems one more at the end to keep 43.
     // Generators, Nov 8 (after playtest 2: cheap in a power-surplus build and a power-short one alike): from the
     // third, easing up to twice the stem a garden buys beside it (3 stems a generator) by the sixth, so a generator
-    // is saved up for (Jeremy's first ten).
+    // is saved up for (Jeremy's first ten). Nov 9, with stems 7-16 dearer: each the same times the stem beside it
+    // as before (17,000 for the third against stem 9's 10,000), so the ratio holds.
     // Stems and generators each raise their cap by 1 (to 47 stems and 44 generators); the core's track is its own
     // list, the Hub ninth. Past these each track ends, as long-term pacing isn't designed yet.
     public static readonly double[] StemCosts =
@@ -291,10 +292,10 @@ public static class Tuning
 
     public static readonly double[] GeneratorCosts =
     [
-        1_000, 2_000, 10_000, 20_000, 32_000, 62_000, 110_000, 180_000, 275_000, 400_000, 556_000, 750_000, 983_000,
-        1_360_000, 1_500_000, 1_621_000, 1_753_000, 1_896_000, 2_050_000, 2_207_000, 2_365_000, 2_526_000, 2_688_000,
-        2_853_000, 3_021_000, 3_190_000, 3_362_000, 3_535_000, 3_711_000, 3_890_000, 4_070_000, 4_253_000, 4_437_000,
-        4_624_000, 4_814_000, 5_005_000, 5_199_000, 5_394_000, 5_592_000, 5_793_000, 5_995_000, 6_200_000, 6_406_000,
+        1_000, 2_000, 17_000, 31_000, 50_000, 76_000, 131_000, 209_000, 313_000, 448_000, 616_000, 823_000, 1_070_000,
+        1_471_000, 1_623_000, 1_753_000, 1_896_000, 2_051_000, 2_217_000, 2_387_000, 2_558_000, 2_732_000, 2_908_000,
+        3_086_000, 3_268_000, 3_451_000, 3_637_000, 3_824_000, 4_014_000, 4_208_000, 4_402_000, 4_600_000, 4_799_000,
+        5_002_000, 5_207_000, 5_414_000, 5_624_000, 5_835_000, 6_049_000, 6_266_000, 6_485_000, 6_706_000, 6_929_000,
     ];
 
     public static readonly (UpgradeKind Kind, double Cost)[] CoreCosts =
