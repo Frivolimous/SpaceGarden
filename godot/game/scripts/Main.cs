@@ -46,6 +46,7 @@ public partial class Main : Node2D
 
     readonly Dictionary<string, string> args = new();
     Widget widget = null!;
+    public Widget Widget => widget; // (the dev screenshots' resize)
     double saveTimer = SaveEverySeconds;
     int journalShown; // how much of the journal the notes have looked through, for shaping tools gained
     Layout layout = Layout.Radial;

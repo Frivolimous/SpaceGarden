@@ -206,18 +206,17 @@ public partial class Widget : Node
         }
     }
 
-    // Changes the scale (by change), keeping things' distance from the screen's edges (Jeremy, Nov 3): each shaping tool
-    // stays where it is on the screen, the parts tied to tools lock onto them, or with none tied the core stays where it
-    // is; the rest of the plant follows the anchored part nearest it.
+    // Changes the scale (by change) round the screen corner nearest the core (Jeremy, Nov 9): that corner stays put and
+    // every distance from it grows or shrinks by the change, the core's, the parts' and the tools' alike; grown, what
+    // ends up off the screen is pulled back onto it (Garden.Rescale).
     void Rescale(Action change)
     {
-        // Each shaping tool, and the core, keep their place on the screen, so their distance from its edges; the rules
-        // lock the tools' parts on and move the rest of the plant with its anchors (Garden.Reanchor).
-        var tools = Garden.Shaping.Select(t => (Tool: t, OnScreen: GardenView.V(t.Position) * Scale)).ToList();
-        var coreOnScreen = GardenView.V(Garden.Core.Position) * Scale;
+        float before = Scale;
+        var screen = (Vector2)GetWindow().Size;
+        var corner = Garden.NearestCorner(ToSim(GardenView.V(Garden.Core.Position) * before), ToSim(screen));
         change();
-        Garden.Reanchor(tools.ToDictionary(t => t.Tool, t => ToSim(t.OnScreen / Scale)), ToSim(coreOnScreen / Scale));
-        ApplyTransform();
+        ApplyTransform(); // (the new borders first, for the pull back inside)
+        Garden.Rescale(corner, before, Scale);
     }
 
     public override void _Ready()

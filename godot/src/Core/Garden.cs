@@ -441,51 +441,34 @@ public sealed class Garden
         HoldTarget += offset;
     }
 
-    // After a change of size (Jeremy, Nov 3): each shaping tool goes where the widget puts it (keeping its distance from
-    // the screen's edges); each part tied to one locks onto it at once (a pot's part to the pot, a trellis's parts moving
-    // with it); if no part is tied, the core goes to coreTo (its own distance from the edges kept). Every other part
-    // moves as the anchored part nearest it along the plant does, so the plant keeps its shape round its anchors. Cut
-    // branches still drifting move as the core does.
-    public void Reanchor(IReadOnlyDictionary<ShapingTool, Vector2> toolTo, Vector2 coreTo)
+    // After a change of size (Jeremy, Nov 9): the screen corner nearest the core stays put and every distance from it on
+    // the screen grows or shrinks by the change (newScale / oldScale), the core's and every part's and tool's alike, so
+    // the plant keeps its shape and its corner. In garden units that's one move for everything. Grown, anything left
+    // past the screen's edges (Borders, already the new size's) is pulled back inside. corner is in screen pixels.
+    public void Rescale(Vector2 corner, float oldScale, float newScale)
     {
-        var moved = new Dictionary<PlantNode, Vector2>();
-        var queue = new Queue<PlantNode>();
-        foreach (var tool in Shaping)
-        {
-            var to = toolTo.TryGetValue(tool, out var p) ? p : tool.Position;
-            var by = to - tool.Position;
-            tool.Position = to;
-            foreach (var node in Nodes.Where(n => n.TiedTo == tool))
-            {
-                moved[node] = tool.Kind == ShapingKind.Pot ? to - node.Position : by;
-                queue.Enqueue(node);
-            }
-        }
-        if (moved.Count == 0)
-        {
-            moved[Core] = coreTo - Core.Position;
-            queue.Enqueue(Core);
-        }
-        // Outwards from the anchors along the links: each part takes the move of the anchor it's reached from first.
-        while (queue.Count > 0)
-        {
-            var at = queue.Dequeue();
-            foreach (var next in at.Neighbours())
-                if (moved.TryAdd(next, moved[at])) queue.Enqueue(next);
-        }
-        foreach (var (node, by) in moved)
-        {
-            node.Position += by;
-            node.PreviousPosition += by;
-        }
-        var coreBy = moved.GetValueOrDefault(Core);
-        foreach (var node in Cut.SelectMany(c => c.Nodes))
-        {
-            node.Position += coreBy;
-            node.PreviousPosition += coreBy;
-        }
-        HoldTarget += coreBy;
+        if (oldScale <= 0 || newScale <= 0 || oldScale == newScale) return;
+        Translate(corner * (1 / newScale - 1 / oldScale));
+        if (newScale > oldScale) KeepInside();
     }
+
+    // Every part (cut branches too) and every shaping tool brought within the borders, a part's radius in from them.
+    public void KeepInside()
+    {
+        if (Borders is not var (min, max)) return;
+        foreach (var tool in Shaping) tool.Position = Vector2.Clamp(tool.Position, min, max);
+        foreach (var node in Nodes.Concat(Cut.SelectMany(c => c.Nodes)))
+        {
+            var r = new Vector2(node.Spec.Radius);
+            var inside = Vector2.Clamp(node.Position, min + Vector2.Min(r, (max - min) / 2), max - Vector2.Min(r, (max - min) / 2));
+            node.PreviousPosition += inside - node.Position;
+            node.Position = inside;
+        }
+    }
+
+    // The screen corner nearest a point (both in the same units): the one a change of size keeps.
+    public static Vector2 NearestCorner(Vector2 point, Vector2 size) =>
+        new(point.X <= size.X / 2 ? 0 : size.X, point.Y <= size.Y / 2 ? 0 : size.Y);
 
     // ==== SHAPING ==== \\
 

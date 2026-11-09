@@ -349,35 +349,53 @@ public class ShapingTests
         Assert.True(up >= 18, $"{up} of 20 buds headed up");
     }
 
-    // ==== Resizing (Nov 3) ==== \\
+    // ==== Resizing (Jeremy, Nov 9) ==== \\
 
-    // With no part tied, the core goes where it's put and the plant keeps its shape round it; tools go where they're put.
+    // Growing by half round the corner nearest the core (here the bottom right): every distance from that corner on the
+    // screen grows by half, the core's, the parts' and the tools' alike, so the plant keeps its shape.
     [Fact]
-    public void ReanchoringWithNothingTiedMovesThePlantWithTheCore()
+    public void ResizingScalesDistancesFromTheCoresNearestCorner()
     {
         var (garden, trunk, tip) = Line();
-        var well = garden.Place(ShapingKind.Well, garden.Core.Position + new Vector2(400, -300))!;
-        var offset = tip.Position - garden.Core.Position;
-        var coreTo = garden.Core.Position + new Vector2(50, 20);
-        var wellTo = well.Position + new Vector2(-200, 100);
-        garden.Reanchor(new Dictionary<ShapingTool, Vector2> { [well] = wellTo }, coreTo);
-        Assert.Equal(coreTo, garden.Core.Position);
-        Assert.True(Vector2.Distance(offset, tip.Position - garden.Core.Position) < 1e-3f);
-        Assert.Equal(wellTo, well.Position);
+        garden.Translate(new Vector2(1500, 800) - garden.Core.Position);
+        var well = garden.Place(ShapingKind.Well, garden.Core.Position + new Vector2(-60, -40))!;
+        var screen = new Vector2(1920, 1080);
+        var corner = Garden.NearestCorner(garden.Core.Position, screen); // (at a scale of 1, garden units are pixels)
+        Assert.Equal(screen, corner);
+        PlantNode[] parts = [garden.Core, trunk, tip];
+        var before = parts.Select(n => n.Position - corner).Append(well.Position - corner).ToList();
+        garden.Borders = (Vector2.Zero, screen / 1.5f);
+        garden.Rescale(corner, 1, 1.5f);
+        var after = parts.Select(n => n.Position * 1.5f - corner).Append(well.Position * 1.5f - corner).ToList();
+        for (int i = 0; i < before.Count; i++) Assert.True(Vector2.Distance(before[i] * 1.5f, after[i]) < 1e-2f, $"#{i}");
     }
 
-    // A potted part locks onto its pot where the pot goes, and the plant follows it, not the core's spot.
+    // The nearest corner is by halves of the screen.
     [Fact]
-    public void ReanchoringLocksTiedPartsOntoTheirTools()
+    public void TheNearestCornerIsTheCoresQuarterOfTheScreen()
     {
-        var (garden, trunk, tip) = Line();
-        var pot = garden.Place(ShapingKind.Pot, trunk.Position)!;
-        Assert.True(garden.Tie(trunk, pot));
-        var offset = garden.Core.Position - trunk.Position;
-        var potTo = pot.Position + new Vector2(-120, 60);
-        garden.Reanchor(new Dictionary<ShapingTool, Vector2> { [pot] = potTo }, garden.Core.Position + new Vector2(999, 999));
-        Assert.True(Vector2.Distance(potTo, trunk.Position) < 1e-3f);
-        Assert.True(Vector2.Distance(potTo + offset, garden.Core.Position) < 1e-3f); // with the anchor, not to coreTo
+        var size = new Vector2(1000, 800);
+        Assert.Equal(new Vector2(0, 0), Garden.NearestCorner(new Vector2(100, 100), size));
+        Assert.Equal(new Vector2(1000, 0), Garden.NearestCorner(new Vector2(900, 100), size));
+        Assert.Equal(new Vector2(0, 800), Garden.NearestCorner(new Vector2(100, 700), size));
+        Assert.Equal(new Vector2(1000, 800), Garden.NearestCorner(new Vector2(600, 500), size));
+    }
+
+    // Grown a lot, parts pushed past the screen's edges are pulled back inside it.
+    [Fact]
+    public void GrowingPullsWhatLeftTheScreenBackOn()
+    {
+        var (garden, _, _) = Line();
+        var screen = new Vector2(1920, 1080);
+        garden.Translate(new Vector2(1000, 560) - garden.Core.Position); // the core near the middle
+        garden.Borders = (Vector2.Zero, screen / 3);
+        garden.Rescale(Garden.NearestCorner(garden.Core.Position, screen), 1, 3);
+        var (min, max) = garden.Borders!.Value;
+        foreach (var node in garden.Nodes)
+        {
+            Assert.InRange(node.Position.X, min.X, max.X);
+            Assert.InRange(node.Position.Y, min.Y, max.Y);
+        }
     }
 
     [Fact]
