@@ -275,7 +275,7 @@ public static class SmartPlayer
         foreach (var seedling in garden.Nodes.Where(n => n.Choosing).ToList())
         {
             var offers = seedling.Offers!.ToList();
-            var dice = new Random(seedling.Id * 7919 + garden.Evolved.Count);
+            var dice = new Random((garden.Seed ?? 0) * 7919 + garden.Evolved.Count); // (the Nth pick alike across runs)
             while (offers.Count > 0)
             {
                 var pick = Style == PlayStyle.Medium ? offers[dice.Next(offers.Count)] : offers.MinBy(k => Rank(garden, k));

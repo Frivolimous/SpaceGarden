@@ -347,7 +347,7 @@ public class PacingTests
     // was reached, and the garden on some days.
     static Run Days(Action<string>? log, int days)
     {
-        var seeds = new[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var seeds = Enumerable.Range(1, int.TryParse(Environment.GetEnvironmentVariable("PACING_SEEDS"), out int n) ? n : 8).ToArray();
         var shownDays = new[] { 1, 3, 7, 10, 14, 21, 30 }.Where(d => d <= days).Append(days).ToHashSet();
         double[,] PerDay() => new double[seeds.Length, days];
         var run = new Run(new double[seeds.Length, Milestones.Length], PerDay(), PerDay(), PerDay(), PerDay(), PerDay())

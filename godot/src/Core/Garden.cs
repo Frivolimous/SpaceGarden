@@ -117,6 +117,9 @@ public sealed class Garden
     public bool FruitBorrowsPush = true;
 
     readonly Random rng;
+    // Which kind a wild bud grows into, and a seedling's offers: dice of their own, so the Nth of each comes out alike
+    // whatever happened between (the pacing runs compare gardens that differ only in a cost).
+    readonly Random wildDice, offerDice;
     readonly Dictionary<PlantNode, Link> linkToParent = new();
     readonly Dictionary<(int X, int Y), Cell> cells = new();
     readonly List<((int X, int Y) Key, Cell Cell)> occupied = new();
@@ -131,10 +134,16 @@ public sealed class Garden
     int nextId;
     bool loading; // parts added by FromSave didn't grow just now
 
+    // The seed the garden's dice were made from (tests and the pacing runs; none in play).
+    public int? Seed { get; }
+
     public Garden(Layout layout, int? seed = null)
     {
         Layout = layout;
         rng = seed is { } s ? new Random(s) : new Random();
+        Seed = seed;
+        wildDice = seed is { } w ? new Random(w * 7919 + 1) : new Random();
+        offerDice = seed is { } o ? new Random(o * 7919 + 2) : new Random();
     }
 
     public static Garden New(Layout layout, int? seed = null)
@@ -780,8 +789,8 @@ public sealed class Garden
             ? NodeSpecs.Wild.Where(s => s.Wild!.PassiveOnly && CanGrowWild(s.Kind)).Select(s => s.Kind).ToList()
             : [];
         if (own.Count == 0 && passiveOnly.Count == 0) return kind;
-        var pool = own.Count == 0 || (passiveOnly.Count > 0 && rng.NextDouble() >= Tuning.PassiveBaseShare) ? passiveOnly : own;
-        return pool[rng.Next(pool.Count)];
+        var pool = own.Count == 0 || (passiveOnly.Count > 0 && wildDice.NextDouble() >= Tuning.PassiveBaseShare) ? passiveOnly : own;
+        return pool[wildDice.Next(pool.Count)];
     }
 
     // The same for tests: what a bud of this kind starting on parent now would be.
@@ -1665,7 +1674,7 @@ public sealed class Garden
         var offers = new List<EvolutionKind>();
         while (offers.Count < Tuning.ChoiceCount && pool.Count > 0)
         {
-            int i = rng.Next(pool.Count);
+            int i = offerDice.Next(pool.Count);
             offers.Add(pool[i]);
             pool.RemoveAt(i);
         }
