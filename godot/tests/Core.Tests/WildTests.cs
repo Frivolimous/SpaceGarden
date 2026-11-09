@@ -159,7 +159,8 @@ public class WildTests
         var (garden, stem) = Make(wildLimit: 1);
         var buffer = Add(garden, stem, NodeKind.Buffer);
         var generator = Add(garden, stem, NodeKind.Generator);
-        float plain = Garden.FullProductionPerSecond(generator);
+        float plain = Garden.FullProductionPerSecond(generator), sends = Garden.TransferPerSecond(generator);
+        float stemSends = Garden.TransferPerSecond(stem);
         for (int i = 0; i < 10 && generator.Buff <= 0; i++)
         {
             buffer.Blob = 1;
@@ -167,6 +168,9 @@ public class WildTests
         }
         Assert.True(generator.Buff > 0);
         Assert.Equal(plain * (1 + Tuning.BuffBonus), Garden.FullProductionPerSecond(generator), 1e-3f);
+        // Its transfer rises as much (Jeremy, Nov 7), so it can send what it makes; a part that makes nothing keeps its.
+        Assert.Equal(sends * (1 + Tuning.BuffBonus), Garden.TransferPerSecond(generator), 1e-3f);
+        Assert.Equal(stemSends, Garden.TransferPerSecond(stem), 1e-3f);
     }
 
     [Fact]

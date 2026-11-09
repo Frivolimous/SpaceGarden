@@ -1105,8 +1105,11 @@ public sealed class Garden
         TransferPerSecond(node) * (Tuning.TransferFollowsFill ? Math.Clamp(FlowFill(node), 0, 1) : 1);
 
     // How fast a part can send power on: its kind's rate, raised by evolutions (Long Stemmed, Twin Stars, Second Path).
+    // A power maker's is raised by a buff and a Moonflower's light as much as its power gen (Jeremy, Nov 7: a buffed
+    // generator couldn't send all it made); Best Generation and Burr fruit raise the gen alone, on purpose.
     public static float TransferPerSecond(PlantNode node) =>
-        Math.Max(node.Spec.PowerTransferPerSecond, LeafGen(node)) * node.Boost.Transfer;
+        Math.Max(node.Spec.PowerTransferPerSecond, LeafGen(node)) * node.Boost.Transfer
+        * (node.Spec.PowerPerSecond > 0 ? Boosted(node) : 1);
 
     // Which fruit a part feeds this step, if any (the original's powerFruits): once it's at least FeedFruitFill full,
     // its emptiest fruit, while that's less full than the part and not yet full. Fruit costs nothing to keep, so it
