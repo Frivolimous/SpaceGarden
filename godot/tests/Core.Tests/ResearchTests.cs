@@ -53,10 +53,10 @@ public class ResearchTests
 
         var generators = BuyAll(garden, Track.Generators);
         Assert.Equal(43, generators.Count);
-        Assert.Equal([1_000, 2_500, 12_000, 21_000, 32_000, 62_000, 110_000, 180_000, 275_000, 400_000],
+        Assert.Equal([1_000, 2_000, 9_000, 16_000, 24_000, 47_000, 83_000, 135_000, 207_000, 300_000],
             generators.Take(10).Select(u => u.Cost));
-        Assert.Equal(6_406_000, generators[^1].Cost); // (Nov 8: about twice the stem bought beside it)
-        Assert.Equal(114_694_500, generators.Sum(u => u.Cost));
+        Assert.Equal(4_368_000, generators[^1].Cost); // (Nov 8: 1.5 times the stem bought beside it)
+        Assert.Equal(78_460_000, generators.Sum(u => u.Cost));
         Assert.Equal(44, garden.Capacity.Generators);
     }
 
