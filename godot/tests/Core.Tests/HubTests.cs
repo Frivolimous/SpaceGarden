@@ -91,7 +91,7 @@ public class HubTests
     public void ALevelCostsPointsAndRaisesItsKindsMainEffect()
     {
         var (garden, _, lab, hub) = Make();
-        float blobs = Garden.FullBlobsPerHour(lab), upkeep = Garden.FullUpkeepPerSecond(hub);
+        float blobs = Garden.FullBlobsPerHour(lab), upkeep = Garden.FullUpkeepPerSecond(hub), labUpkeep = Garden.FullUpkeepPerSecond(lab);
         Assert.False(garden.BuyHubLevel(NodeKind.Lab)); // no points
         garden.HubPoints = 3;
         Assert.False(garden.BuyHubLevel(NodeKind.Pulsar)); // not found in the garden: "???"
@@ -99,6 +99,7 @@ public class HubTests
         Assert.Equal(2, garden.HubPoints);
         Assert.Equal(1, garden.HubLevel(NodeKind.Lab));
         Assert.Equal(blobs * 1.2f, Garden.FullBlobsPerHour(lab), 3);
+        Assert.Equal(labUpkeep * 1.2f, Garden.FullUpkeepPerSecond(lab), 3); // its drain as much (Jeremy, Nov 8)
         Assert.Equal(upkeep + Tuning.HubUpkeepPerLevel, Garden.FullUpkeepPerSecond(hub), 3); // the Hub's upkeep rises
 
         // A milestone level costs more, and adds its own: level 3's faded gene blobs give the core a quarter (Nov 3).
@@ -309,7 +310,7 @@ public class HubTests
 public class SmartPlayerHubTests
 {
     [Fact]
-    public void ItGrowsTheHubOnceBoughtAndSpendsItsPointsLabsFirst()
+    public void ItGrowsTheHubOnceBoughtAndSpendsItsPointsByWorth()
     {
         var garden = Garden.New(Layout.Radial, seed: 7);
         garden.PassiveGrowth = false;
@@ -327,9 +328,9 @@ public class SmartPlayerHubTests
         SmartPlayer.CareOf(garden).Rebuilt = true; // (the rebuild has its own test)
         garden.HubPoints = 5;
         SmartPlayer.TendHub(garden);
-        Assert.Equal(4, garden.HubLevel(NodeKind.Lab)); // 1 + 1 + 2 + 1 points, the lab's genes worth most a point
+        // (Since Nov 8 a lab level's drain costs what its genes bring, so the Hub's links and its milestone come first.)
         Assert.Equal(0, garden.HubPoints);
-        Assert.Equal([(NodeKind.Lab, 1), (NodeKind.Lab, 2), (NodeKind.Lab, 3), (NodeKind.Lab, 4)],
+        Assert.Equal([(NodeKind.Hub, 1), (NodeKind.Hub, 2), (NodeKind.Hub, 3), (NodeKind.Stem, 1)],
             SmartPlayer.CareOf(garden).Bought.Select(b => (b.Kind, b.Level)));
     }
 

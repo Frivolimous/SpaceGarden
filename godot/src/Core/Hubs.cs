@@ -86,6 +86,11 @@ public static class Hubs
             [new(kind, axis, share), new(family, familyAxis, familyShare)];
         // The specialists' and passive-only kinds' family: the core's power, +20% a level.
         HubEffect[] CorePower(NodeKind kind, HubAxis axis, float share) => Own(kind, axis, share, core, HubAxis.Gen, 0.2f);
+        // The gene paths' (Jeremy, Nov 8): every share of genes a level adds, it adds to the drain too, as Rapid Evolution
+        // does, so a gene Hub needs the power to match.
+        HubEffect[] GenesAndDrain(NodeKind kind, float share, NodeKind family, float familyShare) =>
+            [new(kind, HubAxis.Blobs, share), new(kind, HubAxis.Upkeep, share), new(family, HubAxis.Blobs, familyShare),
+                new(family, HubAxis.Upkeep, familyShare)];
 
         return
         [
@@ -98,7 +103,7 @@ public static class Hubs
             Path(grove, Basic, "+20% growth", [new(grove, HubAxis.Blobs, 0.2f)],
                 new HubMilestone(3, "+1 fruit slot") { Fruits = 1 },
                 new HubMilestone(5, "+2 fruit slots") { Fruits = 2 }),
-            Path(lab, Basic, "+20% genes", [new(lab, HubAxis.Blobs, 0.2f)],
+            Path(lab, Basic, "+20% genes and drain", [new(lab, HubAxis.Blobs, 0.2f), new(lab, HubAxis.Upkeep, 0.2f)],
                 new HubMilestone(3, $"Gene motes that fade give {Tuning.HubFadedGenes3:0%} of their genes to the core"),
                 new HubMilestone(5, $"Gene motes that fade give {Tuning.HubFadedGenes5:0%} of their genes to the core")),
 
@@ -128,11 +133,11 @@ public static class Hubs
             Path(NodeKind.SeedPod, Short, "+30% growth; groves +10% growth",
                 Own(NodeKind.SeedPod, HubAxis.Blobs, 0.3f, grove, HubAxis.Blobs, 0.1f),
                 new HubMilestone(3, "Buds its motes start are twice as likely to grow wild")),
-            Path(NodeKind.WildLab, Short, "+30% genes; labs +10% genes",
-                Own(NodeKind.WildLab, HubAxis.Blobs, 0.3f, lab, HubAxis.Blobs, 0.1f),
+            Path(NodeKind.WildLab, Short, "+30% genes and drain; labs +10% genes and drain",
+                GenesAndDrain(NodeKind.WildLab, 0.3f, lab, 0.1f),
                 new HubMilestone(3, $"Max power +{Tuning.HubWildLabStore:0}: steadier") { StoreAdd = Tuning.HubWildLabStore }),
-            Path(NodeKind.Lichen, Short, "+30% genes; labs +10% genes",
-                Own(NodeKind.Lichen, HubAxis.Blobs, 0.3f, lab, HubAxis.Blobs, 0.1f),
+            Path(NodeKind.Lichen, Short, "+30% genes and drain; labs +10% genes and drain",
+                GenesAndDrain(NodeKind.Lichen, 0.3f, lab, 0.1f),
                 new HubMilestone(3, $"With all 4 leaves, makes {Tuning.HubLichenGen:0} power gen a second and transfers at {Tuning.HubLichenGen:0}")
                     { LeafGen = Tuning.HubLichenGen }),
             Path(NodeKind.Buffer, Short, "All buffs +10%", [new(NodeKind.Buffer, HubAxis.BuffStrength, 0.1f)],

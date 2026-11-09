@@ -250,7 +250,7 @@ public static class Tuning
         double cost = HubFirstPoint * Math.Pow(HubPointGrowth, earned) * Math.Pow(earned + 1, HubPointPower) + HubPointStep * earned;
         return Math.Max(HubPointRound, Math.Round(cost / HubPointRound) * HubPointRound);
     }
-    public const float HubUpkeep = 3, HubUpkeepPerLevel = 0.5f, HubUpkeepCut = 0.8f;
+    public const float HubUpkeep = 3, HubUpkeepPerLevel = 2, HubUpkeepCut = 0.8f; // (Jeremy, Nov 8: 2 a level, was 0.5)
     // How fast the Hub sends power on, a second (a stem 30; Jeremy, Nov 3: was 15).
     public const float HubTransfer = 20;
     public const int HubStemCap = 2, HubMoonflowerReach = 6; // (Nov 3: 6, was 8)
