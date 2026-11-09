@@ -133,15 +133,15 @@ public class HubTests
         Assert.Equal(Tuning.HubUpkeep + 3 * Tuning.HubUpkeepPerLevel * Tuning.HubUpkeepCut, Garden.FullUpkeepPerSecond(hub), 3);
     }
 
-    // Jeremy, Nov 9: the Lth point 3,000 * L^0.77, to the nearest thousand.
+    // Jeremy, Nov 9: the Lth point 3,000 * 1.025^(L-1) * L^0.77, to the nearest thousand.
     [Fact]
     public void PointsCostWhatTheDocsSay()
     {
-        Assert.Equal([3_000, 5_000, 7_000, 9_000, 10_000], Enumerable.Range(0, 5).Select(Tuning.HubPointCost));
-        Assert.Equal(18_000, Tuning.HubPointCost(9));
-        Assert.Equal(57_000, Tuning.HubPointCost(45));
-        Assert.Equal(98_000, Tuning.HubPointCost(91));
-        Assert.Equal(5_114_000, Enumerable.Range(0, 92).Sum(Tuning.HubPointCost));
+        Assert.Equal([3_000, 5_000, 7_000, 9_000, 11_000], Enumerable.Range(0, 5).Select(Tuning.HubPointCost));
+        Assert.Equal(22_000, Tuning.HubPointCost(9));
+        Assert.Equal(1_532_000, Enumerable.Range(0, 34).Sum(Tuning.HubPointCost)); // (about 1.9 times Nov 4's)
+        Assert.Equal(923_000, Tuning.HubPointCost(91));
+        Assert.Equal(24_803_000, Enumerable.Range(0, 92).Sum(Tuning.HubPointCost));
     }
 
     [Fact]

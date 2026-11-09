@@ -236,11 +236,11 @@ public static class Tuning
     // milestones read where they act: the stem's (HubStemCap more stems), the Amplifier's (a doubling blob tripled
     // HubTripleChance of the time), the Buffer's (buffs last HubBuffSeconds longer), the Moonflower's (its
     // reach HubMoonflowerReach links) and the Nebula Bloom's (power to its seedlings counts HubNebulaFill times).
-    // (Jeremy, Nov 9, after playtest 2: the Lth point 3,000 * L^0.77, rounded to the nearest thousand (3,000, 5,000,
-    // 7,000, 9,000, 10,000 ... point 10 18,000, 20 30,000, 46 57,000, 92 98,000; all 92 5.1 million): dearer early
-    // than before, so the paths that fit a build last. Was Nov 4's 3,000 * 1.033^(L-1) * L^0.5 (point 20 25,000,
-    // 46 88,000), and before that 3,000, then 400 more each.)
-    public static double HubFirstPoint = 3_000, HubPointStep = 0, HubPointGrowth = 1;
+    // (Jeremy, Nov 9, after playtest 2: the Lth point 3,000 * 1.025^(L-1) * L^0.77, rounded to the nearest thousand
+    // (3,000, 5,000, 7,000, 9,000, 11,000 ... point 10 22,000, 20 48,000, 34 102,000, 46 174,000, 92 923,000; the first
+    // 34 1.5 million, about 1.9 times Nov 4's, all 92 24.8 million), so the paths that fit a build last. Was Nov 4's
+    // 3,000 * 1.033^(L-1) * L^0.5 (point 20 25,000, 46 88,000), and before that 3,000, then 400 more each.)
+    public static double HubFirstPoint = 3_000, HubPointStep = 0, HubPointGrowth = 1.025;
 
     // The genes the point after this many earned takes.
     // (HubPointPower: the point's number, from 1, to this power, multiplies it too: 0 leaves it out. HubPointRound:
