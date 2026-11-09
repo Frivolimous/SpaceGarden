@@ -41,6 +41,21 @@ public sealed record HubPath(NodeKind Kind, int[] Costs, string PerLevel, HubEff
     public int Cost(int level) => Costs[level - 1];
 
     public HubMilestone? MilestoneAt(int level) => Milestones.FirstOrDefault(m => m.Level == level);
+
+    // What the whole path gives once complete (Jeremy, Nov 7), a line each: every level's share times the levels (the
+    // shares add up: "+20% transfer" five times is "+100% transfer"), then every milestone.
+    public IReadOnlyList<string> CompleteLines()
+    {
+        var lines = PerLevel.Split("; ").Select(part =>
+        {
+            var total = System.Text.RegularExpressions.Regex.Replace(part, @"\d+(\.\d+)?",
+                m => (double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture) * MaxLevel)
+                    .ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+            return total.EndsWith(" link") ? total + "s" : total;
+        }).ToList();
+        lines.AddRange(Milestones.Select(m => m.Text));
+        return lines;
+    }
 }
 
 // The Hub's paths (DESIGN.md, The Hub; Jeremy's step 5 addendum, every number a placeholder): one for every main kind

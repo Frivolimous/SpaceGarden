@@ -1313,6 +1313,19 @@ public sealed class Garden
     // How often an Amplifier doubles a blob: AmplifyChance, plus its Hub levels' share.
     float AmplifyChance => Tuning.AmplifyChance + amplifyBonus;
 
+    // For the gene rate estimates (GardenStats): how often an Amplifier a blob passes amplifies it, and what an amplified
+    // blob is then worth on average (2, or more with the triple).
+    internal (double Chance, double Worth) Amplify
+    {
+        get
+        {
+            double chance = Math.Min(1, AmplifyChance);
+            if (chance <= 0) return (0, 1);
+            double triple = HubAt(NodeKind.Amplifier, 3) ? Math.Min(chance, Tuning.HubTripleChance) : 0;
+            return (chance, (triple * 3 + (chance - triple) * 2) / chance);
+        }
+    }
+
     // One link of a blob's walk, from at (having come from cameFrom): a link at random, never into a Resistor, and
     // never straight back unless at a dead end. With Smart Particles, SmartChance of the steps, never into a dead end
     // either, unless the blob could be taken in there (see Wanders), or there's nowhere else to go. Null if there's

@@ -311,6 +311,24 @@ public class WildTests
         Assert.InRange(Garden.Brightness(comet), 0.45f, 0.55f);
     }
 
+    // The gene rate estimate counts what deliveries do (Jeremy, Nov 7): an Amplifier on a lab's only way to the core
+    // adds its chance of a doubling, and an active Comet Bloom doubles it all; the odds of reaching stay plain odds.
+    [Fact]
+    public void TheGeneRateCountsAnAmplifierAndAnActiveComet()
+    {
+        var (garden, stem) = Make(wildLimit: 2);
+        var amplifier = Add(garden, stem, NodeKind.Amplifier);
+        var lab = Add(garden, amplifier, NodeKind.Lab);
+        double plain = Garden.BlobsPerHour(lab) * Tuning.BlobGenes * Garden.ValueOf(lab);
+        Assert.Equal(1, GardenStats.GeneReach(garden, lab), 9); // lab - Amplifier - stem - core: one way
+        Assert.Equal(plain * (1 + Tuning.AmplifyChance), GardenStats.GenesPerHourFrom(garden, lab), 6);
+        Add(garden, stem, NodeKind.CometBloom);
+        garden.Grow(Tuning.EconomyStepSeconds);
+        Assert.True(garden.CometActive);
+        Assert.Equal(Garden.BlobsPerHour(lab) * Tuning.BlobGenes * Garden.ValueOf(lab) * (1 + Tuning.AmplifyChance) * Tuning.CometBlobValue,
+            GardenStats.GenesPerHourFrom(garden, lab), 6);
+    }
+
     // The Nebula Bloom is retired: it never grows wild.
     [Fact]
     public void TheNebulaBloomNoLongerGrows()

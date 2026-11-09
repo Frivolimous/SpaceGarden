@@ -183,8 +183,10 @@ public partial class HubPanel : FloatingWindow
         Note.Text = garden.HubPoints == 1 ? "1 point" : $"{garden.HubPoints} points";
         respec.Visible = garden.HubLevelsBought > 0;
         poolBar.Progress = (float)Math.Clamp(garden.HubPool / garden.NextPointCost, 0, 1);
-        poolText.Text = $"{Math.Floor(garden.HubPool):#,0} / {garden.NextPointCost:#,0} genes to the next point"
-            + NextPointIn(garden, growthSpeed);
+        // Two lines (Jeremy, Nov 7): "8,112 / 20,000 (in 37m)", then the rate genes find the Hub now.
+        double perSecond = GardenStats.HubGenesPerHour(garden) / 3600;
+        poolText.Text = $"{Math.Floor(garden.HubPool):#,0} / {garden.NextPointCost:#,0}" + NextPointIn(garden, growthSpeed)
+            + $"\n({perSecond.ToString(perSecond < 10 ? "0.0" : "#,0")} genes/s)";
         foreach (var row in rows)
         {
             var kind = row.Path.Kind;
@@ -207,9 +209,10 @@ public partial class HubPanel : FloatingWindow
                 row.Detail.Text = "Not discovered";
                 continue;
             }
-            // What the next level gives: its milestone, or each level's share; complete, the last milestone.
+            // What the next level gives: its milestone, or each level's share.
             int max = row.Path.MaxLevel;
-            row.Detail.Text = level >= max ? $"Complete: {row.Path.MilestoneAt(max)?.Text ?? row.Path.PerLevel}"
+            // (Complete: everything the path now gives, a line each; Jeremy, Nov 7.)
+            row.Detail.Text = level >= max ? "Complete:\n" + string.Join("\n", row.Path.CompleteLines())
                 : row.Path.MilestoneAt(level + 1) is { } next ? $"Next: {next.Text}" : $"Next: {row.Path.PerLevel}";
             if (level >= max)
             {

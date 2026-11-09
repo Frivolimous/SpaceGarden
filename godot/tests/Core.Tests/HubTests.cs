@@ -133,6 +133,17 @@ public class HubTests
     }
 
     [Fact]
+    public void ACompletePathSaysAllItGives()
+    {
+        // Each level's shares times the levels, then every milestone (Jeremy, Nov 7).
+        Assert.Equal(["+100% transfer", $"Stem max power +{Tuning.HubStemStore:0}", $"Stem cap +{Tuning.HubStemCap}"],
+            Hubs.Path(NodeKind.Stem).CompleteLines());
+        Assert.Equal(["+30% chance to double a mote's value", "core +60% power gen", $"{Tuning.HubTripleChance * 100:0}% chance to triple"],
+            Hubs.Path(NodeKind.Amplifier).CompleteLines());
+        Assert.Equal("+3 links", Hubs.Path(NodeKind.Hub).CompleteLines()[0]);
+    }
+
+    [Fact]
     public void AWildFlowersLevelsBoostItsFamilyToo()
     {
         var (garden, stem, _, _) = Make();

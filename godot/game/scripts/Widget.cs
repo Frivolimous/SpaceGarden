@@ -112,6 +112,7 @@ public partial class Widget : Node
     Action? askAction;
     PlantNode? askFor;
     Tool? askTool;
+    bool askFrames; // a bud's question frames the Forming line (the growth it would lose); a prune's doesn't
     // The opening's tutorial (see Tutorial in Core; Jeremy's script, Nov 3): a small panel, Active only, with a header
     // ("Getting started" and a dot a step), the step's title with its part's mark, its text, and Continue where the step
     // waits for it. It sits under where the parts' info panel opens, beside the plant, clear of the toolbars; dragged
@@ -1324,9 +1325,14 @@ public partial class Widget : Node
         menu.Popup(new Rect2I(at, Vector2I.Zero));
     }
 
+    // A part and every part on it (fruit left out).
+    static int PartsIn(PlantNode n) => 1 + n.Branches.Sum(PartsIn);
+
     // Shows the hint over the toolbar for this part and tool; the same tool picked again does the action.
-    void Ask(PlantNode part, Tool tool, string text, Action action)
+    // (A prune asks without framing it: framesForming false.)
+    void Ask(PlantNode part, Tool tool, string text, Action action, bool framesForming = true)
     {
+        askFrames = framesForming;
         askFor = part;
         askTool = tool;
         askText.Text = text;
@@ -1335,7 +1341,7 @@ public partial class Widget : Node
         askPill.Size = Vector2.Zero; // (shrinks to the new text)
         // Its card shows, with the Forming line framed (see Beckon): the growth a second tap would lose.
         if (selected != part) Select(part);
-        partCard.BeckonForming = true;
+        partCard.BeckonForming = framesForming;
         partCard.RefreshNow();
     }
 
@@ -1470,7 +1476,7 @@ public partial class Widget : Node
         coreMenu.SetBeckon(slot);
         shapingBar.SetBeckon(shaping, closeBuild);
         // (Also while a bud button asks to be tapped again, on the part it asks about: not the tutorial's alone.)
-        partCard.BeckonForming = forming || (askPill.Visible && askFor != null && partCard.Part == askFor);
+        partCard.BeckonForming = forming || (askPill.Visible && askFrames && askFor != null && partCard.Part == askFor);
         research.Beckon(buy);
     }
 
@@ -1527,10 +1533,15 @@ public partial class Widget : Node
         switch (tool)
         {
             case Tool.Unhook: Garden.Untie(node); break;
+            // Pruning asks first, over the toolbar, as there's no undo (Jeremy, Nov 7); the count says how much goes.
             case Tool.Prune when Garden.TutorialAllows(TutorialAction.Prune):
-                Garden.Prune(node); // it drifts off and fades (see Garden.Cut)
-                undo.RefreshNow(); // the Undo pill, at once
-                break;
+                int parts = PartsIn(node);
+                Ask(node, tool, parts > 1 ? $"Tap again to prune {parts} parts" : "Tap again to prune", () =>
+                {
+                    Garden.Prune(node); // it drifts off and fades (see Garden.Cut)
+                    undo.RefreshNow(); // the Undo pill, at once (if undo is on)
+                }, framesForming: false);
+                return;
         }
         partCard.RefreshNow();
         gardenCard.RefreshNow();

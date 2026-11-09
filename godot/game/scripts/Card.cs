@@ -165,12 +165,11 @@ public partial class Card : PanelContainer
             Line(ref used, $"Active for: {Eta((Garden.ActiveOf(node) - node.Life) / speed)} (motes worth double)");
         if (spec.LifeSeconds > 0)
             Line(ref used, $"{(spec.Kind == NodeKind.Ember ? "Burns out" : "Withers")} in: {Eta(Math.Max(0, Garden.LifeOf(node) - node.Life) / speed)}");
-        // The Hub: its points to spend, the genes in its pool and those its next point still needs (its toolbar's
-        // upgrades button opens its panel).
+        // The Hub: its points to spend and the genes its next point still needs (its toolbar's upgrades button opens
+        // its panel, which shows the pool; Jeremy, Nov 7: no Pool line here, the card is busy).
         if (node.IsHub)
         {
             Line(ref used, ("Hub points: ", Ink), ($"{garden.HubPoints}", HubInk));
-            Line(ref used, $"Pool: {Math.Floor(garden.HubPool):#,0} genes");
             Line(ref used, $"Next point: {Math.Ceiling(garden.NextPointCost - garden.HubPool):#,0} more genes"
                 + HubPanel.NextPointIn(garden, speed));
         }
