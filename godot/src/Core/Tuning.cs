@@ -273,7 +273,8 @@ public static class Tuning
     // order. Placeholders for playtesting (Jeremy's balance pass, Nov 1: dearer overall than 5b's, the early steps
     // most; all three again, Nov 3-4: dearer from the middle, to meet the rebalanced wild flowers and evolutions).
     // Generators, Nov 8 (after playtest 2: cheap in a power-surplus build and a power-short one alike): from the
-    // third, 1.5 times the stem a garden buys beside it (3 stems a generator), so a generator is saved up for.
+    // third, easing up to twice the stem a garden buys beside it (3 stems a generator) by the sixth, so a generator
+    // is saved up for (Jeremy's first ten).
     // Stems and generators each raise their cap by 1 (to 47 stems and 44 generators); the core's track is its own
     // list, the Hub ninth. Past these each track ends, as long-term pacing isn't designed yet.
     public static readonly double[] StemCosts =
@@ -286,10 +287,10 @@ public static class Tuning
 
     public static readonly double[] GeneratorCosts =
     [
-        1_000, 2_000, 9_000, 16_000, 24_000, 47_000, 83_000, 135_000, 207_000, 300_000, 417_000, 562_000, 737_000, 946_000,
-        1_023_000, 1_106_000, 1_196_000, 1_293_000, 1_398_000, 1_505_000, 1_613_000, 1_722_000, 1_833_000, 1_946_000,
-        2_060_000, 2_175_000, 2_292_000, 2_411_000, 2_531_000, 2_652_000, 2_775_000, 2_900_000, 3_026_000, 3_153_000,
-        3_282_000, 3_413_000, 3_545_000, 3_678_000, 3_813_000, 3_950_000, 4_088_000, 4_227_000, 4_368_000,
+        1_000, 2_000, 10_000, 20_000, 32_000, 62_000, 110_000, 180_000, 275_000, 400_000, 556_000, 750_000, 983_000,
+        1_360_000, 1_500_000, 1_621_000, 1_753_000, 1_896_000, 2_050_000, 2_207_000, 2_365_000, 2_526_000, 2_688_000,
+        2_853_000, 3_021_000, 3_190_000, 3_362_000, 3_535_000, 3_711_000, 3_890_000, 4_070_000, 4_253_000, 4_437_000,
+        4_624_000, 4_814_000, 5_005_000, 5_199_000, 5_394_000, 5_592_000, 5_793_000, 5_995_000, 6_200_000, 6_406_000,
     ];
 
     public static readonly (UpgradeKind Kind, double Cost)[] CoreCosts =
