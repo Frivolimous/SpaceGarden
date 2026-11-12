@@ -78,9 +78,9 @@ public class HubTests
         Assert.Equal(0, garden.Genes); // none reached the core's balance
         Assert.True(garden.HubGenes > 50);
         garden.CatchAtHub(10_000);
-        // 3,000 for the first point, 3,400 for the second, 3,800 ...
+        // 3,000 for the first point, 4,000 for the second, 6,000 ... (each a round thousand)
         double spent = 0;
-        for (int i = 0; i < garden.HubPointsEarned; i++) spent += Tuning.HubFirstPoint + Tuning.HubPointStep * i;
+        for (int i = 0; i < garden.HubPointsEarned; i++) spent += Tuning.HubPointCost(i);
         Assert.Equal(garden.HubGenes, spent + garden.HubPool, 6);
         Assert.True(garden.HubPool < garden.NextPointCost);
         Assert.True(garden.HubPointsEarned >= 2);
@@ -91,7 +91,7 @@ public class HubTests
     public void ALevelCostsPointsAndRaisesItsKindsMainEffect()
     {
         var (garden, _, lab, hub) = Make();
-        float blobs = Garden.FullBlobsPerHour(lab), upkeep = Garden.FullUpkeepPerSecond(hub);
+        float blobs = Garden.FullBlobsPerHour(lab), upkeep = Garden.FullUpkeepPerSecond(hub), labUpkeep = Garden.FullUpkeepPerSecond(lab);
         Assert.False(garden.BuyHubLevel(NodeKind.Lab)); // no points
         garden.HubPoints = 3;
         Assert.False(garden.BuyHubLevel(NodeKind.Pulsar)); // not found in the garden: "???"
@@ -99,6 +99,7 @@ public class HubTests
         Assert.Equal(2, garden.HubPoints);
         Assert.Equal(1, garden.HubLevel(NodeKind.Lab));
         Assert.Equal(blobs * 1.2f, Garden.FullBlobsPerHour(lab), 3);
+        Assert.Equal(labUpkeep * 1.2f, Garden.FullUpkeepPerSecond(lab), 3); // its drain as much (Jeremy, Nov 8)
         Assert.Equal(upkeep + Tuning.HubUpkeepPerLevel, Garden.FullUpkeepPerSecond(hub), 3); // the Hub's upkeep rises
 
         // A milestone level costs more, and adds its own: level 3's faded gene blobs give the core a quarter (Nov 3).
@@ -130,6 +131,28 @@ public class HubTests
         Assert.False(garden.BuyHubLevel(NodeKind.Hub)); // its top level
         // Its level 3 cuts what each level adds to its upkeep by a fifth.
         Assert.Equal(Tuning.HubUpkeep + 3 * Tuning.HubUpkeepPerLevel * Tuning.HubUpkeepCut, Garden.FullUpkeepPerSecond(hub), 3);
+    }
+
+    // Jeremy, Nov 9: the Lth point 3,000 * 1.025^(L-1) * L^0.77, to the nearest thousand.
+    [Fact]
+    public void PointsCostWhatTheDocsSay()
+    {
+        Assert.Equal([3_000, 5_000, 7_000, 9_000, 11_000], Enumerable.Range(0, 5).Select(Tuning.HubPointCost));
+        Assert.Equal(22_000, Tuning.HubPointCost(9));
+        Assert.Equal(1_532_000, Enumerable.Range(0, 34).Sum(Tuning.HubPointCost)); // (about 1.9 times Nov 4's)
+        Assert.Equal(923_000, Tuning.HubPointCost(91));
+        Assert.Equal(24_803_000, Enumerable.Range(0, 92).Sum(Tuning.HubPointCost));
+    }
+
+    [Fact]
+    public void ACompletePathSaysAllItGives()
+    {
+        // Each level's shares times the levels, then every milestone (Jeremy, Nov 7).
+        Assert.Equal(["+100% transfer", $"Stem max power +{Tuning.HubStemStore:0}", $"Stem cap +{Tuning.HubStemCap}"],
+            Hubs.Path(NodeKind.Stem).CompleteLines());
+        Assert.Equal(["+30% chance to double a mote's value", "core +60% power gen", $"{Tuning.HubTripleChance * 100:0}% chance to triple"],
+            Hubs.Path(NodeKind.Amplifier).CompleteLines());
+        Assert.Equal("+3 links", Hubs.Path(NodeKind.Hub).CompleteLines()[0]);
     }
 
     [Fact]
@@ -291,5 +314,57 @@ public class HubTests
         while (lichen.CanFruit) garden.GrowFruit(lichen);
         Assert.True(Garden.FullProductionPerSecond(lichen) >= Tuning.HubLichenGen);
         Assert.Equal(Tuning.HubLichenGen, Garden.TransferPerSecond(lichen), 3);
+    }
+}
+
+// The pacing runs' player and the Hub (Nov 4): it grows the Hub once bought, and spends its points on labs first.
+public class SmartPlayerHubTests
+{
+    [Fact]
+    public void ItGrowsTheHubOnceBoughtAndSpendsItsPointsByWorth()
+    {
+        var garden = Garden.New(Layout.Radial, seed: 7);
+        garden.PassiveGrowth = false;
+        var stem = garden.GrowBranch(garden.Core, NodeKind.Stem)!;
+        garden.GrowBranch(stem, NodeKind.Lab);
+        SmartPlayer.TendHub(garden);
+        Assert.DoesNotContain(garden.Nodes, n => n.Forming == NodeKind.Hub); // not bought yet
+
+        garden.Capacity = garden.Capacity with { Hubs = 1 };
+        SmartPlayer.TendHub(garden);
+        Assert.Equal(NodeKind.Hub, stem.Forming); // the free link nearest the core (the core grows only stems)
+
+        stem.Forming = null;
+        garden.PlantHub();
+        SmartPlayer.CareOf(garden).Rebuilt = true; // (the rebuild has its own test)
+        garden.HubPoints = 5;
+        SmartPlayer.TendHub(garden);
+        // (Since Nov 8 a lab level's drain costs what its genes bring, so the Hub's links and its milestone come first.)
+        Assert.Equal(0, garden.HubPoints);
+        Assert.Equal([(NodeKind.Hub, 1), (NodeKind.Hub, 2), (NodeKind.Hub, 3), (NodeKind.Stem, 1)],
+            SmartPlayer.CareOf(garden).Bought.Select(b => (b.Kind, b.Level)));
+    }
+
+    [Fact]
+    public void OnceTheHubIsOutItPrunesAboutHalfTheGardenFromTheCoresSide()
+    {
+        var garden = Garden.New(Layout.Radial, seed: 7);
+        garden.PassiveGrowth = false;
+        garden.Capacity = new Capacity(12, 2, 3, Hubs: 1);
+        var hubStem = garden.GrowBranch(garden.Core, NodeKind.Stem)!;
+        var hub = garden.GrowBranch(hubStem, NodeKind.Hub)!;
+        for (int b = 0; b < 2; b++)
+        {
+            var tip = garden.GrowBranch(garden.Core, NodeKind.Stem)!;
+            for (int i = 0; i < 3; i++) tip = garden.GrowBranch(tip, NodeKind.Stem)!;
+            garden.GrowBranch(tip, NodeKind.Lab);
+        }
+        int main = garden.Nodes.Count(n => !n.Spec.IsFruit && n != garden.Core && !n.IsHub);
+        SmartPlayer.TendHub(garden);
+        var care = SmartPlayer.CareOf(garden);
+        Assert.True(care.Rebuilt);
+        Assert.InRange(care.RebuildPruned, main / 2, main / 2 + 4); // (a branch goes whole)
+        Assert.Contains(hub, garden.Nodes);
+        Assert.Contains(hubStem, garden.Nodes); // never the way to the Hub
     }
 }

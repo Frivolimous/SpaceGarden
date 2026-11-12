@@ -150,7 +150,7 @@ public class WildTests
         var lab = Add(garden, Add(garden, garden.Core, NodeKind.Amplifier), NodeKind.Lab);
         lab.Blob = 1;
         garden.Grow(Tuning.EconomyStepSeconds);
-        Assert.InRange(garden.Genes, 1, 2 * Tuning.BlobGenes); // doubled half the time
+        Assert.InRange(garden.Genes, 1, 2 * Tuning.BlobGenes); // doubled AmplifyChance of the time
     }
 
     [Fact]
@@ -159,7 +159,8 @@ public class WildTests
         var (garden, stem) = Make(wildLimit: 1);
         var buffer = Add(garden, stem, NodeKind.Buffer);
         var generator = Add(garden, stem, NodeKind.Generator);
-        float plain = Garden.FullProductionPerSecond(generator);
+        float plain = Garden.FullProductionPerSecond(generator), sends = Garden.TransferPerSecond(generator);
+        float stemSends = Garden.TransferPerSecond(stem);
         for (int i = 0; i < 10 && generator.Buff <= 0; i++)
         {
             buffer.Blob = 1;
@@ -167,6 +168,9 @@ public class WildTests
         }
         Assert.True(generator.Buff > 0);
         Assert.Equal(plain * (1 + Tuning.BuffBonus), Garden.FullProductionPerSecond(generator), 1e-3f);
+        // Its transfer rises as much (Jeremy, Nov 7), so it can send what it makes; a part that makes nothing keeps its.
+        Assert.Equal(sends * (1 + Tuning.BuffBonus), Garden.TransferPerSecond(generator), 1e-3f);
+        Assert.Equal(stemSends, Garden.TransferPerSecond(stem), 1e-3f);
     }
 
     [Fact]
@@ -265,7 +269,7 @@ public class WildTests
         Assert.Equal(0, genes % 2, 6); // whole pairs
     }
 
-    // An Amplifier doubles a passing blob's value (once), half the time: one blob, worth 2.
+    // An Amplifier doubles a passing blob's value (once), AmplifyChance of the time (a quarter since Nov 4): one blob, worth 2.
     [Fact]
     public void AnAmplifierDoublesABlobsValue()
     {
@@ -276,7 +280,8 @@ public class WildTests
         double before = garden.Genes;
         garden.Grow(600); // about 120 blobs, all reaching the core (core - stem - amplifier - lab: the only way)
         double perBlob = (garden.Genes - before) / (Garden.BlobsPerHour(lab) * 600 / 3600);
-        Assert.InRange(perBlob, 1.3, 1.7); // 1.5 on average
+        double mean = 1 + Tuning.AmplifyChance;
+        Assert.InRange(perBlob, mean - 0.2, mean + 0.2); // (1.25 on average)
     }
 
     // A Tendril sends its clump in two halves a step, picking afresh for the second.
@@ -308,6 +313,24 @@ public class WildTests
         garden.Grow(Tuning.EconomyStepSeconds);
         Assert.False(garden.CometActive);
         Assert.InRange(Garden.Brightness(comet), 0.45f, 0.55f);
+    }
+
+    // The gene rate estimate counts what deliveries do (Jeremy, Nov 7): an Amplifier on a lab's only way to the core
+    // adds its chance of a doubling, and an active Comet Bloom doubles it all; the odds of reaching stay plain odds.
+    [Fact]
+    public void TheGeneRateCountsAnAmplifierAndAnActiveComet()
+    {
+        var (garden, stem) = Make(wildLimit: 2);
+        var amplifier = Add(garden, stem, NodeKind.Amplifier);
+        var lab = Add(garden, amplifier, NodeKind.Lab);
+        double plain = Garden.BlobsPerHour(lab) * Tuning.BlobGenes * Garden.ValueOf(lab);
+        Assert.Equal(1, GardenStats.GeneReach(garden, lab), 9); // lab - Amplifier - stem - core: one way
+        Assert.Equal(plain * (1 + Tuning.AmplifyChance), GardenStats.GenesPerHourFrom(garden, lab), 6);
+        Add(garden, stem, NodeKind.CometBloom);
+        garden.Grow(Tuning.EconomyStepSeconds);
+        Assert.True(garden.CometActive);
+        Assert.Equal(Garden.BlobsPerHour(lab) * Tuning.BlobGenes * Garden.ValueOf(lab) * (1 + Tuning.AmplifyChance) * Tuning.CometBlobValue,
+            GardenStats.GenesPerHourFrom(garden, lab), 6);
     }
 
     // The Nebula Bloom is retired: it never grows wild.

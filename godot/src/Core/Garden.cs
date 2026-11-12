@@ -117,6 +117,9 @@ public sealed class Garden
     public bool FruitBorrowsPush = true;
 
     readonly Random rng;
+    // Which kind a wild bud grows into, and a seedling's offers: dice of their own, so the Nth of each comes out alike
+    // whatever happened between (the pacing runs compare gardens that differ only in a cost).
+    readonly Random wildDice, offerDice;
     readonly Dictionary<PlantNode, Link> linkToParent = new();
     readonly Dictionary<(int X, int Y), Cell> cells = new();
     readonly List<((int X, int Y) Key, Cell Cell)> occupied = new();
@@ -131,10 +134,16 @@ public sealed class Garden
     int nextId;
     bool loading; // parts added by FromSave didn't grow just now
 
+    // The seed the garden's dice were made from (tests and the pacing runs; none in play).
+    public int? Seed { get; }
+
     public Garden(Layout layout, int? seed = null)
     {
         Layout = layout;
         rng = seed is { } s ? new Random(s) : new Random();
+        Seed = seed;
+        wildDice = seed is { } w ? new Random(w * 7919 + 1) : new Random();
+        offerDice = seed is { } o ? new Random(o * 7919 + 2) : new Random();
     }
 
     public static Garden New(Layout layout, int? seed = null)
@@ -218,6 +227,7 @@ public sealed class Garden
             : GrowsWild(node, kind, passive: false, CountKinds());
         node.Growth = 0;
         node.FormingLook = 0;
+        Tracking.Event("Bud", $"Planted {BudText(node, kind)}");
         return true;
     }
 
@@ -228,6 +238,7 @@ public sealed class Garden
     {
         if (node.Spec.IsFruit && node.Parent != null) node = node.Parent;
         if (!node.FormingBud) return false;
+        Tracking.Event("Bud", $"Cancelled {BudText(node, node.Forming!.Value)}");
         node.Forming = null;
         node.Growth = 0;
         node.FormingLook = 0;
@@ -297,6 +308,7 @@ public sealed class Garden
         var removed = Detach(node);
         lastPrune = (removed, removed.Select(n => n.Position - node.Parent.Position).ToList());
         Tracking.Pruned += removed.Count;
+        LogPrune(removed);
         UndoSecondsLeft = Tuning.UndoPruneSeconds;
         return removed;
     }
@@ -368,6 +380,7 @@ public sealed class Garden
         var (nodes, fromParent) = lastPrune!.Value;
         ForgetPrune();
         Tracking.Pruned -= nodes.Count; // never cut after all
+        Tracking.Event("Prune", "Undone");
         var root = nodes[0];
         Cut.RemoveAll(c => c.Nodes[0] == root); // if it's still drifting
         (root.Spec.IsFruit ? root.Parent!.Fruits : root.Parent!.Branches).Add(root);
@@ -428,51 +441,34 @@ public sealed class Garden
         HoldTarget += offset;
     }
 
-    // After a change of size (Jeremy, Nov 3): each shaping tool goes where the widget puts it (keeping its distance from
-    // the screen's edges); each part tied to one locks onto it at once (a pot's part to the pot, a trellis's parts moving
-    // with it); if no part is tied, the core goes to coreTo (its own distance from the edges kept). Every other part
-    // moves as the anchored part nearest it along the plant does, so the plant keeps its shape round its anchors. Cut
-    // branches still drifting move as the core does.
-    public void Reanchor(IReadOnlyDictionary<ShapingTool, Vector2> toolTo, Vector2 coreTo)
+    // After a change of size (Jeremy, Nov 9): the screen corner nearest the core stays put and every distance from it on
+    // the screen grows or shrinks by the change (newScale / oldScale), the core's and every part's and tool's alike, so
+    // the plant keeps its shape and its corner. In garden units that's one move for everything. Grown, anything left
+    // past the screen's edges (Borders, already the new size's) is pulled back inside. corner is in screen pixels.
+    public void Rescale(Vector2 corner, float oldScale, float newScale)
     {
-        var moved = new Dictionary<PlantNode, Vector2>();
-        var queue = new Queue<PlantNode>();
-        foreach (var tool in Shaping)
-        {
-            var to = toolTo.TryGetValue(tool, out var p) ? p : tool.Position;
-            var by = to - tool.Position;
-            tool.Position = to;
-            foreach (var node in Nodes.Where(n => n.TiedTo == tool))
-            {
-                moved[node] = tool.Kind == ShapingKind.Pot ? to - node.Position : by;
-                queue.Enqueue(node);
-            }
-        }
-        if (moved.Count == 0)
-        {
-            moved[Core] = coreTo - Core.Position;
-            queue.Enqueue(Core);
-        }
-        // Outwards from the anchors along the links: each part takes the move of the anchor it's reached from first.
-        while (queue.Count > 0)
-        {
-            var at = queue.Dequeue();
-            foreach (var next in at.Neighbours())
-                if (moved.TryAdd(next, moved[at])) queue.Enqueue(next);
-        }
-        foreach (var (node, by) in moved)
-        {
-            node.Position += by;
-            node.PreviousPosition += by;
-        }
-        var coreBy = moved.GetValueOrDefault(Core);
-        foreach (var node in Cut.SelectMany(c => c.Nodes))
-        {
-            node.Position += coreBy;
-            node.PreviousPosition += coreBy;
-        }
-        HoldTarget += coreBy;
+        if (oldScale <= 0 || newScale <= 0 || oldScale == newScale) return;
+        Translate(corner * (1 / newScale - 1 / oldScale));
+        if (newScale > oldScale) KeepInside();
     }
+
+    // Every part (cut branches too) and every shaping tool brought within the borders, a part's radius in from them.
+    public void KeepInside()
+    {
+        if (Borders is not var (min, max)) return;
+        foreach (var tool in Shaping) tool.Position = Vector2.Clamp(tool.Position, min, max);
+        foreach (var node in Nodes.Concat(Cut.SelectMany(c => c.Nodes)))
+        {
+            var r = new Vector2(node.Spec.Radius);
+            var inside = Vector2.Clamp(node.Position, min + Vector2.Min(r, (max - min) / 2), max - Vector2.Min(r, (max - min) / 2));
+            node.PreviousPosition += inside - node.Position;
+            node.Position = inside;
+        }
+    }
+
+    // The screen corner nearest a point (both in the same units): the one a change of size keeps.
+    public static Vector2 NearestCorner(Vector2 point, Vector2 size) =>
+        new(point.X <= size.X / 2 ? 0 : size.X, point.Y <= size.Y / 2 ? 0 : size.Y);
 
     // ==== SHAPING ==== \\
 
@@ -776,8 +772,8 @@ public sealed class Garden
             ? NodeSpecs.Wild.Where(s => s.Wild!.PassiveOnly && CanGrowWild(s.Kind)).Select(s => s.Kind).ToList()
             : [];
         if (own.Count == 0 && passiveOnly.Count == 0) return kind;
-        var pool = own.Count == 0 || (passiveOnly.Count > 0 && rng.NextDouble() >= Tuning.PassiveBaseShare) ? passiveOnly : own;
-        return pool[rng.Next(pool.Count)];
+        var pool = own.Count == 0 || (passiveOnly.Count > 0 && wildDice.NextDouble() >= Tuning.PassiveBaseShare) ? passiveOnly : own;
+        return pool[wildDice.Next(pool.Count)];
     }
 
     // The same for tests: what a bud of this kind starting on parent now would be.
@@ -888,6 +884,14 @@ public sealed class Garden
         Nodes.Add(node);
         // A new seedling takes up an evolution left waiting by one pruned before it bloomed.
         if (spec.Kind == NodeKind.Seedling && !loading) node.Evolution = Waiting.FirstOrDefault();
+        if (spec.Kind == NodeKind.Seedling && !loading)
+        {
+            float stored = StoredPower();
+            Tracking.Seedlings[node.Id] = new(Tracking.Age, stored, stored);
+            Tracking.Event("Seedling", (node.Evolution is { } waiting ? $"Emerged, taking up {waiting.Name}" : "Emerged")
+                + $" at depth {node.Depth}, {Near(node, n => IsBudOf(n.Spec.Kind, NodeKind.Generator))} generators and {Near(node, IsGeneFlower)} labs"
+                + $" within {LogReach} links; {GardenState()}");
+        }
         if (parent != null && !loading) Tracking.Grew(spec, Nodes.Count);
         // A Comet Bloom bursts every kind of blob as it appears.
         if (spec.EmergeBurst > 0 && !loading) node.Blob = spec.EmergeBurst;
@@ -922,7 +926,7 @@ public sealed class Garden
     //   - flowers make blobs in proportion to their fill: labs gene blobs, groves growth blobs, each sent off on its
     //     walk as it's made (see SendGenes, SendGrowth);
     //   - every bud forming grows a little on its own, in proportion to its part's fill (see GrowBuds);
-    //   - each part fuller than SendFill sends a clump of power to its emptiest neighbour that's less full than it
+    //   - each part sends a clump of power to its emptiest neighbour among those it may feed (see Feeds), by weight
     //     (see SendTo). Clumps, not a smooth flow, so the fills never settle: they rock around a moving balance, and
     //     a branch far from the sources runs lower (there is no global pool).
     // Nothing checks whether the garden can afford what grows: that's the player's to judge (prune what drains it).
@@ -1016,6 +1020,7 @@ public sealed class Garden
         if (trackTraffic) ExpireTraffic();
         Tracking.Age += seconds;
         Tracking.History.Record(Tracking.Age, seconds, stored, production, upkeep);
+        WatchForLog(seconds, stored);
         return grew;
     }
 
@@ -1044,13 +1049,13 @@ public sealed class Garden
     }
 
     // Where a part sends a clump of power this step, if anywhere (the original's attemptTransferPower): once it's
-    // fuller than SendFill and has a whole clump to spare, to the neighbour (not fruit) with the lowest fill for its
-    // weight among those less full than itself (fills past full count as full; an Ember's counted against its PowerCap,
-    // so it isn't fed past it and sends on what's over it). A part with no transfer rate (a seedling) sends nothing. A
+    // has a whole clump to spare, to the neighbour (not fruit) with the lowest fill for its weight among those it may feed
+    // (see Feeds; fills past full count as full; an Ember's counted against its PowerCap, so it isn't fed past it and
+    // sends on what's over it). A part with no transfer rate (a seedling) sends nothing. A
     // Pulsar's burst (see EconomyStep) needs only somewhere to go.
     PlantNode? SendTo(PlantNode node, float spare, bool burst = false)
     {
-        if (!burst && (FlowFill(node) <= Tuning.SendFill || Clump(node) <= 0 || spare < Clump(node))) return null;
+        if (!burst && (Clump(node) <= 0 || spare < Clump(node))) return null;
         float fill = Math.Min(1, FlowFill(node));
         PlantNode? best = null;
         float bestWeighed = float.MaxValue;
@@ -1061,11 +1066,17 @@ public sealed class Garden
         void Consider(PlantNode other)
         {
             float otherFill = FlowFill(other), weighed = otherFill / other.Spec.PowerWeight;
-            if (Math.Min(1, otherFill) >= fill || weighed >= bestWeighed) return;
+            if (!Feeds(node, fill, other, Math.Min(1, otherFill)) || weighed >= bestWeighed) return;
             best = other;
             bestWeighed = weighed;
         }
     }
+
+    // Whether a part this full may send to a neighbour that full (Jeremy, Nov 4): one less full than
+    // 1 - (1 - its own fill) * its weight / the neighbour's. Between equal weights, any less full than itself; a heavy
+    // part holds on to its power as it runs low, and a heavy neighbour draws power even when a little fuller.
+    static bool Feeds(PlantNode node, float fill, PlantNode other, float otherFill) =>
+        otherFill < 1 - (1 - fill) * node.Spec.PowerWeight / other.Spec.PowerWeight;
 
     // The clump of power a part sends in one transfer: its rate now times the step's length, so the rate holds
     // whatever the step (a longer step sends bigger, rarer clumps).
@@ -1077,8 +1088,11 @@ public sealed class Garden
         TransferPerSecond(node) * (Tuning.TransferFollowsFill ? Math.Clamp(FlowFill(node), 0, 1) : 1);
 
     // How fast a part can send power on: its kind's rate, raised by evolutions (Long Stemmed, Twin Stars, Second Path).
+    // A power maker's is raised by a buff and a Moonflower's light as much as its power gen (Jeremy, Nov 7: a buffed
+    // generator couldn't send all it made); Best Generation and Burr fruit raise the gen alone, on purpose.
     public static float TransferPerSecond(PlantNode node) =>
-        Math.Max(node.Spec.PowerTransferPerSecond, LeafGen(node)) * node.Boost.Transfer;
+        Math.Max(node.Spec.PowerTransferPerSecond, LeafGen(node)) * node.Boost.Transfer
+        * (node.Spec.PowerPerSecond > 0 ? Boosted(node) : 1);
 
     // Which fruit a part feeds this step, if any (the original's powerFruits): once it's at least FeedFruitFill full,
     // its emptiest fruit, while that's less full than the part and not yet full. Fruit costs nothing to keep, so it
@@ -1284,6 +1298,19 @@ public sealed class Garden
 
     // How often an Amplifier doubles a blob: AmplifyChance, plus its Hub levels' share.
     float AmplifyChance => Tuning.AmplifyChance + amplifyBonus;
+
+    // For the gene rate estimates (GardenStats): how often an Amplifier a blob passes amplifies it, and what an amplified
+    // blob is then worth on average (2, or more with the triple).
+    internal (double Chance, double Worth) Amplify
+    {
+        get
+        {
+            double chance = Math.Min(1, AmplifyChance);
+            if (chance <= 0) return (0, 1);
+            double triple = HubAt(NodeKind.Amplifier, 3) ? Math.Min(chance, Tuning.HubTripleChance) : 0;
+            return (chance, (triple * 3 + (chance - triple) * 2) / chance);
+        }
+    }
 
     // One link of a blob's walk, from at (having come from cameFrom): a link at random, never into a Resistor, and
     // never straight back unless at a dead end. With Smart Particles, SmartChance of the steps, never into a dead end
@@ -1646,7 +1673,7 @@ public sealed class Garden
         var offers = new List<EvolutionKind>();
         while (offers.Count < Tuning.ChoiceCount && pool.Count > 0)
         {
-            int i = rng.Next(pool.Count);
+            int i = offerDice.Next(pool.Count);
             offers.Add(pool[i]);
             pool.RemoveAt(i);
         }
@@ -1676,7 +1703,11 @@ public sealed class Garden
         {
             if (!node.IsSeedling || node.Power < node.Store - 1e-3f) continue;
             if (node.Evolution != null) blooming.Add(node);
-            else node.Offers ??= RollOffers();
+            else if (node.Offers == null)
+            {
+                node.Offers = RollOffers();
+                Tracking.Event("Seedling", $"Offers: {string.Join(", ", node.Offers.Select(k => Evolutions.All[k].Name))}");
+            }
         }
         if (blooming.Count == 0) return;
         foreach (var node in blooming) Bloom(node);
@@ -1692,6 +1723,7 @@ public sealed class Garden
             return false;
         var evolution = new Evolution { Kind = kind, Level = Taken(kind) + 1, Target = NextTarget, ChosenAt = Tracking.Age };
         Evolved.Add(evolution);
+        Tracking.Event("Seedling", $"Chose {evolution.Name} (target {evolution.Target:#,0} power); {GardenState()}");
         seedling.Evolution = evolution;
         seedling.Offers = null;
         Tracking.Log(JournalKind.Chosen, $"Evolution chosen: {evolution.Name}");
@@ -1710,6 +1742,7 @@ public sealed class Garden
         Apply(evolution);
         Tracking.Log(JournalKind.Bloomed, BloomedText(evolution));
         var flower = Replace(seedling, evolution.Spec.Becomes);
+        LogBloom(seedling, evolution, flower);
         if (ShowBlobs) JustBloomed.Add(flower);
     }
 
@@ -1774,6 +1807,7 @@ public sealed class Garden
         int level = 1;
         foreach (var e in Evolved.Where(e => e.Kind == evolution.Kind)) e.Level = level++;
         Tracking.Log(JournalKind.Respec, $"Evolution taken back: {evolution.Name}");
+        Tracking.Event("Seedling", $"Took back {evolution.Name}");
         UpdateBoosts();
         return true;
     }
@@ -1966,8 +2000,8 @@ public sealed class Garden
     // The caps as they work now (the stem cap with its Hub milestone), for the garden card.
     public Capacity Caps => Capacity with { Stems = StemCap };
 
-    // The genes the next point takes: HubFirstPoint, then HubPointStep more for each point earned before.
-    public double NextPointCost => Tuning.HubFirstPoint + Tuning.HubPointStep * HubPointsEarned;
+    // The genes the next point takes (see Tuning.HubPointCost).
+    public double NextPointCost => Tuning.HubPointCost(HubPointsEarned);
 
     // Gene blobs the Hub caught: into its pool, and a point for each NextPointCost the pool holds.
     internal void CatchAtHub(double genes)
@@ -2000,6 +2034,7 @@ public sealed class Garden
         HubPoints -= Hubs.Path(kind).Cost(level);
         HubLevels[kind] = level;
         UpdateBoosts();
+        Tracking.Event("Hub level", $"{NodeSpecs.All[kind].Name} {level} for {Hubs.Path(kind).Cost(level)} points, {HubPoints} left");
         return true;
     }
 
@@ -2075,7 +2110,140 @@ public sealed class Garden
         if (upgrade.Kind == UpgradeKind.CoreLink)
             Tracking.Log(JournalKind.Purchase, $"{Capitalised(Ordinal(Capacity.CoreLinks))} core link bought");
         if (upgrade.Kind == UpgradeKind.Hub) Tracking.Log(JournalKind.Purchase, "Hub bought");
+        Tracking.Event("Purchase", $"{UpgradeName(upgrade.Kind)} ({track} track, #{BoughtOn(track)}) for {upgrade.Cost:#,0} genes, {GeneBalance:#,0} left");
         return true;
+    }
+
+    // ==== PLAYTEST LOG ==== \\
+    // What Tracking's playtest log records as the garden goes (see Tracking, Playtest log). The garden starves while its
+    // labs' average fill is below StarveFill, and has recovered once it's back above RecoverFill (a gap between, so a
+    // garden rocking around one line doesn't log every step); labs younger than StarveAge don't count (they start empty).
+    const float StarveFill = 0.2f, RecoverFill = 0.4f;
+    const double StarveAge = 600;
+
+    // The garden's stored power: the parts', fruit aside (the garden card's Power).
+    float StoredPower() => Nodes.Where(n => n.HoldsGardenPower).Sum(n => n.Power);
+
+    static bool IsGeneFlower(PlantNode node) => node.Spec.Sends == BlobKind.Genes && !node.Spec.IsFruit;
+
+    static string UpgradeName(UpgradeKind kind) => kind switch
+    {
+        UpgradeKind.WildFlower => "Wildflower slot",
+        UpgradeKind.CoreLink => "Core link",
+        UpgradeKind.Seedling => "Seedling slot",
+        UpgradeKind.Hub => "Hub",
+        _ => $"{kind} cap",
+    };
+
+    int BoughtOn(Track track) => track switch
+    {
+        Track.Stems => StemsBought,
+        Track.Generators => GeneratorsBought,
+        _ => CoreBought,
+    };
+
+    // A prune: the part cut (a wildflower bloomed from a seedling or grown wild; a seedling filling, offering or growing
+    // its evolution) and what went with it.
+    void LogPrune(List<PlantNode> removed)
+    {
+        var root = removed[0];
+        string what = Tracking.Named(root.Spec);
+        if (root.Spec.IsWild) what += Tracking.BloomedIds.Contains(root.Id) ? " (bloomed)" : " (grew wild)";
+        if (root.IsSeedling) what += root.Evolution is { } e ? $" (growing {e.Name})" : root.Offers != null ? " (offering)" : " (filling)";
+        var beyond = removed.Skip(1).Where(n => !n.Spec.IsFruit).GroupBy(n => n.Spec.Name).OrderByDescending(g => g.Count())
+            .Select(g => g.Count() == 1 ? Tracking.Named(g.First().Spec) : $"{g.Count()} {g.Key}s").ToList();
+        int fruit = removed.Skip(1).Count(n => n.Spec.IsFruit);
+        if (beyond.Count > 0) what += $", with {string.Join(", ", beyond)}";
+        if (fruit > 0) what += $"{(beyond.Count > 0 ? " and" : ", with")} {fruit} fruit";
+        Tracking.Event("Prune", what);
+        foreach (var node in removed) Tracking.Seedlings.Remove(node.Id);
+    }
+
+    // A seedling bloomed: how long it took, and how low the garden's stored power fell while it grew.
+    void LogBloom(PlantNode seedling, Evolution evolution, PlantNode flower)
+    {
+        Tracking.BloomedIds.Add(flower.Id);
+        string text = $"{evolution.Name} bloomed into {Tracking.Named(flower.Spec)}, {Tracking.AgeText(Tracking.Age - evolution.ChosenAt)} after choosing";
+        if (Tracking.Seedlings.Remove(seedling.Id, out var watch))
+        {
+            double took = Tracking.Age - watch.Since;
+            text += $" and {Tracking.AgeText(took)} after emerging (drawing {(took > 0 ? evolution.Target / took : 0):0.#}/s on average);"
+                + $" stored power fell to {watch.Low:#,0} at its lowest ({(watch.Start > 0 ? watch.Low / watch.Start : 1):0%} of the"
+                + $" {watch.Start:#,0} as it emerged)";
+        }
+        Tracking.Event("Seedling", $"{text}; {GardenState()}");
+    }
+
+    // How many main parts within LogReach links of a seedling are of a sort (for its emerging line).
+    const int LogReach = 3;
+    static int Near(PlantNode node, Func<PlantNode, bool> sort) => Within(node, LogReach).Count(n => n != node && sort(n));
+
+    // The garden now, for a seedling's lines: stored power against what the parts can hold, the labs' fill, and the
+    // genes that reached the core in the last hour.
+    string GardenState()
+    {
+        float stored = 0, store = 0;
+        foreach (var node in Nodes)
+            if (node.HoldsGardenPower)
+            {
+                stored += node.Power;
+                store += node.Store;
+            }
+        var labs = Nodes.Where(IsGeneFlower).ToList();
+        double genes = Tracking.History.Minutes.Where(s => s.Start >= Tracking.Age - History.Hour).Sum(s => s.Genes);
+        return $"stored power {stored:#,0} ({(store > 0 ? stored / store : 0):0%} full), labs at "
+            + $"{(labs.Count == 0 ? 0 : labs.Average(n => n.Fill)):0%}, {genes:#,0} genes in the last hour";
+    }
+
+    // A bud for its line: the kind, the part it forms on and its depth there, and the wildflower it became, if one did.
+    static string BudText(PlantNode node, NodeKind kind) =>
+        $"{Tracking.Named(NodeSpecs.All[kind])} on {Tracking.Named(node.Spec)} (depth {node.Depth + 1})"
+        + (node.Forming is { } forming && forming != kind ? $", growing wild as {Tracking.Named(NodeSpecs.All[forming])}" : "");
+
+    // After each economy step: the seedlings' lowest stored power, the garden starving or recovering, and a snapshot as
+    // each hour of the garden's age ends.
+    void WatchForLog(double seconds, float stored)
+    {
+        if (Tracking.Seedlings.Count > 0)
+            foreach (var id in Tracking.Seedlings.Keys.ToList())
+                if (Tracking.Seedlings[id] is var watch && stored < watch.Low) Tracking.Seedlings[id] = watch with { Low = stored };
+        float fills = 0;
+        int labs = 0;
+        foreach (var node in Nodes)
+            if (IsGeneFlower(node) && node.Life >= StarveAge)
+            {
+                fills += node.Fill;
+                labs++;
+            }
+        if (labs > 0)
+        {
+            float fill = fills / labs;
+            if (Tracking.StarvingSince == null && fill < StarveFill)
+            {
+                Tracking.StarvingSince = Tracking.Age;
+                Tracking.Event("Starving", $"Labs at {fill:0%} on average, stored power {stored:#,0}");
+            }
+            else if (Tracking.StarvingSince is { } since && fill >= RecoverFill)
+            {
+                Tracking.StarvingSince = null;
+                Tracking.Event("Recovered", $"Labs at {fill:0%} on average, after {Tracking.AgeText(Tracking.Age - since)} starving");
+            }
+        }
+        if (Math.Floor(Tracking.Age / History.Hour) > Math.Floor((Tracking.Age - seconds) / History.Hour))
+            Tracking.Snapshots.Add(SnapshotNow());
+    }
+
+    // The garden now, as the playtest log's hourly snapshot keeps it.
+    public Snapshot SnapshotNow()
+    {
+        var (gen, drain) = FullPowerBalance();
+        int Grown(NodeKind kind) =>
+            Nodes.Count(n => IsBudOf(n.Spec.Kind, kind)) + Nodes.Count(n => n.FormingBud && IsBudOf(n.Forming!.Value, kind));
+        var labs = Nodes.Where(IsGeneFlower).ToList();
+        return new Snapshot(Tracking.Age, Genes, GeneBalance, HubGenes, HubPoints, Nodes.Count, Nodes.Count(n => !n.Spec.IsFruit),
+            Grown(NodeKind.Stem), StemCap, Grown(NodeKind.Generator), Capacity.Generators, labs.Count,
+            Nodes.Count(n => n.Spec.Sends == BlobKind.Growth && !n.Spec.IsFruit), Core.Links, Capacity.CoreLinks, WildCount,
+            Capacity.WildFlowers, labs.Count == 0 ? 0 : labs.Average(n => n.Fill), StoredPower(), gen, drain);
     }
 
     // The shaping tools come from the garden's size (DESIGN.md, Upgrade tracks): raises their caps to what its size

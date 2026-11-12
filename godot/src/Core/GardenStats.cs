@@ -74,15 +74,18 @@ public sealed record GardenStats(
             garden.Cheapest, garden.WildCount, seedlings, seedlingPower, seedlingStore);
     }
 
-    // The genes a lab gets to the core per growth hour, on average: the blobs it makes now, times the chance each
-    // finds the core.
+    // The genes a lab gets to the core per growth hour, on average: the blobs it makes now, times what each brings the
+    // core (the chance it finds it, more for an Amplifier's doubling on the way), twice while a Comet Bloom is active
+    // (Jeremy, Nov 7: the real numbers, as deliveries count them).
     public static double GenesPerHourFrom(Garden garden, PlantNode lab)
     {
         // (With the lab's Hub milestones, the blobs that fade give the core a share too.)
-        var (core, hub) = GeneReaches(garden, lab);
-        double reach = core + (1 - core - hub) * garden.FadedGenes;
-        return Garden.BlobsPerHour(lab) * Tuning.BlobGenes * Garden.ValueOf(lab) * reach;
+        var worth = GeneWorth(garden, lab);
+        double reach = worth.Core + worth.Faded * garden.FadedGenes;
+        return Garden.BlobsPerHour(lab) * Tuning.BlobGenes * Garden.ValueOf(lab) * Comet(garden) * reach;
     }
+
+    static double Comet(Garden garden) => garden.CometActive ? Tuning.CometBlobValue : 1;
 
     // The chance a gene blob leaving this lab finds the core before it fades (DESIGN.md, Economy, Blobs): the blob's
     // walk (Garden.Walk) followed exactly, as odds instead of dice. At each part it takes any link but the one it came
@@ -97,58 +100,91 @@ public sealed record GardenStats(
     {
         if (!garden.Nodes.Any(n => n.IsHub && garden.CatchesGenes(n))) return 0;
         return garden.Nodes.Where(n => n.Spec.Sends == BlobKind.Genes)
-            .Sum(lab => Garden.BlobsPerHour(lab) * Tuning.BlobGenes * Garden.ValueOf(lab) * GeneReaches(garden, lab).Hub);
+            .Sum(lab => Garden.BlobsPerHour(lab) * Tuning.BlobGenes * Garden.ValueOf(lab) * Comet(garden) * GeneWorth(garden, lab).Hub);
     }
 
     // The chances a gene blob leaving this lab ends at the core, and at a Hub (one catching genes), as GeneReach.
     public static (double Core, double Hub) GeneReaches(Garden garden, PlantNode lab)
     {
+        var walk = Walk(garden, lab);
+        return (walk.Core, walk.Hub);
+    }
+
+    // What a gene blob leaving this lab is worth, on average, at the core, at a Hub, and where it fades: the chances, each
+    // weighted by an Amplifier's doubling (or tripling) where the blob passed one first.
+    public static (double Core, double Hub, double Faded) GeneWorth(Garden garden, PlantNode lab)
+    {
+        var walk = Walk(garden, lab);
+        return (walk.CoreWorth, walk.HubWorth, walk.FadedWorth);
+    }
+
+    // The blob's walk as odds (see GeneReach), keeping apart the blobs an Amplifier has amplified (Garden.Walk: the
+    // first Amplifier that comes up amplifies it, once at most): their odds are kept as worth, times what amplifying gave.
+    static (double Core, double Hub, double CoreWorth, double HubWorth, double FadedWorth) Walk(Garden garden, PlantNode lab)
+    {
         var core = garden.Core;
-        if (lab == core) return (1, 0);
-        // The odds of being at a part, having come from another (null: still at the lab), after each hop.
-        var now = new Dictionary<(PlantNode At, PlantNode? From), double> { [(lab, null)] = 1 };
-        var next = new Dictionary<(PlantNode At, PlantNode? From), double>();
-        double reached = 0, caught = 0;
+        if (lab == core) return (1, 0, 1, 0, 0);
+        var (amplifyChance, amplifiedWorth) = garden.Amplify;
+        // The odds of being at a part, having come from another (null: still at the lab), and whether it was amplified
+        // (its odds then weighted by its worth), after each hop.
+        var now = new Dictionary<(PlantNode At, PlantNode? From, bool Amplified), double> { [(lab, null, false)] = 1 };
+        var next = new Dictionary<(PlantNode At, PlantNode? From, bool Amplified), double>();
+        double reached = 0, caught = 0, reachedWorth = 0, caughtWorth = 0, fadedWorth = 0;
         int hops = (int)MathF.Round(Tuning.BlobMaxHops * lab.Boost.Reach); // (further with the labs' Hub milestone)
         for (int hop = 0; hop < hops && now.Count > 0; hop++)
         {
             next.Clear();
-            foreach (var ((at, from), odds) in now)
+            foreach (var ((at, from, amplified), odds) in now)
             {
                 // Smart Particles steer SmartChance of the steps where they can; the rest go as before.
                 if (garden.SmartAt(at, BlobKind.Genes))
                 {
-                    Spread(at, from, odds * garden.SmartChance, smart: true);
-                    Spread(at, from, odds * (1 - garden.SmartChance), smart: false);
+                    Spread(at, from, amplified, odds * garden.SmartChance, smart: true);
+                    Spread(at, from, amplified, odds * (1 - garden.SmartChance), smart: false);
                 }
-                else Spread(at, from, odds, smart: false);
+                else Spread(at, from, amplified, odds, smart: false);
             }
             (now, next) = (next, now);
         }
-        return (reached, caught);
+        foreach (var odds in now.Values) fadedWorth += odds; // (out of steps)
+        return (reached, caught, reachedWorth, caughtWorth, fadedWorth);
 
         // These odds of being at a part, having come from another, spread over its next links.
-        void Spread(PlantNode at, PlantNode? from, double odds, bool smart)
+        void Spread(PlantNode at, PlantNode? from, bool amplified, double odds, bool smart)
         {
             if (odds <= 0) return;
             int options = 0; // the links it could take
             foreach (var branch in at.Branches) if (garden.Wanders(at, branch, BlobKind.Genes, smart)) options++;
             if (at.Parent is { } parent && garden.Wanders(at, parent, BlobKind.Genes, smart)) options++;
-            if (options == 0) return;
+            if (options == 0)
+            {
+                fadedWorth += odds; // (walled in)
+                return;
+            }
             // (As Garden.StepFrom: the way it came is skipped when there's another, if it's an option at all.)
             var skip = options > 1 && from != null && garden.Wanders(at, from, BlobKind.Genes, smart) ? from : null;
             double each = odds / (skip != null ? options - 1 : options);
             void Go(PlantNode to)
             {
-                if (to == skip || !garden.Wanders(at, to, BlobKind.Genes, smart)) return; // (an Amplifier's doubling isn't counted)
+                if (to == skip || !garden.Wanders(at, to, BlobKind.Genes, smart)) return;
+                // (Amplified odds are worth: the chance itself is their share of a plain blob's.)
+                double chance = amplified ? each / amplifiedWorth : each;
                 // (The Hub keeps what it catches, until every path is complete: then blobs pass through it.)
-                if (to == core) reached += each;
-                else if (garden.CatchesGenes(to)) caught += each; // (a Hub)
-                else next[(to, at)] = next.GetValueOrDefault((to, at)) + each;
+                if (to == core) { reached += chance; reachedWorth += each; }
+                else if (garden.CatchesGenes(to)) { caught += chance; caughtWorth += each; } // (a Hub)
+                else if (!amplified && to.Spec.DoublesBlobs && amplifyChance > 0)
+                {
+                    // An Amplifier amplifies its chance of the blobs that reach it unamplified.
+                    Add((to, at, true), each * amplifyChance * amplifiedWorth);
+                    Add((to, at, false), each * (1 - amplifyChance));
+                }
+                else Add((to, at, amplified), each);
             }
             foreach (var branch in at.Branches) Go(branch);
             if (at.Parent != null) Go(at.Parent);
         }
+
+        void Add((PlantNode, PlantNode?, bool) key, double odds) => next[key] = next.GetValueOrDefault(key) + odds;
     }
 }
 

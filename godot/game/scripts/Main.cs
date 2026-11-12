@@ -26,11 +26,14 @@ namespace SpaceGarden;
 //
 // While nobody can see the garden (screen locked, display off, a full-screen app on its monitor: see Visibility) it
 // stops and hides: no drawing, no physics, and the widget wakes only a few times a second. Growth isn't lost: on coming back,
-// the time it was hidden is caught up like time away, and the plant settles before it's shown.
+// the time it was hidden is caught up like time away, and the plant settles before it's shown. So is a sleep: a
+// computer suspended with the garden showing stops everything without a word, so a jump in the clock between two
+// visibility checks is time away too (Jeremy, playtest 2: a night asleep was lost).
 public partial class Main : Node2D
 {
     const double SaveEverySeconds = 60;
     const double VisibilityCheckSeconds = 0.5;
+    const double SleptAfterSeconds = 60; // a gap this long between visibility checks was a sleep
 
     public Garden Garden = null!;
     public double GrowthSpeed = 1;
@@ -38,11 +41,12 @@ public partial class Main : Node2D
 
     // Why the garden can't be seen just now, or null while it can.
     public string? HiddenReason { get; private set; }
-    double hiddenSinceUnix, visibilityTimer;
+    double hiddenSinceUnix, visibilityTimer, lastCheckUnix;
     (double At, double For)? pauseTest;
 
     readonly Dictionary<string, string> args = new();
     Widget widget = null!;
+    public Widget Widget => widget; // (the dev screenshots' resize)
     double saveTimer = SaveEverySeconds;
     int journalShown; // how much of the journal the notes have looked through, for shaping tools gained
     Layout layout = Layout.Radial;
@@ -84,6 +88,7 @@ public partial class Main : Node2D
             journalShown = Garden.Tracking.Journal.Count;
             double away = Time.GetUnixTimeFromSystem() - save.LastSeenUnix;
             if (args.TryGetValue("away", out var hours)) away = double.Parse(hours) * 3600;
+            Garden.Tracking.Event("Opened", $"After {Tracking.AgeText(away)} closed");
             awayNote = CatchUp(away * GrowthSpeed);
         }
         else Garden = Garden.New(layout, seed);
@@ -195,8 +200,8 @@ public partial class Main : Node2D
         return note.Any ? note : null;
     }
 
-    // Debug aid (the Developer menu, or --export=PATH): the history, totals and journal as three CSV files, PATH and
-    // beside it PATH-totals.csv and PATH-journal.csv (by default stamped with the time in the user folder's exports).
+    // Debug aid (the Developer menu, or --export=PATH): the history, totals, journal and playtest log as five CSV files,
+    // PATH and beside it PATH-totals.csv, PATH-journal.csv, PATH-events.csv and PATH-hourly.csv (by default stamped with the time in the user folder's exports).
     public void ExportTracking(string? path)
     {
         path ??= $"user://exports/tracking-{DateTime.Now:yyyyMMdd-HHmmss}.csv";
@@ -209,6 +214,8 @@ public partial class Main : Node2D
         System.IO.File.WriteAllText(full, tracking.HistoryCsv());
         System.IO.File.WriteAllText(Beside("-totals"), tracking.TotalsCsv(Garden));
         System.IO.File.WriteAllText(Beside("-journal"), tracking.JournalCsv());
+        System.IO.File.WriteAllText(Beside("-events"), tracking.EventsCsv());
+        System.IO.File.WriteAllText(Beside("-hourly"), tracking.SnapshotsCsv());
         GD.Print($"Tracking exported: {full}");
         Toast($"Exported the history to {full}");
     }
@@ -348,14 +355,28 @@ public partial class Main : Node2D
         if (pauseTest is var (at, length) && uptime >= at && uptime < at + length) reason ??= "pause test";
 
         double now = Time.GetUnixTimeFromSystem();
+        // Asleep since the last check (the clock jumped while nothing ran)? Woken to the lock screen, the hidden spell
+        // starts from before the sleep; woken straight to the garden, the sleep is caught up now.
+        double last = lastCheckUnix == 0 ? now : lastCheckUnix;
+        lastCheckUnix = now;
+        bool slept = now - last > SleptAfterSeconds;
+        if (slept && HiddenReason == null && reason == null)
+        {
+            Garden.Tracking.Event("Woke", $"After {Tracking.AgeText(now - last)} asleep");
+            var woke = CatchUp((now - last) * GrowthSpeed);
+            if (woke != null && woke.Seconds >= AwayNoteSeconds) ShowAwayNote(woke);
+        }
         if (reason != null && HiddenReason == null)
         {
             if (Garden.Held != null) Garden.LetGo();
-            hiddenSinceUnix = now;
+            hiddenSinceUnix = slept ? last : now;
+            if (slept) Garden.Tracking.Event("Woke", $"After {Tracking.AgeText(now - last)} asleep, to the {reason} screen");
+            Garden.Tracking.Event("Hidden", reason);
             Save();
         }
         else if (reason == null && HiddenReason != null)
         {
+            Garden.Tracking.Event("Shown", $"After {Tracking.AgeText(now - hiddenSinceUnix)} hidden ({HiddenReason})");
             var note = CatchUp((now - hiddenSinceUnix) * GrowthSpeed);
             if (note != null && note.Seconds >= AwayNoteSeconds) ShowAwayNote(note);
             if (args.ContainsKey("fpslog")) GD.Print($"SHOWN after {now - hiddenSinceUnix:0.0} s hidden ({HiddenReason}): {string.Join(" ", note?.Lines ?? [])}");

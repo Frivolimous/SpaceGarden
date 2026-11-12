@@ -169,17 +169,21 @@ public class EconomyTests
     }
 
     [Fact]
-    public void APartAtAQuarterOrLessSendsNothing()
+    public void AHeavyPartHoldsOnToItsPowerAsItRunsLow()
     {
+        // Jeremy, Nov 4 (Garden.Feeds): a part feeds a neighbour less full than 1 - (1 - its fill) * its weight / the
+        // neighbour's. The core (1.5) at 24% feeds no empty stem (1.1): 1 - 0.76 * 1.5 / 1.1 is below 0. A stem at 24%
+        // still feeds an emptier stem (equal weights: any less full than itself; no floor at a quarter any more).
         var garden = NewGarden(new Capacity(2, 0, 1));
         garden.PassiveGrowth = false;
         var a = Add(garden, garden.Core, NodeKind.Stem);
         var b = Add(garden, a, NodeKind.Stem);
         garden.Core.Power = 0.24f * garden.Core.Store;
-        a.Power = 24;
+        a.Power = 0.24f * a.Store;
+        float core = garden.Core.Power;
         garden.Grow(Tuning.EconomyStepSeconds);
-        Assert.Equal(0, b.Power); // a, at 24%, kept its power to itself
-        Assert.True(a.Power < 24); // and the core, at 24%, sent it none
+        Assert.True(b.Power > 0); // a, at 24%, fed the empty stem beyond it
+        Assert.True(garden.Core.Power >= core); // and the core, at 24%, sent a nothing
     }
 
     [Fact]
@@ -360,8 +364,8 @@ public class EconomyTests
         garden.Grow(12 * 3600);
         Assert.All(parts, n => Assert.Contains(n, garden.Nodes));
         Assert.All(garden.Nodes, n => Assert.True(n.Power >= 0));
-        // The core only sends while fuller than SendFill, so it never runs dry.
-        Assert.True(garden.Core.Fill > Tuning.SendFill - Garden.Clump(garden.Core) / garden.Core.Store);
+        // The core holds on to its power by its weight (see Garden.Feeds): it never runs dry.
+        Assert.True(garden.Core.Fill > 0.1f, $"{garden.Core.Fill:0%}");
         var fills = AverageFills(garden);
         Assert.True(fills.Values.Average() < 0.75f, $"{fills.Values.Average()}");
     }

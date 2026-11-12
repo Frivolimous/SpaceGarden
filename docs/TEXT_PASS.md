@@ -14,8 +14,7 @@ Expansions (was Research), tending mode (was build mode), tending tools, motes (
 
 ## Still open
 
-- The evolution names are written as names ("Second Path", "Smart Motes"), but "Build your Core" mixes the two styles.
-- `Toolbar.cs:103`: the Remove button on a tool says "Take this away".
+Nothing.
 
 
 ## Tutorial
@@ -84,7 +83,7 @@ Expansions (was Research), tending mode (was build mode), tending tools, motes (
 | `Toolbar.cs:100` | Grow a grove · Grow a seedling | |
 | `Toolbar.cs:101` | Grow the Hub | |
 | `Toolbar.cs:102` | Hub upgrades · Take it off its pot or trellis | |
-| `Toolbar.cs:103` | Prune · Take this away | |
+| `Toolbar.cs:103` | Prune · Remove | |
 | `Toolbar.cs:177` | Cancel the {kind} bud (its growth is lost) | |
 | `Toolbar.cs:178` | Change the bud to {kind} (it starts over) | |
 | `Toolbar.cs:185` | {Links}/{MaxLinks} links used | |
@@ -184,7 +183,7 @@ Expansions (was Research), tending mode (was build mode), tending tools, motes (
 | `Garden.cs:2723` | Hub | |
 | `Garden.cs:2729` | Increases the total number of stems. | |
 | `Garden.cs:2730` | Increases the total number of generators. | |
-| `Garden.cs:2731` | Wildflowers are rare, stronger kinds of flower. With a slot free, any new bud may grow into one instead. | |
+| `Garden.cs:2731` | Wildflowers are rare, stronger kinds of flower. Any new bud may grow into one instead if available. | |
 | `Garden.cs:2732` | Lets one more branch grow straight from the core. | |
 | `Garden.cs:2733` | Each seedling unlocks a single powerful evolution. | |
 | `Garden.cs:2734` | The Hub takes in genes for a different unlock path. | |
@@ -276,7 +275,7 @@ Expansions (was Research), tending mode (was build mode), tending tools, motes (
 | `WildFlowers.cs:21` | Wood · Raises output by 10%. | |
 | `WildFlowers.cs:27` | Glow · Sends 1 buff mote every 60s. | |
 | `WildFlowers.cs:59` | Amplifier | |
-| `WildFlowers.cs:60` | Gene and growth motes passing through have a 50% chance to double in value, buff motes move +3 steps. · Chance to double motes. | |
+| `WildFlowers.cs:60` | Gene and growth motes passing through have a 25% chance to double in value, buff motes move +3 steps. · Chance to double motes. | |
 | `WildFlowers.cs:67` | Resistor | |
 | `WildFlowers.cs:68` | Motes bounce off it from both sides. · Motes can't go through. | |
 | `WildFlowers.cs:75` | Tendril | |
@@ -299,7 +298,7 @@ Expansions (was Research), tending mode (was build mode), tending tools, motes (
 | `WildFlowers.cs:133` | Lichen | |
 | `WildFlowers.cs:134` | Slightly higher output than a lab, and its 4 leaves bring its drain to 0. · Leaves reduce its drain to 0. | |
 | `WildFlowers.cs:141` | Buffer | |
-| `WildFlowers.cs:142` | Buffed flowers have 50% increased output for 30s. Sends one buff mote every 5s. · Buffs nearby flowers. | |
+| `WildFlowers.cs:142` | Buffed flowers have 50% increased output for 30s. Sends one buff mote every 4s. · Buffs nearby flowers. | |
 | `WildFlowers.cs:146` | Comet Bloom | |
 | `WildFlowers.cs:147` | 10 minutes of double-value gene and growth motes, and buffs last twice as long. | |
 | `WildFlowers.cs:148` | Doubles all motes for 10m. | |
@@ -330,7 +329,7 @@ Expansions (was Research), tending mode (was build mode), tending tools, motes (
 | `Evolutions.cs:89` | Wildflower limit | |
 | `Evolutions.cs:90` | Wildflower output +{WildEffect}% | |
 | `Evolutions.cs:91` | Buffs {BuffBonus}% of the output | |
-| `Evolutions.cs:118` | Build your Core | |
+| `Evolutions.cs:118` | Core Growth | |
 | `Evolutions.cs:120` | Second Path | |
 | `Evolutions.cs:122` | Long Stemmed | |
 | `Evolutions.cs:124` | Smart Motes | |

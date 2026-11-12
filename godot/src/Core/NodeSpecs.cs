@@ -174,7 +174,7 @@ public static class NodeSpecs
                 Name = "Generator", Description = "Makes power for its branch.",
                 Radius = 15, Mass = 3, Force = 3, MaxLinks = 1, Shape = Shape.Pentagon, Rgb = 0xE5E570,
                 Fruit = NodeKind.Burr, MaxFruits = 2, PowerToFruitPerSecond = NodeBase.PowerToFruit,
-                PowerStore = NodeBase.PowerStore, PowerPerSecond = NodeBase.SmallGen,
+                PowerStore = NodeBase.PowerStore, PowerPerSecond = NodeBase.SmallGen, PowerWeight = 1.3f, // (Jeremy, Nov 4: was 1)
                 PowerTransferPerSecond = NodeBase.SmallGen * 2.15f, TakesBuffs = true,
             },
             [NodeKind.Lab] = new(NodeKind.Lab)
@@ -228,7 +228,7 @@ public static class NodeSpecs
         {
             Name = "Seedling", Description = "Takes in power, then blooms into its chosen evolution's wildflower.",
             Radius = 11, Mass = 1.5f, Force = 1.5f, MaxLinks = 1, Shape = Shape.Sprout, Rgb = 0xB4F08C,
-            PowerStore = NodeBase.PowerStore, PowerPerSecond = 0, PowerWeight = 1.5f,
+            PowerStore = NodeBase.PowerStore, PowerPerSecond = 0, PowerWeight = 1.2f, // (weight: Jeremy, Nov 4, was 1.5)
             PowerTransferPerSecond = 0,
         };
         // The Hub (DESIGN.md, The Hub): a stem in its own shade of green, taking no stem slot, that catches gene blobs as

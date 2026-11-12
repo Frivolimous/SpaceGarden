@@ -567,17 +567,29 @@ public partial class GardenView : Node2D
     // A wild flower's bud, from the atlas (see DrawWild).
     void DrawWildForming() => DrawBuds(atlas: true);
 
+    readonly Dictionary<PlantNode, NodeKind> waitingBuds = new();
+
     void DrawBuds(bool atlas)
     {
         if (atlas) wildForming.Begin();
         else foreach (var batch in forming.Values) batch.Begin();
+        // A bud the last growth blob completed is a part already (the rules count a blob as it leaves), hidden until that
+        // blob arrives (its Age below zero): its silhouette stays in its parent, whole, until then, rather than
+        // vanishing for the blob's trip (Jeremy, playtest 2: a gap between a grown bud and its part).
+        waitingBuds.Clear();
+        foreach (var node in garden.Nodes)
+            if (node.Age < 0 && !node.Spec.IsFruit && node.Parent is { } parent) waitingBuds[parent] = node.Spec.Kind;
         foreach (var node in garden.Nodes)
         {
-            if (node.Forming is not { } kind || (node.FormingLook <= 0 && !node.FormingBud)) continue;
+            NodeKind kind;
+            float look;
+            if (node.Forming is { } formingKind && (node.FormingLook > 0 || node.FormingBud)) (kind, look) = (formingKind, node.FormingLook);
+            else if (waitingBuds.TryGetValue(node, out var waiting)) (kind, look) = (waiting, Tuning.BudGrowth);
+            else continue;
             var spec = NodeSpecs.All[kind];
             if (Textures.InAtlas(spec.Shape) != atlas || (Ghosted && spec.IsFruit)) continue; // (no fruit under the paths)
             var (batch, cell) = BatchFor(spec.Shape, forming, wildForming);
-            float grown = node.FormingLook / (spec.IsFruit ? Tuning.FruitGrowth : Tuning.BudGrowth);
+            float grown = look / (spec.IsFruit ? Tuning.FruitGrowth : Tuning.BudGrowth);
             float level = Level(node) * GrowIn(node);
             var at = At(node);
             var (sin, cos) = MathF.SinCos(node.Rotation);

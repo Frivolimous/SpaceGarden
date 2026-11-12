@@ -146,7 +146,7 @@ public class SeedlingTests
         // Each level adds level I's effect again: core power ×2, then ×3 (Nov 3).
         Assert.Equal(coreGen * 2f, Garden.FullProductionPerSecond(garden.Core), 3);
         var repeat = garden.EvolveNow(EvolutionKind.BuildYourCore)!;
-        Assert.Equal("Build your Core II", repeat.Name);
+        Assert.Equal("Core Growth II", repeat.Name);
         Assert.Equal(coreGen * 3f, Garden.FullProductionPerSecond(garden.Core), 3);
         // Smart Particles II: always; then at its limit.
         garden.EvolveNow(EvolutionKind.SmartParticles);
@@ -157,7 +157,7 @@ public class SeedlingTests
     [Fact]
     public void LabAndGeneratorEvolutionsReachTheirWildFlowers()
     {
-        // Nov 3: Rapid Evolution doubles every lab kind's blob size (not their rate); Pulsar Power doubles every
+        // Nov 3: Rapid Evolution raises every lab kind's blob size (not their rate; ×1.5 since Nov 4); Pulsar Power doubles every
         // generator kind's power; More Power doubles the transfer of all but the Pulsar; Wild Bloom adds a quarter.
         var (garden, stem, _) = Make();
         garden.Capacity = garden.Capacity with { WildFlowers = 3 };
@@ -281,5 +281,35 @@ public class SeedlingTests
         garden.Respec(first);
         Assert.Equal(1, second.Level);
         Assert.Equal(1, garden.Taken(EvolutionKind.BuildYourCore));
+    }
+
+    [Fact]
+    public void ASeedlingDrainsTheGardenButItsMakersHoldOn()
+    {
+        // Jeremy, Nov 4: a seedling still drains the garden (the puzzle), but the core and generators hold on to their
+        // power by their weight (see Garden.Feeds): the core stops feeding an empty seedling at 1 - 1.2 / 1.5 = 20%, a
+        // generator an empty stem at 1 - 1.1 / 1.3, about 15%, so they keep making power and the garden recovers. Here
+        // the seedling hangs off the core, which sends faster than it makes; the generator feeds the core through its stem.
+        var garden = Garden.New(Layout.Radial, 3);
+        garden.PassiveGrowth = false;
+        garden.Capacity = new Capacity(10, 4, 2, Seedlings: 1);
+        var generator = Add(garden, Add(garden, garden.Core, NodeKind.Stem), NodeKind.Generator);
+        var seedling = Add(garden, garden.Core, NodeKind.Seedling);
+        foreach (var n in garden.Nodes) n.Power = n.Store;
+        garden.FillSeedling(seedling, Choice);
+        seedling.Offers = [EvolutionKind.BuildYourCore];
+        Assert.True(garden.Choose(seedling, EvolutionKind.BuildYourCore));
+        seedling.Power = 0;
+        float lowestCore = 1, lowestGenerator = 1;
+        for (int t = 0; t < 1200; t++)
+        {
+            garden.Grow(1);
+            (lowestCore, lowestGenerator) = (Math.Min(lowestCore, garden.Core.Fill), Math.Min(lowestGenerator, generator.Fill));
+        }
+        Assert.True(seedling.Power > 0);
+        static float HoldsAt(NodeKind kind, NodeKind feeding) =>
+            1 - NodeSpecs.All[feeding].PowerWeight / NodeSpecs.All[kind].PowerWeight;
+        Assert.True(lowestCore >= HoldsAt(NodeKind.Core, NodeKind.Seedling) - 0.02f, $"core fell to {lowestCore:0%}");
+        Assert.True(lowestGenerator >= HoldsAt(NodeKind.Generator, NodeKind.Stem) - 0.02f, $"generator fell to {lowestGenerator:0%}");
     }
 }

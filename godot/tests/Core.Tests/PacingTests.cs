@@ -252,6 +252,15 @@ public class PacingTests
         ("40 stems", g => g.StemsBought >= 36),
         ("third seedling slot", g => g.CoreBought > CoreAt(UpgradeKind.Seedling, 2)),
         ("455,150 genes earned", g => g.Genes >= 455_150),
+        // The Hub's progress counted in points earned (Jeremy, Nov 4: 46 of its 92 by day 14), not levels (a wildflower's
+        // path waits for its kind to be found).
+        ("Hub grown", g => g.HubPlanted),
+        ("first Hub point", g => g.HubPointsEarned >= 1),
+        ("10 Hub points", g => g.HubPointsEarned >= 10),
+        ("23 Hub points (25%)", g => g.HubPointsEarned >= 23),
+        ("46 Hub points (50%)", g => g.HubPointsEarned >= 46),
+        ("69 Hub points (75%)", g => g.HubPointsEarned >= 69),
+        ("92 Hub points (all)", g => g.HubPointsEarned >= Hubs.TotalPoints),
     ];
 
     static string Describe(Garden garden)
@@ -265,7 +274,12 @@ public class PacingTests
             + $"labs at {Fills(garden, NodeKind.Lab)}, groves at {Fills(garden, NodeKind.Grove)}, "
             + $"genes {garden.Genes:0} (balance {garden.GeneBalance:0}), +{production:0.0}/s -{upkeep:0.0}/s"
             + $", wild {garden.WildCount}/{garden.Capacity.WildFlowers}: "
-            + string.Join(", ", garden.Nodes.Where(n => n.Spec.IsWild).GroupBy(n => n.Spec.Name).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}"));
+            + string.Join(", ", garden.Nodes.Where(n => n.Spec.IsWild).GroupBy(n => n.Spec.Name).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}"))
+            + (garden.HubPlanted || garden.HubPointsEarned > 0
+                ? $"; Hub: {garden.HubGenes:0} genes caught, {garden.HubPointsEarned} points earned ({garden.HubPoints} unspent), "
+                    + $"{garden.HubLevelsBought} levels: " + string.Join(", ", garden.HubLevels.Where(l => l.Value > 0)
+                        .OrderByDescending(l => l.Value).ThenBy(l => l.Key.ToString()).Select(l => $"{NodeSpecs.All[l.Key].Name} {l.Value}"))
+                : "");
     }
 
     // The average fill of a kind of part, as a percentage.
@@ -275,7 +289,39 @@ public class PacingTests
     // When each milestone was reached (hours from planting; infinity if not), the genes earned by each day's end, the
     // longest wait between upgrades each day (awake hours) and the upgrades bought at each day's first check-in, after
     // the night.
-    sealed record Run(double[,] Reached, double[,] GenesByDay, double[,] LongestWait, double[,] AfterSleep);
+    sealed record Run(double[,] Reached, double[,] GenesByDay, double[,] LongestWait, double[,] AfterSleep,
+        double[,] HubGenesByDay, double[,] HubLevelsByDay)
+    {
+        // At each day's end (cumulative): stems and generators bought, Expansions bought, Hub points unspent; and the
+        // Hub's drain and the garden's power gen, at full power.
+        public required double[,] StemsBought, GeneratorsBought, Expansions, HubUnspent, HubDrain, PowerGen;
+        // Hours in each day the garden was overloaded (it would cost more full than it makes full), or had fewer stems
+        // or generators (grown or forming) than its caps allow.
+        public required double[,] Overloaded, UnderStems, UnderGenerators;
+    }
+
+    // A stretch of time something held, for a garden's own line: how many stretches, the hours in all, the longest, the
+    // first's start.
+    sealed class Stretches
+    {
+        double? since;
+        public int Count;
+        public double Total, Longest, First = double.PositiveInfinity;
+        public void At(bool on, double hours)
+        {
+            if (on && since == null) { since = hours; Count++; First = Math.Min(First, hours); }
+            if (!on && since is { } start) End(hours - start);
+        }
+        public void Close(double hours) { if (since is { } start) End(hours - start); }
+        void End(double length) { since = null; Total += length; Longest = Math.Max(Longest, length); }
+        public override string ToString() => Count == 0 ? "never"
+            : $"{Count} times, {Total:0.#} h in all, longest {Longest:0.#} h, first at {Hours(First)}";
+    }
+
+    // Stems or generators, grown or forming (a wild stand-in too), against the cap.
+    static int Grown(Garden garden, NodeKind kind) =>
+        garden.Nodes.Count(n => Garden.IsBudOf(n.Spec.Kind, kind))
+        + garden.Nodes.Count(n => n.FormingBud && Garden.IsBudOf(n.Forming!.Value, kind));
 
     // Awake hours from planting to this many hours in (the player sleeps the last 8 of each day: see SmartPlayer.Awake).
     static double AwakeHours(double hours) => Math.Floor(hours / 24) * 16 + Math.Min(hours % 24, 16);
@@ -301,20 +347,30 @@ public class PacingTests
     // was reached, and the garden on some days.
     static Run Days(Action<string>? log, int days)
     {
-        var seeds = new[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var seeds = Enumerable.Range(1, int.TryParse(Environment.GetEnvironmentVariable("PACING_SEEDS"), out int n) ? n : 8).ToArray();
         var shownDays = new[] { 1, 3, 7, 10, 14, 21, 30 }.Where(d => d <= days).Append(days).ToHashSet();
-        var run = new Run(new double[seeds.Length, Milestones.Length], new double[seeds.Length, days],
-            new double[seeds.Length, days], new double[seeds.Length, days]);
+        double[,] PerDay() => new double[seeds.Length, days];
+        var run = new Run(new double[seeds.Length, Milestones.Length], PerDay(), PerDay(), PerDay(), PerDay(), PerDay())
+        {
+            StemsBought = PerDay(), GeneratorsBought = PerDay(), Expansions = PerDay(), HubUnspent = PerDay(),
+            HubDrain = PerDay(), PowerGen = PerDay(), Overloaded = PerDay(), UnderStems = PerDay(), UnderGenerators = PerDay(),
+        };
         for (int s = 0; s < seeds.Length; s++)
             for (int m = 0; m < Milestones.Length; m++) run.Reached[s, m] = double.PositiveInfinity;
         const double step = 600;
         // The seeds run side by side (each garden is its own), their lines kept in seed order.
         var lines = seeds.Select(_ => new List<string>()).ToArray();
         var chosen = new List<string>();
+        var kept = new List<string>();
+        var hubLevels = new List<string>();
         Parallel.For(0, seeds.Length, s =>
         {
             var garden = Planted(seeds[s]);
             var boughtAt = new List<double>();
+            var overload = new Stretches();
+            var underStems = new Stretches();
+            var underGenerators = new Stretches();
+            var producedAt = new Dictionary<int, (double Core, double Hub)>();
             double t = 0;
             lines[s].Add($"seed {seeds[s]}:");
             void Check(double hours)
@@ -338,21 +394,79 @@ public class PacingTests
                     }
                     garden.Grow(dt);
                     Check((t + dt) / Hour); // genes earned as they arrive
+                    // How the garden stands after this stretch, as if for all of it.
+                    var (made, used) = garden.FullPowerBalance();
+                    bool over = made < used;
+                    bool shortStems = Grown(garden, NodeKind.Stem) < garden.StemCap;
+                    bool shortGenerators = Grown(garden, NodeKind.Generator) < garden.Capacity.Generators;
+                    overload.At(over, (t + dt) / Hour);
+                    underStems.At(shortStems, (t + dt) / Hour);
+                    underGenerators.At(shortGenerators, (t + dt) / Hour);
+                    if (over) run.Overloaded[s, day - 1] += dt / Hour;
+                    if (shortStems) run.UnderStems[s, day - 1] += dt / Hour;
+                    if (shortGenerators) run.UnderGenerators[s, day - 1] += dt / Hour;
                 }
                 run.GenesByDay[s, day - 1] = garden.Genes;
+                run.HubGenesByDay[s, day - 1] = garden.HubGenes;
+                run.HubLevelsByDay[s, day - 1] = garden.HubPointsEarned; // (points, Nov 4: progress is counted in them)
+                run.StemsBought[s, day - 1] = garden.StemsBought;
+                run.GeneratorsBought[s, day - 1] = garden.GeneratorsBought;
+                run.Expansions[s, day - 1] = garden.Bought;
+                run.HubUnspent[s, day - 1] = garden.HubPoints;
+                run.HubDrain[s, day - 1] = garden.Hub is { } hub ? Garden.FullUpkeepPerSecond(hub) : 0;
+                run.PowerGen[s, day - 1] = garden.FullPowerBalance().Production;
+                producedAt[day] = (garden.Genes, garden.HubGenes);
                 if (shownDays.Contains(day)) lines[s].Add($"  day {day,2}: {Describe(garden)}");
             }
             var waits = LongestWaits(boughtAt, days);
             for (int d = 0; d < days; d++) run.LongestWait[s, d] = waits[d];
-            // The evolutions the player chose (at random), when, and when each bloomed.
+            // The evolutions the player chose (at random, or by its ranking: see SmartPlayer.Style), when, and when each bloomed.
             lines[s].Add("  evolutions: " + (garden.Evolved.Count == 0 ? "none" : string.Join("; ", garden.Evolved.Select(e =>
                 $"{e.Name} chosen {Hours(e.ChosenAt / Hour)}" + (e.Bloomed ? $", bloomed {Hours(e.BloomedAt / Hour)}" : ", growing")))));
             lock (chosen) chosen.AddRange(garden.Evolved.Select(e => e.Name));
+            // The Hub: when it came, the rebuild, the labs moved to keep the split, and the levels bought, in order.
+            var care = SmartPlayer.CareOf(garden);
+            lines[s].Add("  Hub: " + (care.Rebuilt
+                ? $"rebuilt at {Hours(care.RebuiltAt)} ({care.RebuildPruned} parts pruned), {care.LabsMoved} labs moved since, "
+                    + $"{garden.HubPointsEarned} points earned ({garden.HubPoints} unspent), "
+                    + $"{Projected(garden, run.HubGenesByDay, s, days)}"
+                : "not out"));
+            lines[s].Add("  Hub levels: " + (care.Bought.Count == 0 ? "none" : string.Join(", ", care.Bought.Select(b =>
+                $"{NodeSpecs.All[b.Kind].Name} {b.Level}" + (Hubs.Path(b.Kind).MilestoneAt(b.Level) != null ? $" ({Hours(b.Hours)})" : "")))));
+            lock (hubLevels) hubLevels.AddRange(care.Bought.Select(b => NodeSpecs.All[b.Kind].Name));
+            // Genes made (to the core, and to the Hub) by the ends of days 3, 7 and 14.
+            lines[s].Add("  genes made: " + string.Join("; ", new[] { 3, 7, 14 }.Where(producedAt.ContainsKey).Select(d =>
+                $"day {d} {producedAt[d].Core + producedAt[d].Hub:#,0} ({producedAt[d].Core:#,0} core, {producedAt[d].Hub:#,0} Hub)")));
+            // The wildflowers kept at the end.
+            var wild = garden.Nodes.Where(n => n.Spec.IsWild).GroupBy(n => n.Spec.Name).OrderByDescending(g => g.Count())
+                .ThenBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}").ToList();
+            lines[s].Add("  wildflowers kept: " + (wild.Count == 0 ? "none" : string.Join(", ", wild)));
+            lock (kept) kept.AddRange(garden.Nodes.Where(n => n.Spec.IsWild).Select(n => n.Spec.Name));
+            // Overloaded, and short of the caps.
+            foreach (var stretch in new[] { overload, underStems, underGenerators }) stretch.Close(days * 24);
+            lines[s].Add($"  overloaded: {overload}");
+            lines[s].Add($"  fewer stems than the cap: {underStems}");
+            lines[s].Add($"  fewer generators than the cap: {underGenerators}");
         });
         foreach (var line in lines.SelectMany(l => l)) log?.Invoke(line);
-        log?.Invoke("evolutions chosen, all seeds: " + string.Join(", ", chosen.GroupBy(n => n).OrderByDescending(g => g.Count())
-            .ThenBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}")));
+        string Tally(List<string> names) => names.Count == 0 ? "none" : string.Join(", ", names.GroupBy(n => n)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}"));
+        log?.Invoke("evolutions chosen, all seeds: " + Tally(chosen));
+        log?.Invoke("Hub levels bought, all seeds: " + Tally(hubLevels));
+        log?.Invoke("wildflowers kept at the end, all seeds: " + Tally(kept));
         return run;
+    }
+
+    // When the Hub would have every level, at its last day's rate of genes caught: the points still to earn, each dearer.
+    static string Projected(Garden garden, double[,] hubGenesByDay, int s, int days)
+    {
+        int spent = Hubs.Paths.Sum(p => Enumerable.Range(1, garden.HubLevel(p.Kind)).Sum(p.Cost));
+        int toEarn = Hubs.TotalPoints - spent - garden.HubPoints;
+        if (toEarn <= 0) return "every level affordable";
+        double genes = -garden.HubPool;
+        for (int i = 0; i < toEarn; i++) genes += Tuning.HubPointCost(garden.HubPointsEarned + i);
+        double perDay = days > 1 ? hubGenesByDay[s, days - 1] - hubGenesByDay[s, days - 2] : hubGenesByDay[s, 0];
+        return perDay <= 0 ? "never complete at its rate" : $"complete in about {genes / perDay:0} more days at its last day's rate";
     }
 
     static double Median(double[,] values, int column)
@@ -373,17 +487,29 @@ public class PacingTests
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("PACING") == "1", "a tuning aid, run by hand (PACING=1)");
         int days = int.TryParse(Environment.GetEnvironmentVariable("PACING_DAYS"), out int d) ? d : 14;
+        // Trying other Hub point costs (see Tuning.HubPointCost): HUB_FIRST, HUB_STEP, HUB_GROWTH.
+        if (double.TryParse(Environment.GetEnvironmentVariable("HUB_FIRST"), out double first)) Tuning.HubFirstPoint = first;
+        if (double.TryParse(Environment.GetEnvironmentVariable("HUB_STEP"), out double step)) Tuning.HubPointStep = step;
+        if (double.TryParse(Environment.GetEnvironmentVariable("HUB_GROWTH"), out double growth)) Tuning.HubPointGrowth = growth;
+        if (double.TryParse(Environment.GetEnvironmentVariable("HUB_POWER"), out double power)) Tuning.HubPointPower = power;
+        // The player (PLAYER: bad, medium or best; see SmartPlayer.Style).
+        SmartPlayer.Style = Enum.TryParse<SmartPlayer.PlayStyle>(Environment.GetEnvironmentVariable("PLAYER"), true, out var style)
+            ? style : SmartPlayer.PlayStyle.Medium;
         var text = new System.Text.StringBuilder();
         void Log(string line)
         {
             TestContext.Current.TestOutputHelper?.WriteLine(line);
             text.AppendLine(line);
         }
+        Log($"Player: {SmartPlayer.Style}");
+        Log($"Hub points: first {Tuning.HubFirstPoint:#,0} genes, each {Tuning.HubPointGrowth}x the last, times its number to the {Tuning.HubPointPower}, and {Tuning.HubPointStep:#,0} more "
+            + $"(point 10 {Tuning.HubPointCost(9):#,0}, 46 {Tuning.HubPointCost(45):#,0}, 92 {Tuning.HubPointCost(91):#,0}; all 92 "
+            + $"{Enumerable.Range(0, Hubs.TotalPoints).Sum(Tuning.HubPointCost):#,0})");
         var run = Days(Log, days);
         for (int m = 0; m < Milestones.Length; m++)
         {
             var hours = Enumerable.Range(0, run.Reached.GetLength(0)).Select(s => run.Reached[s, m]).Order().ToList();
-            Log($"{Milestones[m].Name,-22} median {Hours(Median(run.Reached, m)),-10} range {Hours(hours[0])} to {Hours(hours[^1])}");
+            Log($"{Milestones[m].Name,-24} median {Hours(Median(run.Reached, m)),-10} range {Hours(hours[0])} to {Hours(hours[^1])}");
         }
         // The Hub's mean (Jeremy, Nov 1: after day 5, so at least 120 h), over the gardens that reached it.
         int hub = Array.FindIndex(Milestones, m => m.Name == "Hub");
@@ -398,7 +524,27 @@ public class PacingTests
                 + $"upgrades median {Median(run.LongestWait, day - 1):0.#} h, worst {waits.Max():0.#} h"
                 + (day > 1 ? $"; bought after the night median {Median(run.AfterSleep, day - 1):0}, range "
                     + $"{Enumerable.Range(0, run.AfterSleep.GetLength(0)).Min(s => run.AfterSleep[s, day - 1]):0}-"
-                    + $"{Enumerable.Range(0, run.AfterSleep.GetLength(0)).Max(s => run.AfterSleep[s, day - 1]):0}" : ""));
+                    + $"{Enumerable.Range(0, run.AfterSleep.GetLength(0)).Max(s => run.AfterSleep[s, day - 1]):0}" : "")
+                + (Median(run.HubGenesByDay, day - 1) > 0 || Median(run.HubLevelsByDay, day - 1) > 0
+                    ? $"; the Hub's genes caught median {Median(run.HubGenesByDay, day - 1):#,0}, points earned median {Median(run.HubLevelsByDay, day - 1):0}"
+                    : ""));
+            // The day's own: stems and generators bought (all gardens together), Expansions, the Hub's share of the
+            // genes, its unspent points, its drain against the power gen, and the hours overloaded and short of caps.
+            double OnDay(double[,] v, int seed) => v[seed, day - 1] - (day > 1 ? v[seed, day - 2] : 0);
+            var seedsAll = Enumerable.Range(0, run.Reached.GetLength(0)).ToList();
+            double stems = seedsAll.Sum(x => OnDay(run.StemsBought, x)), generators = seedsAll.Sum(x => OnDay(run.GeneratorsBought, x));
+            var shares = seedsAll.Select(x => (Hub: OnDay(run.HubGenesByDay, x), Core: OnDay(run.GenesByDay, x)))
+                .Where(x => x.Hub > 0).Select(x => x.Hub / (x.Hub + x.Core)).Order().ToList();
+            double MedianOf(Func<int, double> f) => seedsAll.Select(f).Order().ElementAt(seedsAll.Count / 2);
+            Log($"        stems:generators bought {stems:0}:{generators:0}"
+                + (generators > 0 ? $" ({stems / generators:0.#}:1)" : "")
+                + $"; Expansions bought median {MedianOf(x => OnDay(run.Expansions, x)):0}"
+                + (shares.Count > 0 ? $"; Hub's share of genes median {shares[shares.Count / 2]:0%}" : "")
+                + (MedianOf(x => run.HubDrain[x, day - 1]) > 0
+                    ? $"; Hub points unspent median {MedianOf(x => run.HubUnspent[x, day - 1]):0}, Hub drain median "
+                        + $"{MedianOf(x => run.HubDrain[x, day - 1]):0.#}/s of {MedianOf(x => run.PowerGen[x, day - 1]):0}/s gen" : "")
+                + $"; hours overloaded median {MedianOf(x => run.Overloaded[x, day - 1]):0.#} (worst {seedsAll.Max(x => run.Overloaded[x, day - 1]):0.#}), "
+                + $"short of stems {MedianOf(x => run.UnderStems[x, day - 1]):0.#}, of generators {MedianOf(x => run.UnderGenerators[x, day - 1]):0.#}");
         }
         for (int s = 0; s < run.Reached.GetLength(0); s++)
             Assert.True(run.Reached[s, 0] <= 1, $"seed {s + 1} bought its first stem at {run.Reached[s, 0]:0.#} h\n{text}");

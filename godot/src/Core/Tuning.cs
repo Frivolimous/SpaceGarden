@@ -100,10 +100,13 @@ public static class Tuning
     // a drain costs its rate times its fill, so nothing ever quite empties. A new part starts empty. A fruit's effect on
     // its part (FlowerPowerFactor, FlowerBonus) is in the fruit's NodeSpec.
 
-    // Power transfer (the original's attemptTransferPower and POWER_THRESHOLD): each step, a part fuller than SendFill
-    // sends its clump of power to its emptiest neighbour that's less full than itself, emptiest by fill over weight
-    // (stems, then the core, count as emptier than they are, so power heads out along the stems).
-    public const float SendFill = 0.25f;
+    // Power transfer (the original's attemptTransferPower, its POWER_THRESHOLD gone): each step, a part sends its clump of
+    // power to the neighbour emptiest by fill over weight among those it may feed (Jeremy, Nov 4): one less full than
+    // 1 - (1 - its own fill) * its PowerWeight / the neighbour's (see Garden.Feeds). Between equal weights that's any
+    // neighbour less full than itself; a heavy part holds on to its power as it runs low, and a heavy neighbour draws
+    // power even when a little fuller. It replaced a floor (no sending below a quarter full) and, briefly, a guard on the
+    // power makers (none below 60%): a seedling drained the garden, the makers with it, and as they make power by their
+    // fill the garden spiralled down; the generators' weight (1.3) now does the guarding.
 
     // Fruit holds power too (the original's powerFruits, FRUIT_THRESHOLD): a part at least FeedFruitFill full feeds its
     // emptiest fruit (at its PowerToFruitPerSecond), so new fruit fill and brighten as they grow in.
@@ -177,7 +180,7 @@ public static class Tuning
     public const float PlantedWildChance = 0.25f;
 
     // Amplifier: a gene or growth blob passing it has its value doubled AmplifyChance of the time, once a blob at most.
-    public const float AmplifyChance = 0.5f;
+    public const float AmplifyChance = 0.25f; // (Jeremy, Nov 4: was 0.5; on a core link it added a quarter to the whole garden)
     // Pulsar: makes power up to PulsarBurstFill of its store, sending nothing, then sends PulsarBurst of its store at
     // once (Jeremy, Nov 3: half its store, at 150%).
     public const float PulsarBurst = 0.5f, PulsarBurstFill = 1.5f;
@@ -189,15 +192,15 @@ public static class Tuning
     public const float TendrilLink = 2.5f;
     public const int TendrilSplits = 2;
     // Wood (the Lumber Grove's fruit) and Glow: glow, a white fruit, sends GlowBlobs buff blobs an hour (one a minute).
-    // Buffer: BufferBlobs an hour (one every 5 s); each wanders BufferReach links (BufferAmplifiedReach more once it
+    // Buffer: BufferBlobs an hour (one every 4 s; Jeremy, Nov 4: was 5 s, and its reach 5 links); each wanders BufferReach links (BufferAmplifiedReach more once it
     // passes an Amplifier), and every part it passes that uses a buff makes BuffBonus more (power and blobs) for the
     // next BuffSeconds (Jeremy, Nov 3: 150% of its output, +50%, for 30 s; was a minute). A second buff only starts the
     // time again.
-    public const float BufferBlobs = 720, GlowBlobs = 60, BuffBonus = 0.5f, BuffSeconds = 30;
+    public const float BufferBlobs = 900, GlowBlobs = 60, BuffBonus = 0.5f, BuffSeconds = 30;
     // A buff blob is used up by the first part on its way that uses a buff and has none, or less than this many seconds
     // of one left; the rest pass it on (Jeremy, Nov 4: it was spent on every part it passed, and never used up).
     public const float BuffRefreshSeconds = 5;
-    public const int BufferReach = 5, BufferAmplifiedReach = 3;
+    public const int BufferReach = 6, BufferAmplifiedReach = 3;
     // Comet Bloom (Jeremy, Nov 3): active for CometActiveSeconds, then dormant, fading for CometFadeSeconds, then it
     // withers. While any is active, every gene and growth blob is worth CometBlobValue times as much, and buffs last
     // CometBuffTime times as long.
@@ -226,14 +229,29 @@ public static class Tuning
 
     // ==== THE HUB ==== \\
     // Placeholders (DESIGN.md, The Hub; Jeremy's step 5 addendum). Gene blobs it catches fill its pool, which turns into
-    // hub points, linearly: the first at HubFirstPoint genes, each after HubPointStep more than the last (3,000, 3,400,
-    // 3,800 ...). The paths, their costs and effects are data in Hubs.Paths. The Hub's upkeep is HubUpkeep a second,
+    // hub points: the first at HubFirstPoint genes, each after HubPointGrowth times the last and HubPointStep more
+    // (HubPointCost: 3,000, 5,000, 7,000 ...). Not const: the pacing run tries others
+    // (HUB_FIRST, HUB_STEP, HUB_GROWTH). The paths, their costs and effects are data in Hubs.Paths. The Hub's upkeep is HubUpkeep a second,
     // plus HubUpkeepPerLevel for every level bought (HubUpkeepCut of that once its own path reaches level 3). The
     // milestones read where they act: the stem's (HubStemCap more stems), the Amplifier's (a doubling blob tripled
     // HubTripleChance of the time), the Buffer's (buffs last HubBuffSeconds longer), the Moonflower's (its
     // reach HubMoonflowerReach links) and the Nebula Bloom's (power to its seedlings counts HubNebulaFill times).
-    public const double HubFirstPoint = 3_000, HubPointStep = 400;
-    public const float HubUpkeep = 3, HubUpkeepPerLevel = 0.5f, HubUpkeepCut = 0.8f;
+    // (Jeremy, Nov 9, after playtest 2: the Lth point 3,000 * 1.025^(L-1) * L^0.77, rounded to the nearest thousand
+    // (3,000, 5,000, 7,000, 9,000, 11,000 ... point 10 22,000, 20 48,000, 34 102,000, 46 174,000, 92 923,000; the first
+    // 34 1.5 million, about 1.9 times Nov 4's, all 92 24.8 million), so the paths that fit a build last. Was Nov 4's
+    // 3,000 * 1.033^(L-1) * L^0.5 (point 20 25,000, 46 88,000), and before that 3,000, then 400 more each.)
+    public static double HubFirstPoint = 3_000, HubPointStep = 0, HubPointGrowth = 1.025;
+
+    // The genes the point after this many earned takes.
+    // (HubPointPower: the point's number, from 1, to this power, multiplies it too: 0 leaves it out. HubPointRound:
+    // each cost rounded to the nearest so many genes, never below one.)
+    public static double HubPointPower = 0.77, HubPointRound = 1_000;
+    public static double HubPointCost(int earned)
+    {
+        double cost = HubFirstPoint * Math.Pow(HubPointGrowth, earned) * Math.Pow(earned + 1, HubPointPower) + HubPointStep * earned;
+        return Math.Max(HubPointRound, Math.Round(cost / HubPointRound) * HubPointRound);
+    }
+    public const float HubUpkeep = 3, HubUpkeepPerLevel = 2, HubUpkeepCut = 0.8f; // (Jeremy, Nov 8: 2 a level, was 0.5)
     // How fast the Hub sends power on, a second (a stem 30; Jeremy, Nov 3: was 15).
     public const float HubTransfer = 20;
     public const int HubStemCap = 2, HubMoonflowerReach = 6; // (Nov 3: 6, was 8)
@@ -255,22 +273,29 @@ public static class Tuning
     // The three upgrade tracks (DESIGN.md, Upgrade tracks): genes from the balance buy each track's next upgrade, in
     // order. Placeholders for playtesting (Jeremy's balance pass, Nov 1: dearer overall than 5b's, the early steps
     // most; all three again, Nov 3-4: dearer from the middle, to meet the rebalanced wild flowers and evolutions).
+    // Stems 7-16 and the core track from its 4th step, Nov 9 (after playtest 2: day 1 had 23 upgrades in 18 hours):
+    // dearer, the ramp starting after the opening (the first six stems, and the core's first three, which bring in a
+    // wild flower, a core link and a seedling one by one, stay as they were); stems one more at the end to keep 43.
+    // Generators, Nov 8 (after playtest 2: cheap in a power-surplus build and a power-short one alike): from the
+    // third, easing up to twice the stem a garden buys beside it (3 stems a generator) by the sixth, so a generator
+    // is saved up for (Jeremy's first ten). Nov 9, with stems 7-16 dearer: each the same times the stem beside it
+    // as before (17,000 for the third against stem 9's 10,000), so the ratio holds.
     // Stems and generators each raise their cap by 1 (to 47 stems and 44 generators); the core's track is its own
     // list, the Hub ninth. Past these each track ends, as long-term pacing isn't designed yet.
     public static readonly double[] StemCosts =
     [
-        100, 150, 250, 450, 750, 1_150, 1_650, 2_300, 3_150, 4_250, 5_650, 7_400, 9_550, 12_350, 15_850, 20_100, 25_200,
+        100, 150, 250, 450, 750, 1_150, 6_000, 8_000, 10_000, 12_000, 14_000, 16_500, 19_000, 22_000, 25_000, 28_000,
         31_200, 38_200, 46_250, 55_400, 65_750, 77_350, 90_300, 104_650, 120_450, 137_800, 156_750, 177_400, 199_800,
         224_000, 250_100, 278_150, 308_250, 340_450, 374_800, 411_400, 450_300, 491_600, 535_350, 581_600, 630_450,
-        681_950,
+        681_950, 735_000,
     ];
 
     public static readonly double[] GeneratorCosts =
     [
-        1_000, 2_000, 4_000, 7_000, 12_000, 20_000, 31_000, 55_000, 90_000, 138_000, 200_000, 278_000, 375_000, 535_000,
-        682_000, 737_000, 797_000, 862_000, 932_000, 1_003_000, 1_075_000, 1_148_000, 1_222_000, 1_297_000, 1_373_000,
-        1_450_000, 1_528_000, 1_607_000, 1_687_000, 1_768_000, 1_850_000, 1_933_000, 2_017_000, 2_102_000, 2_188_000,
-        2_275_000, 2_363_000, 2_452_000, 2_542_000, 2_633_000, 2_725_000, 2_818_000, 2_912_000,
+        1_000, 2_000, 17_000, 31_000, 50_000, 76_000, 131_000, 209_000, 313_000, 448_000, 616_000, 823_000, 1_070_000,
+        1_471_000, 1_623_000, 1_753_000, 1_896_000, 2_051_000, 2_217_000, 2_387_000, 2_558_000, 2_732_000, 2_908_000,
+        3_086_000, 3_268_000, 3_451_000, 3_637_000, 3_824_000, 4_014_000, 4_208_000, 4_402_000, 4_600_000, 4_799_000,
+        5_002_000, 5_207_000, 5_414_000, 5_624_000, 5_835_000, 6_049_000, 6_266_000, 6_485_000, 6_706_000, 6_929_000,
     ];
 
     public static readonly (UpgradeKind Kind, double Cost)[] CoreCosts =
@@ -278,12 +303,12 @@ public static class Tuning
         (UpgradeKind.WildFlower, 1_500),
         (UpgradeKind.CoreLink, 2_500),
         (UpgradeKind.Seedling, 3_500),
-        (UpgradeKind.WildFlower, 6_000),
-        (UpgradeKind.Seedling, 10_000),
-        (UpgradeKind.WildFlower, 16_000),
-        (UpgradeKind.Seedling, 31_000),
-        (UpgradeKind.WildFlower, 46_000),
-        (UpgradeKind.Hub, 66_000),
+        (UpgradeKind.WildFlower, 8_000),
+        (UpgradeKind.Seedling, 14_000),
+        (UpgradeKind.WildFlower, 22_000),
+        (UpgradeKind.Seedling, 34_000),
+        (UpgradeKind.WildFlower, 48_000),
+        (UpgradeKind.Hub, 56_000),
         (UpgradeKind.Seedling, 138_000),
         (UpgradeKind.WildFlower, 250_000),
         (UpgradeKind.Seedling, 682_000),

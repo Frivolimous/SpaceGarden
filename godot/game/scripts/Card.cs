@@ -154,7 +154,14 @@ public partial class Card : PanelContainer
         else if (spec.PowerPerSecond < 0) Line(ref used, $"Drain: {stats.Upkeep * speed:0}/s{sends}");
         else if (sends != "") Line(ref used, $"Sends: {stats.Sends * speed:0}/s");
         if (spec.Sends == BlobKind.Growth) Line(ref used, $"Growth: {stats.GrowthBlobsPerHour / 60 * speed:0}/min");
-        if (spec.Sends == BlobKind.Genes) Line(ref used, $"Genes: {stats.GenesPerHour / 60 * speed:0}/min");
+        if (spec.Sends == BlobKind.Genes)
+        {
+            Line(ref used, $"Genes: {stats.GenesPerHour / 60 * speed:0}/min");
+            // How many of its gene motes find the core (and a Hub), from where it stands (Jeremy, Nov 9: the legibility
+            // audit's biggest placement lever, made visible). Its odds, as the garden's gene rate counts them.
+            var (core, hub) = GardenStats.GeneReaches(garden, node);
+            Line(ref used, $"Reaching the core: {core:0%}" + (hub >= 0.005 ? $", the Hub: {hub:0%}" : ""));
+        }
         if (stats.Links >= 2) Line(ref used, $"Links: {stats.Links} / {stats.MaxLinks}");
         // A seedling's evolution, once chosen (its Power line is its progress: its store is the evolution's target).
         if (stats.Evolution is { } evolution)
@@ -165,12 +172,11 @@ public partial class Card : PanelContainer
             Line(ref used, $"Active for: {Eta((Garden.ActiveOf(node) - node.Life) / speed)} (motes worth double)");
         if (spec.LifeSeconds > 0)
             Line(ref used, $"{(spec.Kind == NodeKind.Ember ? "Burns out" : "Withers")} in: {Eta(Math.Max(0, Garden.LifeOf(node) - node.Life) / speed)}");
-        // The Hub: its points to spend, the genes in its pool and those its next point still needs (its toolbar's
-        // upgrades button opens its panel).
+        // The Hub: its points to spend and the genes its next point still needs (its toolbar's upgrades button opens
+        // its panel, which shows the pool; Jeremy, Nov 7: no Pool line here, the card is busy).
         if (node.IsHub)
         {
             Line(ref used, ("Hub points: ", Ink), ($"{garden.HubPoints}", HubInk));
-            Line(ref used, $"Pool: {Math.Floor(garden.HubPool):#,0} genes");
             Line(ref used, $"Next point: {Math.Ceiling(garden.NextPointCost - garden.HubPool):#,0} more genes"
                 + HubPanel.NextPointIn(garden, speed));
         }
