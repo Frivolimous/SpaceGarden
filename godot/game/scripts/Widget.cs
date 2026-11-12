@@ -228,7 +228,7 @@ public partial class Widget : Node
         GetViewport().TransparentBg = true;
         // The one theme (ui-style.md 3.11): Inter for anything not styled by hand, the Settings menu and tooltips. Also
         // the fallback font, for controls a CanvasLayer keeps from the root's theme.
-        var theme = UiStyle.BuildTheme();
+        var theme = UiStyle.Theme;
         GetTree().Root.Theme = theme;
         ThemeDB.FallbackFont = UiStyle.Medium;
         ThemeDB.FallbackFontSize = UiStyle.SizeBody;
@@ -400,22 +400,7 @@ public partial class Widget : Node
         tutorialTitle.AutowrapMode = TextServer.AutowrapMode.Off;
         tutorialColumn.AddChild(titleRow);
         tutorialColumn.AddChild(tutorialText);
-        var continueStyle = UiStyle.Pill();
-        continueStyle.BgColor = UiStyle.Accent;
-        continueStyle.BorderColor = UiStyle.Accent;
-        continueStyle.ShadowSize = 0;
-        continueStyle.SetCornerRadiusAll(UiStyle.RadiusInner);
-        continueStyle.ContentMarginLeft = continueStyle.ContentMarginRight = 14;
-        continueStyle.ContentMarginTop = 3;
-        continueStyle.ContentMarginBottom = 4;
-        var continueHover = (StyleBoxFlat)continueStyle.Duplicate();
-        continueHover.BgColor = continueHover.BorderColor = UiStyle.Accent.Lerp(Colors.White, 0.12f);
-        tutorialContinue.AddThemeStyleboxOverride("normal", continueStyle);
-        tutorialContinue.AddThemeStyleboxOverride("hover", continueHover);
-        tutorialContinue.AddThemeStyleboxOverride("pressed", continueHover);
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
-            tutorialContinue.AddThemeColorOverride(state, UiStyle.OnFill);
-        UiStyle.ButtonFont(tutorialContinue, true, UiStyle.SizeBody);
+        UiStyle.Style(tutorialContinue, UiStyle.ButtonKind.Primary); // (ui-style.md 3.6: the Accent Primary)
         tutorialContinue.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         tutorialContinue.Pressed += () =>
         {

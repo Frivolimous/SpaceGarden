@@ -2,90 +2,71 @@ using Godot;
 
 namespace SpaceGarden;
 
-// The Research panel (DESIGN.md, Upgrade tracks): a window of its own (see FloatingWindow), opened and closed by the
-// Research slot in the core's menu or its ✕. Three cards, Stems, Generators and Core, each in its role's hue with a
-// glyph of its part, showing only its track's next upgrade, its cost and a Buy button, greyed while the gene balance
-// falls short; the balance shows in the header, with the genes a second reaching the core. A card the balance covers
-// glows softly; under the pointer, a Buy it doesn't cover says how long until it will at that rate. Buying is the
-// rules' (Garden.Buy): the widget does it on BuyPressed.
+// The Expansions panel (Research in code; DESIGN.md, Upgrade tracks): a window of its own (see FloatingWindow), opened
+// and closed by the Research slot in the core's menu or its ✕. Three cards, Stems, Generators and Core, each tinted in
+// its kind's ink with a glyph of its part, showing only its track's next upgrade, its cost and a Buy button (a
+// progress pill while the gene balance falls short); the balance shows in the header, with the genes a second reaching
+// the core. A card the balance covers glows softly; under the pointer, a Buy it doesn't cover says how long until it
+// will at that rate. Buying is the rules' (Garden.Buy): the widget does it on BuyPressed. Its look: ui-style.md 3.8.
 public partial class ResearchPanel : FloatingWindow
 {
     public event Action<Track>? BuyPressed;
 
     const double RefreshSeconds = 0.25;
     const float CardWidth = 148;
-    const float GlowSeconds = UiStyle.MotionBreath; // one swell and fade of an affordable card's glow
+    const int CardGap = UiStyle.Space2;
 
-    static readonly Color GeneInk = UiStyle.Gene;
-    static readonly Color CoreGrey = UiStyle.CoreTrack; // the Core card's hue: light grey
-
-    sealed record TrackCard(Color Hue, StyleBoxFlat Style, TrackGlyph Glyph, InfoMark Info, Label Name, HBoxContainer Cost,
+    sealed record TrackCard(Color Ink, StyleBoxFlat Style, TrackGlyph Glyph, InfoMark Info, Label Name, Control Cost,
         Label Price, Control BuyRow, BuyFill Fill, Button Buy)
     {
         public bool Affordable, Hovered;
+        public bool? Short; // how its Buy is dressed now: Progress or Primary
     }
 
     readonly Dictionary<Track, TrackCard> cards = new();
-    // The (i)'s hint, shown at once while the pointer is on one (a tooltip waits half a second), under it.
-    readonly PanelContainer hint;
-    readonly Label hintText;
-    InfoMark? hinted;
+    readonly Label rate;
 
-    // Dev aid (--research=hint): a card whose hint shows as if the pointer were on its (i), for a screenshot.
+    // Dev aid (--research=hint): a card whose (i) hint shows as if the pointer rested on it, for a screenshot. (The
+    // real one is the native tooltip, which a screenshot of the viewport can't hold: this stands in, in its look.)
     public Track? Hinting;
+    PanelContainer? devHint;
     double refreshTimer;
-    float time;
 
     public ResearchPanel() : base("Expansions", "Close Expansions")
     {
-        Note.LabelSettings = UiStyle.FontSmallStrong(GeneInk);
+        // The balance in the genes' purple, then the rate, dim.
+        Note.LabelSettings = UiStyle.FontSmallStrong(UiStyle.Gene);
         Note.HorizontalAlignment = HorizontalAlignment.Right;
-        hint = new PanelContainer { TopLevel = true, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-        var hintStyle = UiStyle.Raised();
-        hintStyle.BorderColor = UiStyle.Edge; // (it floats over the cards)
-        hintStyle.ContentMarginTop = 6;
-        hintStyle.ContentMarginBottom = 7;
-        hint.AddThemeStyleboxOverride("panel", hintStyle);
-        hintText = new Label
-        {
-            MouseFilter = MouseFilterEnum.Ignore,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            CustomMinimumSize = new Vector2(200, 0),
-            LabelSettings = UiStyle.FontSmall(Ink),
-        };
-        hint.AddChild(hintText);
-        AddChild(hint);
-        var row = full = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 0);
-        var cardsRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        cardsRow.AddThemeConstantOverride("separation", 10);
-        row.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6), MouseFilter = MouseFilterEnum.Ignore });
-        row.AddChild(cardsRow);
-        row.AddChild(new Control { CustomMinimumSize = new Vector2(0, 12), MouseFilter = MouseFilterEnum.Ignore });
-        Column.AddChild(row);
-        var stemHue = GardenView.Rgb(NodeSpecs.All[NodeKind.Stem].Rgb).Lightened(0.15f);
-        var generatorHue = GardenView.Rgb(NodeSpecs.All[NodeKind.Generator].Rgb);
-        cardsRow.AddChild(Card(Track.Stems, "Stems", stemHue));
-        cardsRow.AddChild(Card(Track.Generators, "Generators", generatorHue));
-        cardsRow.AddChild(Card(Track.Core, "Core", CoreGrey));
+        rate = AddNote(UiStyle.FontSmall(UiStyle.TextDim));
+
+        var cardsRow = full = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        cardsRow.AddThemeConstantOverride("separation", CardGap);
+        Column.AddChild(cardsRow);
+        var stemInk = UiStyle.KindInk(NodeKind.Stem);
+        var generatorInk = UiStyle.KindInk(NodeKind.Generator);
+        var coreInk = UiStyle.KindInk(UiStyle.CoreTrack);
+        cardsRow.AddChild(Card(Track.Stems, "Stems", stemInk));
+        cardsRow.AddChild(Card(Track.Generators, "Generators", generatorInk));
+        cardsRow.AddChild(Card(Track.Core, "Core", coreInk));
 
         // Minimised (Jeremy, Nov 3): only the header (the genes) and a small Buy per track, saying how many genes it
         // still needs while it falls short.
         // (As wide as the cards' row, three equal Buys, so the panel keeps its width either way and as their text changes.)
         compact = new HBoxContainer
         {
-            MouseFilter = MouseFilterEnum.Ignore, Visible = false, CustomMinimumSize = new Vector2(3 * CardWidth + 2 * 10, 32),
+            MouseFilter = MouseFilterEnum.Ignore, Visible = false,
+            CustomMinimumSize = new Vector2(3 * CardWidth + 2 * CardGap, UiStyle.PrimarySmallHeight),
         };
-        compact.AddThemeConstantOverride("separation", 6);
-        compact.AddChild(SmallBuy(Track.Stems, stemHue));
-        compact.AddChild(SmallBuy(Track.Generators, generatorHue));
-        compact.AddChild(SmallBuy(Track.Core, CoreGrey));
+        compact.AddThemeConstantOverride("separation", CardGap);
+        compact.AddChild(SmallBuy(Track.Stems, stemInk));
+        compact.AddChild(SmallBuy(Track.Generators, generatorInk));
+        compact.AddChild(SmallBuy(Track.Core, coreInk));
         Column.AddChild(compact);
         minimise = HeaderButton(WindowGlyph.Minimise, "Minimize");
         minimise.Pressed += () => SetMinimised(!Minimised);
     }
 
-    readonly VBoxContainer full;
+    readonly HBoxContainer full;
     readonly HBoxContainer compact;
     readonly WindowControl minimise;
     readonly Dictionary<Track, (Button Buy, BuyFill Fill)> smallBuys = new();
@@ -100,21 +81,21 @@ public partial class ResearchPanel : FloatingWindow
         compact.Visible = value;
         minimise.Glyph = value ? WindowGlyph.Restore : WindowGlyph.Minimise;
         minimise.TooltipText = value ? "Show the cards" : "Minimize";
-        ShowHint(null);
         refreshTimer = 0;
         Size = Vector2.Zero; // shrinks to fit
     }
 
-    // A track's small Buy, for the minimised panel: in its hue over a fill showing how close the balance is (as the
-    // cards' Buy), dim while it falls short; under the pointer, how long until it won't.
-    Control SmallBuy(Track track, Color hue)
+    // A track's small Buy, for the minimised panel: a Primary small in its ink, or a Progress pill showing how close
+    // the balance is while it falls short (as the cards' Buy); under the pointer, how long until it won't.
+    Control SmallBuy(Track track, Color ink)
     {
         // (A container, so it grows to fit the button's text and the fill sits behind it, the same size.)
         var holder = new MarginContainer
         {
-            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 24), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, UiStyle.PrimarySmallHeight),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        var fill = new BuyFill(hue);
+        var fill = new BuyFill(ink);
         holder.AddChild(fill);
         var buy = new Button
         {
@@ -125,72 +106,53 @@ public partial class ResearchPanel : FloatingWindow
         holder.AddChild(buy);
         buy.MouseEntered += () => { smallHovered = track; refreshTimer = 0; };
         buy.MouseExited += () => { if (smallHovered == track) smallHovered = null; refreshTimer = 0; };
-        StyleBoxFlat Fill(Color colour)
-        {
-            var s = new StyleBoxFlat { BgColor = colour, ContentMarginLeft = 8, ContentMarginRight = 8 };
-            s.SetCornerRadiusAll(12);
-            return s;
-        }
-        buy.AddThemeStyleboxOverride("normal", Fill(hue with { A = 0.85f }));
-        buy.AddThemeStyleboxOverride("hover", Fill(hue.Lightened(0.25f)));
-        buy.AddThemeStyleboxOverride("pressed", Fill(hue.Lightened(0.45f)));
-        var short_ = Fill(Colors.Transparent);
-        short_.BorderColor = hue with { A = 0.3f };
-        short_.SetBorderWidthAll(1);
-        buy.AddThemeStyleboxOverride("disabled", short_);
-        UiStyle.ButtonFont(buy, true, UiStyle.SizeSmall);
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
-            buy.AddThemeColorOverride(state, UiStyle.OnFill);
-        buy.AddThemeColorOverride("font_disabled_color", UiStyle.KindInk(hue));
+        UiStyle.Style(buy, UiStyle.ButtonKind.PrimarySmall, ink);
+        UiStyle.Progress(buy, true, small: true);
         buy.Pressed += () => BuyPressed?.Invoke(track);
         smallBuys[track] = (buy, fill);
         return holder;
     }
 
     // A track's card: its glyph and title, then its next upgrade, the cost and Buy.
-    Control Card(Track track, string title, Color hue)
+    Control Card(Track track, string title, Color ink)
     {
-        var style = UiStyle.Raised(UiStyle.KindInk(hue));
-        style.ContentMarginLeft = style.ContentMarginRight = 12;
-        style.ContentMarginBottom = 12;
-        style.ShadowColor = hue with { A = 0 };
-        style.ShadowSize = 10;
+        var style = UiStyle.Raised(ink);
+        style.ShadowColor = ink with { A = 0 };
+        style.ShadowSize = UiStyle.GlowSize;
         var card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(CardWidth, 0) };
         card.AddThemeStyleboxOverride("panel", style);
         var page = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        page.AddThemeConstantOverride("separation", 4);
+        page.AddThemeConstantOverride("separation", 0);
         card.AddChild(page);
 
-        var glyph = new TrackGlyph(track, hue) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        var glyph = new TrackGlyph(track, ink) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         page.AddChild(glyph);
-        // The title, and beside it an (i) whose hint says what the next upgrade gives.
+        page.AddChild(UiStyle.Gap(8));
+        // The title, and beside it an (i) whose tooltip says what the next upgrade gives.
         var heading = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-        heading.AddThemeConstantOverride("separation", 5);
-        heading.AddChild(Text(title.ToUpperInvariant(), UiStyle.FontLabel(UiStyle.KindInk(hue))));
-        var info = new InfoMark(hue) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        info.MouseEntered += () => ShowHint(info);
-        info.MouseExited += () => ShowHint(null);
+        heading.AddThemeConstantOverride("separation", 4);
+        heading.AddChild(UiStyle.SectionLabel(Text(title, UiStyle.FontLabel()), ink));
+        var info = new InfoMark { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         heading.AddChild(info);
         page.AddChild(heading);
-        var line = new ColorRect { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore };
-        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 2), MouseFilter = MouseFilterEnum.Ignore });
-        page.AddChild(line);
-        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
-        var name = Text("", UiStyle.FontTitle(Ink));
+        page.AddChild(UiStyle.Gap(8));
+        page.AddChild(UiStyle.Divider());
+        page.AddChild(UiStyle.Gap(10));
+        var name = Text("", UiStyle.FontTitle(UiStyle.Text));
         page.AddChild(name);
 
         // The cost: a gene, then how many.
         var cost = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
         cost.AddThemeConstantOverride("separation", 5);
         cost.AddChild(new GeneDot { SizeFlagsVertical = SizeFlags.ShrinkCenter });
-        var price = Text("", UiStyle.FontBody(GeneInk));
+        var price = Text("", UiStyle.FontBody(UiStyle.Gene));
         cost.AddChild(price);
-        page.AddChild(cost);
-        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6), MouseFilter = MouseFilterEnum.Ignore });
+        var costRow = UiStyle.Padded(cost, 0, 4, 0, 0);
+        page.AddChild(costRow);
 
         // Buy, over a fill that grows left to right as the balance nears the cost (seen while it falls short).
-        var buyRow = new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, BuyFill.Height) };
-        var fill = new BuyFill(hue);
+        var buyRow = new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, UiStyle.PrimaryHeight) };
+        var fill = new BuyFill(ink);
         fill.SetAnchorsPreset(LayoutPreset.FullRect);
         buyRow.AddChild(fill);
         var buy = new Button
@@ -199,32 +161,17 @@ public partial class ResearchPanel : FloatingWindow
             FocusMode = FocusModeEnum.None,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
+        UiStyle.Style(buy, UiStyle.ButtonKind.Primary, ink);
         buy.SetAnchorsPreset(LayoutPreset.FullRect);
-        StyleBoxFlat Fill(Color colour)
-        {
-            var s = new StyleBoxFlat { BgColor = colour, ContentMarginTop = 3, ContentMarginBottom = 4 };
-            s.SetCornerRadiusAll((int)BuyFill.Height / 2);
-            return s;
-        }
-        buy.AddThemeStyleboxOverride("normal", Fill(hue with { A = 0.85f }));
-        buy.AddThemeStyleboxOverride("hover", Fill(hue.Lightened(0.25f)));
-        buy.AddThemeStyleboxOverride("pressed", Fill(hue.Lightened(0.45f)));
-        var short_ = Fill(Colors.Transparent);
-        short_.BorderColor = hue with { A = 0.25f };
-        short_.SetBorderWidthAll(1);
-        buy.AddThemeStyleboxOverride("disabled", short_);
-        UiStyle.ButtonFont(buy, true, UiStyle.SizeBody);
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
-            buy.AddThemeColorOverride(state, UiStyle.OnFill);
-        buy.AddThemeColorOverride("font_disabled_color", UiStyle.KindInk(hue));
         buy.Pressed += () => BuyPressed?.Invoke(track);
         buyRow.AddChild(buy);
         var beckon = new BeckonFrame();
         buyRow.AddChild(beckon);
         beckons[track] = beckon;
-        page.AddChild(buyRow);
+        var buyBox = UiStyle.Padded(buyRow, 0, 12, 0, 0);
+        page.AddChild(buyBox);
 
-        var made = new TrackCard(hue, style, glyph, info, name, cost, price, buyRow, fill, buy);
+        var made = new TrackCard(ink, style, glyph, info, name, costRow, price, buyBox, fill, buy);
         cards[track] = made;
         // Under the pointer, a Buy the balance falls short of shows how long until it won't (see Update).
         buy.MouseEntered += () => { made.Hovered = true; refreshTimer = 0; };
@@ -242,33 +189,12 @@ public partial class ResearchPanel : FloatingWindow
 
     protected override void Opened() => refreshTimer = 0;
 
-    // Shows an (i)'s hint at once, under it (or none).
-    void ShowHint(InfoMark? mark)
-    {
-        hinted = mark;
-        hint.Visible = mark != null;
-        if (mark == null) return;
-        hintText.Text = mark.Hint;
-        hint.Size = Vector2.Zero; // shrinks to the new text
-        PlaceHint(mark, GetViewportRect().Size);
-    }
-
-    // Centred under its (i), kept on the screen.
-    void PlaceHint(InfoMark mark, Vector2 screen)
-    {
-        var size = hint.GetCombinedMinimumSize();
-        var at = mark.GlobalPosition + new Vector2(mark.Size.X / 2 - size.X / 2, mark.Size.Y + 6);
-        hint.GlobalPosition = at.Clamp(new Vector2(4, 4), (screen - size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
-    }
-
     // A small rate: one decimal under 10, whole above.
     static string PerSecond(double rate) => UiStyle.Rate(rate);
 
     // Shows at once: an upgrade just bought.
     public void RefreshNow() => refreshTimer = 0;
 
-    // Every frame: follows the pointer while its header is held, keeps it on the screen, breathes the glow of the
-    // cards the balance covers, and refreshes the cards a few times a second.
     // The tutorial's beckon on a track's Buy (Research Stems), or none.
     readonly Dictionary<Track, BeckonFrame> beckons = new();
 
@@ -277,43 +203,57 @@ public partial class ResearchPanel : FloatingWindow
         foreach (var (t, frame) in beckons) frame.Visible = t == track;
     }
 
+    // Dev aid: the hinted card's tooltip, as a stand-in under its (i).
+    void ShowDevHint(InfoMark mark)
+    {
+        if (devHint == null)
+        {
+            devHint = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            devHint.AddThemeStyleboxOverride("panel", GetThemeStylebox("panel", "TooltipPanel"));
+            devHint.AddChild(UiStyle.Tooltip(mark.Hint));
+            Overlay.AddChild(devHint);
+        }
+        var size = devHint.GetCombinedMinimumSize();
+        devHint.Size = size;
+        devHint.GlobalPosition = mark.GlobalPosition + new Vector2(mark.Size.X / 2 - size.X / 2, mark.Size.Y + 6);
+    }
+
+    // Every frame: follows the pointer while its header is held, keeps it on the screen, breathes the glow of the
+    // cards the balance covers, and refreshes the cards a few times a second.
     public void Update(Garden garden, double growthSpeed, Vector2 pointer, Vector2 screen, double delta)
     {
         Place(pointer, screen, GetCombinedMinimumSize());
-        if (!IsOpen || !Visible)
-        {
-            ShowHint(null);
-            return;
-        }
-        if (Hinting is { } dev && hinted == null && cards[dev].Info.Hint != "") ShowHint(cards[dev].Info);
-        if (hinted != null) PlaceHint(hinted, screen); // the window may be moving
-        time =(time + (float)delta) % GlowSeconds;
-        float swell = 0.5f - 0.5f * Mathf.Cos(time / GlowSeconds * Mathf.Tau);
+        if (!IsOpen || !Visible) return;
+        if (Hinting is { } dev && !Minimised && cards[dev].Info.Hint != "") ShowDevHint(cards[dev].Info);
+        // An affordable card: a firmer border and a glow breathing with every other looping cue (ui-style.md 3.8).
+        float breath = UiStyle.Breath();
         foreach (var card in cards.Values)
         {
-            float glow = card.Affordable ? 0.35f + 0.45f * swell : 0;
-            card.Style.BorderColor = UiStyle.KindInk(card.Hue) with { A = card.Affordable ? 0.60f : 0.35f };
-            card.Style.ShadowColor = card.Hue with { A = 0.22f * glow };
-            card.Glyph.Glow = glow;
+            var border = card.Ink with { A = card.Affordable ? UiStyle.BorderAffordable : UiStyle.BorderShort };
+            var glow = card.Ink with { A = card.Affordable ? Mathf.Lerp(UiStyle.GlowLow, UiStyle.GlowHigh, breath) : 0 };
+            if (card.Style.BorderColor != border) card.Style.BorderColor = border;
+            if (card.Style.ShadowColor != glow) card.Style.ShadowColor = glow;
+            card.Glyph.Glow = card.Affordable ? 0.35f + 0.45f * breath : 0;
         }
 
         if ((refreshTimer -= delta) > 0) return;
         refreshTimer = RefreshSeconds;
         // Genes a real second, reaching the core now (the garden card's rate: GardenStats.GenesPerHour).
         double perSecond = GardenStats.Of(garden).GenesPerHour / 3600 * growthSpeed;
-        Note.Text = $"{UiStyle.Num(Math.Floor(garden.GeneBalance))} genes  ({PerSecond(perSecond)}/s)";
+        Note.Text = $"{UiStyle.Num(Math.Floor(garden.GeneBalance))} genes";
+        rate.Text = $"{PerSecond(perSecond)}/s";
         foreach (var (track, card) in cards)
         {
             var next = garden.Next(track);
             card.Glyph.Done = next == null;
             card.Name.Text = next?.Name ?? "All bought";
             card.Info.Hint = next?.Does ?? "Every upgrade on this track is bought.";
-            if (hinted == card.Info) ShowHint(hinted); // just bought: the next one's hint
             card.Cost.Visible = card.BuyRow.Visible = next != null;
             card.Affordable = next != null && garden.CanSpend(next.Cost);
             if (next == null) continue;
             card.Price.Text = UiStyle.Num(next.Cost);
             card.Buy.Disabled = !card.Affordable;
+            if (card.Short != !card.Affordable) UiStyle.Progress(card.Buy, (card.Short = !card.Affordable).Value);
             double lacking = next.Cost - garden.GeneBalance;
             card.Buy.Text = card.Affordable ? "Buy"
                 : !card.Hovered ? $"{UiStyle.Num(Math.Ceiling(lacking))} more"
@@ -433,13 +373,12 @@ public partial class GeneDot : Control
     }
 }
 
-// Behind a Buy button the balance falls short of: the button's track, dim, and over it a fill in the hue growing left
-// to right with Progress (the balance against the cost), so how close the upgrade is reads at a glance.
+// Behind a Buy button the balance falls short of, the Progress look (ui-style.md 3.6): a sunken, edged pill and over
+// it a fill in the ink growing left to right with Progress (the balance against the cost), so how close the upgrade
+// is reads at a glance.
 public partial class BuyFill : Control
 {
-    public const float Height = 28;
-
-    readonly Color hue;
+    readonly Color ink;
     float progress;
 
     public float Progress
@@ -453,42 +392,37 @@ public partial class BuyFill : Control
         }
     }
 
-    public BuyFill(Color hue)
+    public BuyFill(Color ink)
     {
-        this.hue = hue;
+        this.ink = ink;
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
-    public override void _Draw()
-    {
-        Bar(Size.X, hue with { A = 0.07f });
-        // Never narrower than its own height, so its rounded ends stay round; past that it grows with the progress.
-        if (progress > 0) Bar(Mathf.Lerp(Size.Y, Size.X, progress), hue with { A = 0.32f });
-    }
-
-    void Bar(float width, Color colour)
-    {
-        var box = new StyleBoxFlat { BgColor = colour };
-        box.SetCornerRadiusAll((int)(Size.Y / 2));
-        DrawStyleBox(box, new Rect2(0, 0, width, Size.Y));
-    }
+    public override void _Draw() =>
+        UiStyle.DrawProgress(this, new Rect2(Vector2.Zero, Size), progress, ink with { A = UiStyle.ProgressFill }, edged: true);
 }
 
-// A small (i) in a ring, in a card's hue: under the pointer, the panel shows its Hint, what the track's next
-// upgrade gives.
+// A small (i) in a ring: under the pointer, its Hint (what the track's next upgrade gives) as the themed tooltip
+// (ui-style.md 3.8, 3.11).
 public partial class InfoMark : Control
 {
-    // What its next upgrade gives, shown at once in the panel's hint while the pointer is on it.
-    public string Hint = "";
+    public string Hint
+    {
+        get => TooltipText;
+        set { if (TooltipText != value) TooltipText = value; }
+    }
 
-    public InfoMark(Color hue) // (the hue no longer tints it: the "i" is TextDim, ui-style.md 2.6)
+    public InfoMark()
     {
         CustomMinimumSize = new Vector2(16, 16);
-        MouseFilter = MouseFilterEnum.Stop; // for its hint
+        MouseFilter = MouseFilterEnum.Stop; // for its tooltip
         MouseDefaultCursorShape = CursorShape.Help;
         MouseEntered += QueueRedraw;
         MouseExited += QueueRedraw;
     }
+
+    // Its tooltip wraps.
+    public override GodotObject _MakeCustomTooltip(string forText) => UiStyle.Tooltip(forText);
 
     public override void _Draw()
     {

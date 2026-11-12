@@ -32,42 +32,107 @@ public partial class FloatingWindow : PanelContainer
     public FloatingWindow(string title, string closeTip)
     {
         MouseFilter = MouseFilterEnum.Stop; // a click on it stays on it, and the wheel scrolls it
+        Theme = UiStyle.Theme; // (its scrollbar and tooltips: a CanvasLayer keeps the root's theme from it)
         Visible = false;
+        // (ui-style.md 3.7: the panel has no margin of its own; the header and the body carry theirs.)
         var style = UiStyle.Panel();
-        style.ContentMarginTop = 4;
-        style.ContentMarginBottom = 2;
+        style.ContentMarginLeft = style.ContentMarginRight = style.ContentMarginTop = style.ContentMarginBottom = 0;
         AddThemeStyleboxOverride("panel", style);
-        Column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        Column.AddThemeConstantOverride("separation", 4);
-        AddChild(Column);
+        frame = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        frame.AddThemeConstantOverride("separation", 0);
+        AddChild(frame);
 
         // The header: its title and note, to drag it by, and the ✕.
-        var bar = Bar = new HBoxContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.Move };
-        bar.AddThemeConstantOverride("separation", 10);
-        Column.AddChild(bar);
+        var bar = Bar = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        bar.AddThemeConstantOverride("separation", 0);
+        var header = UiStyle.Padded(bar, HeaderLeft, 0, HeaderRight, 0);
+        header.MouseFilter = MouseFilterEnum.Stop;
+        header.MouseDefaultCursorShape = CursorShape.Move;
+        header.CustomMinimumSize = new Vector2(0, HeaderHeight);
+        frame.AddChild(header);
         bar.AddChild(new Label
         {
             Text = title,
             MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
             LabelSettings = UiStyle.FontTitle(Tint),
         });
-        Note = new Label
-        {
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            LabelSettings = UiStyle.FontSmall(Dim),
-        };
-        bar.AddChild(Note);
+        Note = NoteLabel(UiStyle.FontSmall(Dim));
+        Note.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        notes = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        notes.AddThemeConstantOverride("separation", NoteGap);
+        notes.AddChild(Note);
+        // (On the title's baseline: both sit at the header's middle, so the smaller text drops by the difference.)
+        var title16 = UiStyle.SemiBold;
+        var note11 = UiStyle.Medium;
+        float drop = (title16.GetAscent(UiStyle.SizeTitle) - title16.GetHeight(UiStyle.SizeTitle) / 2)
+            - (note11.GetAscent(UiStyle.SizeSmall) - note11.GetHeight(UiStyle.SizeSmall) / 2);
+        int shift = Mathf.RoundToInt(2 * drop);
+        var noteBox = UiStyle.Padded(notes, TitleGap, Math.Max(shift, 0), ControlsGap, Math.Max(-shift, 0));
+        noteBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        bar.AddChild(noteBox);
         var close = new WindowControl(WindowGlyph.Close) { TooltipText = closeTip };
         close.Pressed += () => CloseRequested?.Invoke();
         bar.AddChild(close);
-        bar.GuiInput += e =>
+        header.GuiInput += e =>
         {
             if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
-            grab = bar.GetGlobalRect().Position + press.Position - Position;
+            grab = header.GetGlobalRect().Position + press.Position - Position;
             AcceptEvent();
         };
+
+        // A divider across the window, then the page in its padding.
+        frame.AddChild(divider = UiStyle.Divider());
+        Column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill };
+        Column.AddThemeConstantOverride("separation", BodyGap);
+        body = UiStyle.Padded(Column, BodyPad, BodyPad, BodyPad, BodyPad);
+        body.SizeFlagsVertical = SizeFlags.ExpandFill;
+        frame.AddChild(body);
+
+        Overlay = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(Overlay);
+    }
+
+    // The window's measures (ui-style.md 2.2, 3.7).
+    public const int HeaderHeight = 36, HeaderLeft = 12, HeaderRight = 6, BodyPad = 12, BodyGap = 8;
+    const int TitleGap = 10, NoteGap = 6, ControlsGap = 8;
+
+    readonly VBoxContainer frame;
+    readonly HBoxContainer notes;
+    readonly ColorRect divider;
+    readonly MarginContainer body;
+    // Over the whole window, outside its layout: for what sits on a corner (the Almanac's grip).
+    protected readonly Control Overlay;
+
+    static Label NoteLabel(LabelSettings settings) => new()
+    {
+        MouseFilter = MouseFilterEnum.Ignore,
+        SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        LabelSettings = settings,
+    };
+
+    // A second note after the first, on the same line (the Expansions panel's rate after its balance).
+    protected Label AddNote(LabelSettings settings)
+    {
+        var label = NoteLabel(settings);
+        notes.AddChild(label);
+        return label;
+    }
+
+    // A row of tabs, between the header and the divider (the selected tab's line lies on the divider).
+    protected void AddTabs(Control row)
+    {
+        frame.AddChild(row);
+        frame.MoveChild(row, divider.GetIndex());
+    }
+
+    // The page's padding, where it isn't BodyPad all round (a scrolling page keeps its bar near the edge).
+    protected void PadBody(int left, int top, int right, int bottom)
+    {
+        body.AddThemeConstantOverride("margin_left", left);
+        body.AddThemeConstantOverride("margin_top", top);
+        body.AddThemeConstantOverride("margin_right", right);
+        body.AddThemeConstantOverride("margin_bottom", bottom);
     }
 
     // A small drawn control in the header, before the close (the Expansions panel's minimise).
@@ -146,14 +211,15 @@ public partial class FloatingWindow : PanelContainer
     }
 }
 
-// A small button that asks before it acts (Jeremy, Nov 3: "delete -> confirm delete"): the first click turns it into
-// its Confirm text, in red, for ConfirmSeconds; a second click in that time fires Confirmed; otherwise it goes back.
+// A small button that asks before it acts (Jeremy, Nov 3: "delete -> confirm delete"): Quiet at rest (ui-style.md
+// 3.6); the first click turns it into its Confirm text in the Armed look for ConfirmSeconds; a second click in that
+// time fires Confirmed; otherwise it goes back.
 public partial class ConfirmButton : Button
 {
     public event Action? Confirmed;
 
     const double ConfirmSeconds = 3;
-    static readonly Color Calm = UiStyle.TextDim, Alarm = UiStyle.Danger;
+    const float BinSize = 24;
 
     readonly string label, confirm;
     double armed;
@@ -163,14 +229,13 @@ public partial class ConfirmButton : Button
     {
         this.label = label;
         this.confirm = confirm;
-        Text = label;
-        if (label == "") CustomMinimumSize = new Vector2(22, 20);
         TooltipText = tooltip;
-        Flat = true;
         FocusMode = FocusModeEnum.None;
         MouseDefaultCursorShape = CursorShape.PointingHand;
-        UiStyle.ButtonFont(this, true, UiStyle.SizeSmall);
-        Paint(Calm);
+        SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        Disarm();
+        MouseEntered += QueueRedraw; // (the bin reddens under the pointer)
+        MouseExited += QueueRedraw;
         Pressed += () =>
         {
             if (armed > 0)
@@ -181,60 +246,72 @@ public partial class ConfirmButton : Button
             }
             armed = ConfirmSeconds;
             Text = this.confirm;
-            Paint(Alarm);
+            UiStyle.Style(this, UiStyle.ButtonKind.Armed);
         };
-    }
-
-    // As a quiet button: a faint rounded outline, a touch brighter under the pointer (the Hub's Reset levels).
-    public void Outlined()
-    {
-        Flat = false;
-        StyleBoxFlat Box(Color border, Color back)
-        {
-            var box = new StyleBoxFlat
-            {
-                BgColor = back, BorderColor = border, AntiAliasing = true,
-                ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 2, ContentMarginBottom = 3,
-            };
-            box.SetBorderWidthAll(1);
-            box.SetCornerRadiusAll(UiStyle.RadiusPill);
-            return box;
-        }
-        AddThemeStyleboxOverride("normal", Box(UiStyle.Edge, Colors.Transparent));
-        AddThemeStyleboxOverride("hover", Box(UiStyle.TextFaint, UiStyle.HoverFill));
-        AddThemeStyleboxOverride("pressed", Box(UiStyle.TextFaint, UiStyle.PressFill));
-    }
-
-    void Paint(Color colour)
-    {
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
-            AddThemeColorOverride(state, state == "font_color" ? colour : colour.Lightened(0.25f));
     }
 
     void Disarm()
     {
         armed = 0;
         Text = label;
-        Paint(Calm);
+        UiStyle.Style(this, UiStyle.ButtonKind.Quiet);
+        if (label != "") return;
+        // The bin: no box, only the drawing.
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+            AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+        CustomMinimumSize = new Vector2(BinSize, BinSize);
+        Size = CustomMinimumSize; // (back from the wider Armed pill)
     }
 
     public override void _Process(double delta)
     {
         if (armed > 0 && (armed -= delta) <= 0) Disarm();
-        if (label == "") QueueRedraw(); // (the bin brightens under the pointer)
     }
 
-    // The bin, while it isn't asking: a lid with a handle over a tapering can with two ribs.
+    // The bin, while it isn't asking: a lid with a handle over a tapering can with two ribs. Faint, Danger under the
+    // pointer (ui-style.md 3.10).
     public override void _Draw()
     {
         if (label != "" || armed > 0) return;
         var c = Size / 2;
-        var ink = IsHovered() ? Alarm : Calm;
+        var ink = IsHovered() ? UiStyle.Danger : UiStyle.TextFaint;
         DrawLine(c + new Vector2(-5.5f, -4), c + new Vector2(5.5f, -4), ink, 1.4f, true);
         DrawLine(c + new Vector2(-1.5f, -5.5f), c + new Vector2(1.5f, -5.5f), ink, 1.4f, true);
         DrawPolyline([c + new Vector2(-4, -3), c + new Vector2(-3.2f, 5), c + new Vector2(3.2f, 5), c + new Vector2(4, -3)], ink, 1.3f, true);
         DrawLine(c + new Vector2(-1.2f, -1), c + new Vector2(-1, 3.5f), ink, 1, true);
         DrawLine(c + new Vector2(1.2f, -1), c + new Vector2(1, 3.5f), ink, 1, true);
+    }
+}
+
+// A window's tab (ui-style.md 3.7): its name with no box, Text over a 2 px Accent line as wide as the name while it's
+// the page showing, TextDim otherwise; under the pointer, Text on a HoverFill ground.
+public partial class WindowTab : Button
+{
+    public const int Height = 30, Pad = 10, Line = 2;
+
+    public WindowTab(string name, ButtonGroup group)
+    {
+        Text = name;
+        ToggleMode = true;
+        ButtonGroup = group;
+        FocusMode = FocusModeEnum.None;
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        CustomMinimumSize = new Vector2(0, Height);
+        var empty = new StyleBoxEmpty { ContentMarginLeft = Pad, ContentMarginRight = Pad };
+        var hover = new StyleBoxFlat { BgColor = UiStyle.HoverFill, ContentMarginLeft = Pad, ContentMarginRight = Pad, AntiAliasing = true };
+        hover.SetCornerRadiusAll(UiStyle.RadiusInner);
+        foreach (var state in new[] { "normal", "pressed", "hover_pressed", "focus" }) AddThemeStyleboxOverride(state, empty);
+        AddThemeStyleboxOverride("hover", hover);
+        UiStyle.ButtonFont(this, true, UiStyle.SizeBody);
+        AddThemeColorOverride("font_color", UiStyle.TextDim);
+        foreach (var state in new[] { "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+            AddThemeColorOverride(state, UiStyle.Text);
+    }
+
+    public override void _Draw()
+    {
+        if (ButtonPressed)
+            DrawRect(new Rect2(Pad, Size.Y - Line, Size.X - 2 * Pad, Line), UiStyle.Accent);
     }
 }
 

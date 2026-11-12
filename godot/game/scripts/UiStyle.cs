@@ -232,10 +232,136 @@ public static class UiStyle
         on.DrawArc(c, radius, 0, Mathf.Tau, 40, edge ?? Edge, edgeWidth, true);
     }
 
+    // ==== BUTTONS (3.6) ==== \\
+
+    // The one button set. Progress is a Primary that can't be bought yet: see Progress() and DrawProgress().
+    public enum ButtonKind { Primary, PrimarySmall, Quiet, ToggleOn, Armed }
+
+    public const int PrimaryHeight = 28, PrimaryMinWidth = 96, PrimarySmallHeight = 22, QuietHeight = 24;
+    public const float HoverLift = 0.12f, PressLift = 0.24f; // a filled button's fill, lerped this far to white
+
+    static StyleBoxFlat ButtonBox(Color fill, Color border, int marginX)
+    {
+        var box = Box(fill, border, RadiusPill, marginX, 0);
+        if (border.A == 0) box.SetBorderWidthAll(0);
+        return box;
+    }
+
+    static void ButtonLook(Button button, bool body, int pad, StyleBox normal, StyleBox hover, StyleBox pressed, Color ink, Color inkHover)
+    {
+        button.Flat = false;
+        button.AddThemeStyleboxOverride("normal", normal);
+        button.AddThemeStyleboxOverride("hover", hover);
+        button.AddThemeStyleboxOverride("pressed", pressed);
+        button.AddThemeStyleboxOverride("hover_pressed", pressed);
+        button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        // Disabled (2.3, States): faint, with no ground.
+        button.AddThemeStyleboxOverride("disabled", ButtonBox(Colors.Transparent, Edge, pad));
+        button.AddThemeColorOverride("font_disabled_color", TextFaint);
+        button.AddThemeColorOverride("font_color", ink);
+        foreach (var state in new[] { "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color" })
+            button.AddThemeColorOverride(state, inkHover);
+        ButtonFont(button, true, body ? SizeBody : SizeSmall);
+    }
+
+    // Gives a button one of the set's looks (ink: a Primary's fill, the Accent if none). Its height is the kind's; a
+    // Primary is at least PrimaryMinWidth wide.
+    public static void Style(Button button, ButtonKind kind, Color? ink = null)
+    {
+        var none = Colors.Transparent;
+        float width = button.CustomMinimumSize.X;
+        switch (kind)
+        {
+            case ButtonKind.Primary or ButtonKind.PrimarySmall:
+                bool small = kind == ButtonKind.PrimarySmall;
+                var fill = ink ?? Accent;
+                int pad = small ? 10 : 14;
+                ButtonLook(button, !small, pad, ButtonBox(fill, none, pad), ButtonBox(fill.Lerp(Colors.White, HoverLift), none, pad),
+                    ButtonBox(fill.Lerp(Colors.White, PressLift), none, pad), OnFill, OnFill);
+                button.CustomMinimumSize = small ? new Vector2(width, PrimarySmallHeight)
+                    : new Vector2(Mathf.Max(width, PrimaryMinWidth), PrimaryHeight);
+                break;
+            case ButtonKind.Quiet:
+                ButtonLook(button, false, 10, ButtonBox(none, Edge, 10), ButtonBox(HoverFill, Edge, 10),
+                    ButtonBox(PressFill, Edge, 10), TextDim, Text);
+                button.CustomMinimumSize = new Vector2(width, QuietHeight);
+                break;
+            case ButtonKind.ToggleOn:
+                var on = ButtonBox(Accent with { A = ArmedTint }, Accent with { A = 0.50f }, 10);
+                ButtonLook(button, false, 10, on, on, on, Accent, Accent);
+                button.CustomMinimumSize = new Vector2(width, QuietHeight);
+                break;
+            case ButtonKind.Armed:
+                var armed = ButtonBox(Danger with { A = ArmedTint }, Danger, 10);
+                ButtonLook(button, false, 10, armed, armed, armed, Danger, Danger);
+                button.CustomMinimumSize = new Vector2(width, QuietHeight);
+                break;
+        }
+    }
+
+    // A Primary that can't be bought yet shows as Progress: no box of its own (DrawProgress behind it draws the ground
+    // and the fill), its words small and dim. Not short, it has its Primary words back.
+    public static void Progress(Button button, bool isShort, bool small = false)
+    {
+        button.AddThemeStyleboxOverride("disabled", new StyleBoxEmpty());
+        button.AddThemeColorOverride("font_disabled_color", TextDim);
+        ButtonFont(button, true, isShort || small ? SizeSmall : SizeBody);
+    }
+
+    public const float ProgressFill = 0.35f; // a Progress button's fill: the ink at this alpha
+
+    // A pill-ended bar on `on`, filled from the left: the SurfaceSunken ground (edged, if asked) and the fill, never
+    // narrower than the bar is high so its ends stay round.
+    public static void DrawProgress(CanvasItem on, Rect2 rect, float progress, Color fill, bool edged)
+    {
+        var ground = new StyleBoxFlat { BgColor = SurfaceSunken, BorderColor = EdgeSoft, AntiAliasing = true };
+        ground.SetCornerRadiusAll(RadiusPill);
+        if (edged) ground.SetBorderWidthAll(1);
+        on.DrawStyleBox(ground, rect);
+        if (progress <= 0) return;
+        var bar = new StyleBoxFlat { BgColor = fill, AntiAliasing = true };
+        bar.SetCornerRadiusAll(RadiusPill);
+        float width = Mathf.Lerp(rect.Size.Y, rect.Size.X, Mathf.Clamp(progress, 0, 1));
+        on.DrawStyleBox(bar, new Rect2(rect.Position, new Vector2(width, rect.Size.Y)));
+    }
+
+    // A 1 px EdgeSoft divider across its container.
+    public static ColorRect Divider() => new()
+    {
+        Color = EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore,
+    };
+
+    // An empty gap in a column or a row.
+    public static Control Gap(float size) => new() { CustomMinimumSize = new Vector2(size, size), MouseFilter = Control.MouseFilterEnum.Ignore };
+
+    // A control inside margins (left, top, right, bottom), letting the pointer through.
+    public static MarginContainer Padded(Control child, int left, int top, int right, int bottom)
+    {
+        var box = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        box.AddThemeConstantOverride("margin_left", left);
+        box.AddThemeConstantOverride("margin_top", top);
+        box.AddThemeConstantOverride("margin_right", right);
+        box.AddThemeConstantOverride("margin_bottom", bottom);
+        box.AddChild(child);
+        return box;
+    }
+
+    // How far smaller text must drop to share a line's baseline with bigger text, both set from the same top.
+    public static int BaselineDrop(Font big, int bigSize, Font small, int smallSize) =>
+        Mathf.RoundToInt(big.GetAscent(bigSize) - small.GetAscent(smallSize));
+
+    // Something affordable (3.8): a soft glow in its ink, breathing between these alphas, and a firmer border.
+    public const int GlowSize = 8;
+    public const float GlowLow = 0.10f, GlowHigh = 0.22f, BorderShort = 0.35f, BorderAffordable = 0.60f;
+
     // ==== THEME (3.11) ==== \\
 
     // The one Theme: Inter for anything nobody styled by hand, and the native popups (Settings menu, tooltips).
-    public static Theme BuildTheme()
+    static Theme? theme;
+    // (Shared: the root has it, and each floating window too, since a CanvasLayer keeps the root's from its controls.)
+    public static Theme Theme => theme ??= BuildTheme();
+
+    static Theme BuildTheme()
     {
         var theme = new Theme { DefaultFont = Medium, DefaultFontSize = SizeBody };
 
@@ -267,12 +393,35 @@ public static class UiStyle
         theme.SetIcon("unchecked", Menu, Icon(Unchecked));
         theme.SetIcon("submenu", Menu, Icon(Submenu));
 
+        // Scrollbars (3.7): 4 px wide, a pale grabber, no track.
+        foreach (var bar in new[] { "VScrollBar", "HScrollBar" })
+        {
+            theme.SetStylebox("scroll", bar, new StyleBoxEmpty());
+            theme.SetStylebox("scroll_focus", bar, new StyleBoxEmpty());
+            theme.SetStylebox("grabber", bar, Grabber(ScrollGrab));
+            theme.SetStylebox("grabber_highlight", bar, Grabber(ScrollGrabHover));
+            theme.SetStylebox("grabber_pressed", bar, Grabber(ScrollGrabHover));
+            foreach (var arrow in new[] { "increment", "increment_highlight", "increment_pressed", "decrement", "decrement_highlight", "decrement_pressed" })
+                theme.SetIcon(arrow, bar, new ImageTexture());
+        }
+
         var tip = Box(SurfaceOpaque, Edge, RadiusPopup, 8, 5);
         theme.SetStylebox("panel", "TooltipPanel", tip);
         theme.SetFont("font", "TooltipLabel", Medium);
         theme.SetFontSize("font_size", "TooltipLabel", SizeSmall);
         theme.SetColor("font_color", "TooltipLabel", Text);
         return theme;
+    }
+
+    public const int ScrollWidth = 4;
+    public static readonly Color ScrollGrab = new(1, 1, 1, 0.18f), ScrollGrabHover = new(1, 1, 1, 0.30f);
+
+    static StyleBoxFlat Grabber(Color colour)
+    {
+        var box = new StyleBoxFlat { BgColor = colour, AntiAliasing = true };
+        box.SetCornerRadiusAll(ScrollWidth / 2);
+        box.ContentMarginLeft = box.ContentMarginRight = box.ContentMarginTop = box.ContentMarginBottom = ScrollWidth / 2f;
+        return box;
     }
 
     public const float TooltipWidth = 260; // tooltip text wraps at this

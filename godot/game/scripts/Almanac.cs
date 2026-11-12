@@ -38,46 +38,64 @@ public partial class Almanac : FloatingWindow
     {
         CustomMinimumSize = MinSize;
 
-        // The tabs, then the page.
+        // The tabs (above the header's divider, the first tab's name under the title), then the page.
         var tabs = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        tabs.AddThemeConstantOverride("separation", 2);
-        Column.AddChild(tabs);
+        tabs.AddThemeConstantOverride("separation", 0);
+        AddTabs(UiStyle.Padded(tabs, HeaderLeft - WindowTab.Pad, 0, HeaderRight, 0));
         var group = new ButtonGroup();
         tabs.AddChild(journalTab = Tab("Journal", group, () => ShowPage(Page.Journal)));
         tabs.AddChild(codexTab = Tab("Codex", group, () => ShowPage(Page.Codex)));
         tabs.AddChild(evolutionsTab = Tab("Evolutions", group, () => ShowPage(Page.Evolutions)));
         journalTab.SetPressedNoSignal(true);
-        var divider = new HSeparator { MouseFilter = MouseFilterEnum.Ignore };
-        divider.AddThemeStyleboxOverride("separator", new StyleBoxLine { Color = UiStyle.EdgeSoft, Thickness = 1 });
-        Column.AddChild(divider);
+        // The page scrolls up under the divider; its bar keeps 4 px to the window's edge, its room always held so
+        // the page is as wide whether or not it scrolls.
+        PadBody(BodyPad, 0, ScrollEdge, BodyPad);
         scroll = new ScrollContainer
         {
             MouseFilter = MouseFilterEnum.Pass,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Reserve,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         Column.AddChild(scroll);
         var pages = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        scroll.AddChild(pages);
+        var padded = UiStyle.Padded(pages, 0, PageTop, BodyPad - ScrollEdge - UiStyle.ScrollWidth, 0);
+        padded.MouseFilter = MouseFilterEnum.Pass;
+        padded.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(padded);
         list = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        list.AddThemeConstantOverride("separation", 4);
+        list.AddThemeConstantOverride("separation", EntryGap);
         pages.AddChild(list);
         codex = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
-        codex.AddThemeConstantOverride("separation", 4);
+        codex.AddThemeConstantOverride("separation", 0);
         pages.AddChild(codex);
         evolutions = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
-        evolutions.AddThemeConstantOverride("separation", 4);
+        evolutions.AddThemeConstantOverride("separation", 0);
         pages.AddChild(evolutions);
 
-        // The resize grip, in the bottom right corner.
-        var grip = new AlmanacGrip { SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
+        // The resize grip, on the window's bottom right corner.
+        var grip = new AlmanacGrip();
+        grip.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, LayoutPresetMode.Minsize, 2);
         grip.GuiInput += e =>
         {
             if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
             resize = (grip.GetGlobalRect().Position + press.Position, size);
             AcceptEvent();
         };
-        Column.AddChild(grip);
+        Overlay.AddChild(grip);
+    }
+
+    // The page's measures (ui-style.md 3.10).
+    const int ScrollEdge = 4, PageTop = 8, EntryGap = 4, HeadingAbove = 16, HeadingBelow = 4, TimeWidth = 40, TimeGap = 10, CardGap = 8;
+
+    // A heading on a page ("DAY 4", "PARTS"): a section label with HeadingAbove over it (but the page's first, which
+    // has the page's top) and HeadingBelow under. gap: what its column already puts between its children.
+    static Control Heading(string text, Color? colour, bool first, int gap)
+    {
+        var label = UiStyle.SectionLabel(new Label { Text = text, MouseFilter = MouseFilterEnum.Pass }, colour);
+        var box = UiStyle.Padded(label, 0, first ? 0 : HeadingAbove - gap, 0, HeadingBelow - gap);
+        box.MouseFilter = MouseFilterEnum.Pass;
+        return box;
     }
 
     public enum Page { Journal, Codex, Evolutions }
@@ -96,37 +114,10 @@ public partial class Almanac : FloatingWindow
         refreshTimer = 0;
     }
 
-    // A tab across the top: its name, underlined in the core's hue while it's the page showing.
+    // A tab across the top (see WindowTab).
     static Button Tab(string name, ButtonGroup group, Action picked)
     {
-        var tab = new Button
-        {
-            Text = name,
-            ToggleMode = true,
-            ButtonGroup = group,
-            FocusMode = FocusModeEnum.None,
-            MouseDefaultCursorShape = CursorShape.PointingHand,
-        };
-        StyleBoxFlat Style(bool chosen)
-        {
-            var s = new StyleBoxFlat
-            {
-                BgColor = chosen ? UiStyle.HoverFill : Colors.Transparent,
-                BorderColor = Tint,
-                BorderWidthBottom = chosen ? 2 : 0,
-                ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 3, ContentMarginBottom = 4,
-            };
-            s.SetCornerRadiusAll(0);
-            s.CornerRadiusTopLeft = s.CornerRadiusTopRight = 5;
-            return s;
-        }
-        foreach (var state in new[] { "normal", "hover" }) tab.AddThemeStyleboxOverride(state, Style(false));
-        foreach (var state in new[] { "pressed", "hover_pressed" }) tab.AddThemeStyleboxOverride(state, Style(true));
-        UiStyle.ButtonFont(tab, true, UiStyle.SizeBody);
-        tab.AddThemeColorOverride("font_color", Dim);
-        tab.AddThemeColorOverride("font_hover_color", Ink);
-        tab.AddThemeColorOverride("font_pressed_color", Ink);
-        tab.AddThemeColorOverride("font_hover_pressed_color", Ink);
+        var tab = new WindowTab(name, group);
         tab.Toggled += on =>
         {
             if (on) picked();
@@ -173,33 +164,28 @@ public partial class Almanac : FloatingWindow
         shownEntries = tracking.Journal.Count;
         foreach (var child in list.GetChildren()) child.QueueFree();
         int day = 0;
+        // (The time, smaller, drops to its moment's first line's baseline.)
+        int drop = UiStyle.BaselineDrop(UiStyle.Medium, UiStyle.SizeBody, UiStyle.Medium, UiStyle.SizeSmall);
         for (int i = tracking.Journal.Count - 1; i >= 0; i--)
         {
             var entry = tracking.Journal[i];
             if (Tracking.DayOf(entry.Age) != day)
             {
                 day = Tracking.DayOf(entry.Age);
-                list.AddChild(new Label
-                {
-                    Text = $"Day {day}",
-                    MouseFilter = MouseFilterEnum.Pass,
-                    LabelSettings = UiStyle.FontBodyStrong(Tint),
-                    // A little space above each day but the first.
-                    CustomMinimumSize = new Vector2(0, list.GetChildCount() > 0 ? 30 : 0),
-                    VerticalAlignment = VerticalAlignment.Bottom,
-                });
+                list.AddChild(Heading($"Day {day}", Tint, list.GetChildCount() == 0, EntryGap));
             }
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-            row.AddThemeConstantOverride("separation", 10);
-            row.AddChild(new Label
+            row.AddThemeConstantOverride("separation", TimeGap);
+            var time = UiStyle.Padded(new Label
             {
                 Text = Tracking.ClockOf(entry.Age),
-                CustomMinimumSize = new Vector2(44, 0),
-                SizeFlagsVertical = SizeFlags.ShrinkBegin, // level with its moment's first line
+                CustomMinimumSize = new Vector2(TimeWidth, 0),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 MouseFilter = MouseFilterEnum.Pass,
-                LabelSettings = UiStyle.FontSmall(Dim),
-            });
+                LabelSettings = UiStyle.FontSmall(UiStyle.TextFaint),
+            }, 0, drop, 0, 0);
+            time.SizeFlagsVertical = SizeFlags.ShrinkBegin; // level with its moment's first line
+            row.AddChild(time);
             row.AddChild(new Label
             {
                 // (Saves from before the text pass, Nov 9, hold "Wild flower discovered: …": shown in today's word.)
@@ -227,14 +213,7 @@ public partial class Almanac : FloatingWindow
         {
             var kinds = found.Where(f => which(f.Spec)).ToList();
             if (kinds.Count == 0) return;
-            codex.AddChild(new Label
-            {
-                Text = title,
-                MouseFilter = MouseFilterEnum.Pass,
-                LabelSettings = UiStyle.FontBodyStrong(Tint),
-                CustomMinimumSize = new Vector2(0, codex.GetChildCount() > 0 ? 30 : 0),
-                VerticalAlignment = VerticalAlignment.Bottom,
-            });
+            codex.AddChild(Heading(title, null, codex.GetChildCount() == 0, 0));
             var grid = Cards();
             foreach (var (spec, age) in kinds)
                 grid.AddChild(EntryCard(spec.Name, spec.Shape, GardenView.Rgb(spec.Rgb),
@@ -277,17 +256,17 @@ public partial class Almanac : FloatingWindow
         foreach (var evolution in garden.Evolved)
         {
             var spec = evolution.Spec;
-            var card = EntryCard(evolution.Name, NodeSpecs.All[spec.Becomes].Shape, GardenView.Rgb(spec.Rgb),
-                spec.Effect.At(evolution.Level).Text + ".",
-                $"Chosen day {Tracking.DayOf(evolution.ChosenAt)}, {Tracking.ClockOf(evolution.ChosenAt)}");
+            // (A bloomed evolution's bin, beside its date.)
+            ConfirmButton? delete = null;
             if (evolution.Bloomed)
             {
-                var delete = new ConfirmButton("", "Delete?",
-                    "Take this evolution back: grow a new seedling to choose a different evolution")
-                { SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
+                delete = new ConfirmButton("", "Delete?",
+                    "Take this evolution back: grow a new seedling to choose a different evolution");
                 delete.Confirmed += () => RespecPressed?.Invoke(evolution);
-                card.GetChild(0).AddChild(delete);
             }
+            var card = EntryCard(evolution.Name, NodeSpecs.All[spec.Becomes].Shape, GardenView.Rgb(spec.Rgb),
+                spec.Effect.At(evolution.Level).Text + ".",
+                $"Chosen day {Tracking.DayOf(evolution.ChosenAt)}, {Tracking.ClockOf(evolution.ChosenAt)}", delete);
             grid.AddChild(card);
         }
         evolutions.AddChild(grid);
@@ -299,31 +278,30 @@ public partial class Almanac : FloatingWindow
     static GridContainer Cards()
     {
         var grid = new GridContainer { Columns = 2, MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        grid.AddThemeConstantOverride("h_separation", 6);
-        grid.AddThemeConstantOverride("v_separation", 6);
+        grid.AddThemeConstantOverride("h_separation", CardGap);
+        grid.AddThemeConstantOverride("v_separation", CardGap);
         return grid;
     }
 
-    // One entry as a small card (the Codex's and Evolutions' pages): its shape in its hue beside its name, then a few
-    // words on what it does, then when (dim).
-    static PanelContainer EntryCard(string name, Shape shape, Color hue, string text, string when)
+    // One entry as a small card (the Codex's and Evolutions' pages; ui-style.md 3.10): its shape and name in its
+    // kind's ink, then a few words on what it does, then when (faint), pinned to the card's foot with its action (an
+    // evolution's bin) at the right.
+    static PanelContainer EntryCard(string name, Shape shape, Color hue, string text, string when, Control? action = null)
     {
-        var style = UiStyle.Raised();
-        style.ContentMarginLeft = style.ContentMarginRight = 8;
-        style.ContentMarginTop = style.ContentMarginBottom = 6;
+        var ink = UiStyle.KindInk(hue);
         var card = new PanelContainer
         {
             MouseFilter = MouseFilterEnum.Pass,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.Fill, // the row's height, so cards side by side line up
         };
-        card.AddThemeStyleboxOverride("panel", style);
+        card.AddThemeStyleboxOverride("panel", UiStyle.Raised());
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        column.AddThemeConstantOverride("separation", 2);
+        column.AddThemeConstantOverride("separation", 4);
         card.AddChild(column);
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        top.AddThemeConstantOverride("separation", 6);
-        top.AddChild(new ShapeIcon(shape, hue));
+        top.AddThemeConstantOverride("separation", 8);
+        top.AddChild(new ShapeIcon(shape, ink));
         top.AddChild(new Label
         {
             Text = name,
@@ -331,7 +309,7 @@ public partial class Almanac : FloatingWindow
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Pass,
-            LabelSettings = UiStyle.FontBodyStrong(UiStyle.KindInk(hue)),
+            LabelSettings = UiStyle.FontBodyStrong(ink),
         });
         column.AddChild(top);
         column.AddChild(new Label
@@ -343,12 +321,17 @@ public partial class Almanac : FloatingWindow
             MouseFilter = MouseFilterEnum.Pass,
             LabelSettings = UiStyle.FontBody(Ink),
         });
-        column.AddChild(new Label
+        var foot = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+        foot.AddChild(new Label
         {
             Text = when,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ShrinkEnd,
             MouseFilter = MouseFilterEnum.Pass,
-            LabelSettings = UiStyle.FontSmall(Dim),
+            LabelSettings = UiStyle.FontSmall(UiStyle.TextFaint),
         });
+        if (action != null) foot.AddChild(action);
+        column.AddChild(foot);
         return card;
     }
 
@@ -379,11 +362,11 @@ public partial class AlmanacGrip : Control
     {
         var ink = UiStyle.TextFaint;
         for (int i = 1; i <= 3; i++)
-            DrawLine(new Vector2(14 - i * 4, 13), new Vector2(13, 14 - i * 4), ink, 1.2f, true);
+            DrawLine(new Vector2(14 - i * 4, 13), new Vector2(13, 14 - i * 4), ink, ToolButton.Stroke, true);
     }
 }
 
-// A part's shape in its hue, as the cards in the Almanac show it (a wild flower's from its own texture too).
+// A part's shape in its kind's ink, 14 px, as the cards in the Almanac show it (a wildflower's from its own texture too).
 public partial class ShapeIcon : Control
 {
     readonly Shape shape;
@@ -393,14 +376,14 @@ public partial class ShapeIcon : Control
     {
         this.shape = shape;
         this.hue = hue;
-        CustomMinimumSize = new Vector2(20, 20);
+        CustomMinimumSize = new Vector2(16, 16);
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
         MouseFilter = MouseFilterEnum.Pass;
     }
 
     public override void _Draw()
     {
-        ToolButton.DrawShape(this, Size / 2, shape, 8.5f, UiStyle.GlyphShade);
-        ToolButton.DrawShape(this, Size / 2, shape, 7.5f, hue);
+        ToolButton.DrawShape(this, Size / 2, shape, 8, UiStyle.GlyphShade);
+        ToolButton.DrawShape(this, Size / 2, shape, 7, hue);
     }
 }

@@ -3,35 +3,52 @@ using Godot;
 namespace SpaceGarden;
 
 // The Hub's panel (DESIGN.md, The Hub): a window of its own (see FloatingWindow), opened by the upgrades button on the
-// Hub's toolbar and closed by it or its ✕ (or the Hub pruned). Its header shows the points to spend; under it, the pool's progress to the next point.
-// Then a row for every kind's path (Hubs.Paths), the basic parts, the wild flowers and the Hub's own, in two columns: the
-// kind's shape and name in its hue, what its next level gives ("Next: +20% genes", or its milestone), its levels as pips (a milestone's ringed), and a
-// button to buy the next, its cost in points. A kind the garden hasn't grown yet shows "???". Buying is the rules'
-// (Garden.BuyHubLevel): the widget does it on BuyPressed.
+// Hub's toolbar and closed by it or its ✕ (or the Hub pruned). Its header shows the points to spend; under it, the
+// pool's progress to the next point as a bar across the window and a line saying it. Then a row for every kind's path
+// (Hubs.Paths) under Parts, Wildflowers and Hub, each section a grid two rows wide: the kind's shape and name in its
+// ink, what its next level gives ("Next: +20% genes", or its milestone), its levels as pips (a milestone's larger),
+// and a button to buy the next, its cost in points. A kind the garden hasn't grown yet is a quiet "Not discovered"
+// line. Reset levels sits in a footer. Buying is the rules' (Garden.BuyHubLevel): the widget does it on BuyPressed.
+// Its look: ui-style.md 3.9.
 public partial class HubPanel : FloatingWindow
 {
     public event Action<NodeKind>? BuyPressed;
     // Respec (Jeremy, Nov 3): every path back to 0, the points refunded but a level's worth (Garden.RespecHub).
     public event Action? RespecPressed;
     readonly ConfirmButton respec;
+    readonly Control footer;
 
     const double RefreshSeconds = 0.25;
-    const float RowWidth = 320;
-    const int LeftRows = 10; // the basic parts and the first wild flowers; the rest and the Hub's on the right
+    const float RowWidth = 320, UnknownHeight = 24, BuyWidth = 44;
+    const int ColumnGap = 8, RowGap = 4, RowPadX = 8, RowPadY = 6, LabelAbove = 12, LabelBelow = 6;
 
-    static readonly Color Hue = GardenView.Rgb(NodeSpecs.All[NodeKind.Hub].Rgb);
-    static readonly Color HueInk = UiStyle.KindInk(Hue);
+    public static readonly Color HueInk = UiStyle.KindInk(NodeKind.Hub);
 
-    sealed record PathRow(HubPath Path, StyleBoxFlat Style, Color Hue, PathGlyph Glyph, Label Name, Label Detail, LevelPips Pips, Button Buy, Control Row,
-        string Milestones);
+    sealed class PathRow
+    {
+        public required HubPath Path;
+        public required Color Ink;
+        public required PanelContainer Row;
+        public required StyleBoxFlat Style;
+        public required PathGlyph Glyph;
+        public required Label Name, Detail;
+        public required LevelPips Pips;
+        public required Button Buy;
+        public required string Milestones;
+        public bool? Known; // how it is dressed now
+    }
 
-    // When the Hub's next point comes, at the rate genes find it now (GardenStats.HubGenesPerHour): " (in 25m)", or
-    // nothing while no genes are finding it.
-    public static string NextPointIn(Garden garden, double growthSpeed)
+    // When the Hub's next point comes, at the rate genes find it now (GardenStats.HubGenesPerHour): "25m", or nothing
+    // while no genes are finding it.
+    public static string? NextPointEta(Garden garden, double growthSpeed)
     {
         double perSecond = GardenStats.HubGenesPerHour(garden) / 3600 * growthSpeed;
-        return perSecond > 0 ? $" (in {Card.Eta((garden.NextPointCost - garden.HubPool) / perSecond)})" : "";
+        return perSecond > 0 ? Card.Eta((garden.NextPointCost - garden.HubPool) / perSecond) : null;
     }
+
+    // The same as an aside: " (in 25m)", or "".
+    public static string NextPointIn(Garden garden, double growthSpeed) =>
+        NextPointEta(garden, growthSpeed) is { } eta ? $" (in {eta})" : "";
 
     readonly List<PathRow> rows = new();
     readonly Label poolText;
@@ -43,123 +60,110 @@ public partial class HubPanel : FloatingWindow
         Note.LabelSettings = UiStyle.FontSmallStrong(HueInk);
         Note.HorizontalAlignment = HorizontalAlignment.Right;
 
-        // The pool: how far it is to the next point.
-        var pool = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        pool.AddThemeConstantOverride("separation", 8);
-        poolBar = new PoolBar { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        pool.AddChild(poolBar);
-        poolText = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontSmall(Dim) };
-        pool.AddChild(poolText);
+        // The pool: how far it is to the next point, as a bar and a line under it.
+        var pool = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        pool.AddThemeConstantOverride("separation", 6);
+        pool.AddChild(poolBar = new PoolBar());
+        pool.AddChild(poolText = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontSmall(Dim) });
+        Column.AddChild(pool);
+
+        // The sections, stacked: Parts, Wildflowers, Hub (the paths keep their order within each).
+        var sections = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        sections.AddThemeConstantOverride("separation", 0);
+        Column.AddChild(sections);
+        void Section(string title, Func<NodeSpec, bool> which)
+        {
+            var paths = Hubs.Paths.Where(p => which(NodeSpecs.All[p.Kind])).ToList();
+            if (paths.Count == 0) return;
+            var label = UiStyle.SectionLabel(new Label { Text = title, MouseFilter = MouseFilterEnum.Ignore });
+            // (The first sits a body gap under the pool's line already.)
+            sections.AddChild(UiStyle.Padded(label, 0, sections.GetChildCount() == 0 ? LabelAbove - BodyGap : LabelAbove, 0, LabelBelow));
+            var grid = new GridContainer { Columns = 2, MouseFilter = MouseFilterEnum.Ignore };
+            grid.AddThemeConstantOverride("h_separation", ColumnGap);
+            grid.AddThemeConstantOverride("v_separation", RowGap);
+            foreach (var path in paths) grid.AddChild(Row(path));
+            sections.AddChild(grid);
+        }
+        Section("Parts", s => !s.IsWild && s.Kind != NodeKind.Hub);
+        Section("Wildflowers", s => s.IsWild);
+        Section("Hub", s => s.Kind == NodeKind.Hub);
+
+        // The footer: Reset levels, at the bottom right.
         respec = new ConfirmButton("Reset levels", "Confirm reset",
             $"Every path back to level 0, its points refunded but {UiStyle.Num(Tuning.HubRespecCost)} (a level's worth)");
-        respec.Outlined();
-        respec.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         respec.Confirmed += () => RespecPressed?.Invoke();
-        pool.AddChild(respec);
-        Column.AddChild(pool);
-        Column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 2), MouseFilter = MouseFilterEnum.Ignore });
-
-        var columns = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        columns.AddThemeConstantOverride("separation", 12);
-        Column.AddChild(columns);
-        var left = PathColumn(columns);
-        var right = PathColumn(columns);
-        left.AddChild(Heading("Parts"));
-        int i = 0;
-        foreach (var path in Hubs.Paths)
-        {
-            var into = i < LeftRows ? left : right;
-            bool firstWild = NodeSpecs.All[path.Kind].IsWild && (i == 0 || !NodeSpecs.All[Hubs.Paths[i - 1].Kind].IsWild);
-            if (firstWild) into.AddChild(Heading("Wildflowers"));
-            else if (path.Kind == NodeKind.Hub) into.AddChild(Heading("Hub"));
-            else if (i == LeftRows) into.AddChild(Heading("")); // level with the left column's first row
-            into.AddChild(Row(path));
-            i++;
-        }
-        Column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6), MouseFilter = MouseFilterEnum.Ignore });
+        var foot = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        foot.AddChild(respec);
+        Column.AddChild(footer = UiStyle.Padded(foot, 0, UiStyle.Space1, 0, 0));
     }
-
-    static VBoxContainer PathColumn(HBoxContainer into)
-    {
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", 4);
-        into.AddChild(column);
-        return column;
-    }
-
-    // A section label (shown uppercase: ui-style.md 2.1).
-    static Label Heading(string text) => UiStyle.SectionLabel(new Label
-    {
-        Text = text,
-        MouseFilter = MouseFilterEnum.Ignore,
-        CustomMinimumSize = new Vector2(0, 18),
-        VerticalAlignment = VerticalAlignment.Bottom,
-    }, Dim);
 
     // A kind's path: its glyph, name and what its levels give, its pips, and the button for the next level.
     Control Row(HubPath path)
     {
         var spec = NodeSpecs.All[path.Kind];
-        var hue = GardenView.Rgb(spec.Rgb);
-        var style = UiStyle.Raised(UiStyle.KindInk(hue));
-        style.ContentMarginLeft = style.ContentMarginRight = 6;
-        style.ContentMarginTop = style.ContentMarginBottom = 3;
-        var row = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(RowWidth, 0) };
+        var ink = UiStyle.KindInk(GardenView.Rgb(spec.Rgb));
+        var style = RowStyle(ink);
+        var row = new PanelContainer
+        {
+            MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(RowWidth, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
         row.AddThemeStyleboxOverride("panel", style);
         var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        line.AddThemeConstantOverride("separation", 6);
+        line.AddThemeConstantOverride("separation", 8);
         row.AddChild(line);
 
-        var glyph = new PathGlyph(spec.Shape, hue);
+        var glyph = new PathGlyph(spec.Shape, ink);
         line.AddChild(glyph);
-        var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        words.AddThemeConstantOverride("separation", -2);
-        var name = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontBodyStrong() };
+        var words = new VBoxContainer
+        {
+            MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center,
+        };
+        words.AddThemeConstantOverride("separation", 0);
+        var name = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontBodyStrong(ink) };
         var detail = new Label
         {
             MouseFilter = MouseFilterEnum.Ignore,
-            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, // (never cut mid-word: the whole of it is in the tooltip)
             LabelSettings = UiStyle.FontSmall(Dim),
         };
         words.AddChild(name);
         words.AddChild(detail);
         line.AddChild(words);
-        var pips = new LevelPips(path, hue) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var pips = new LevelPips(path, ink) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         line.AddChild(pips);
 
         var buy = new Button
         {
             FocusMode = FocusModeEnum.None,
             MouseDefaultCursorShape = CursorShape.PointingHand,
-            CustomMinimumSize = new Vector2(44, 22),
+            CustomMinimumSize = new Vector2(BuyWidth, 0),
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
-        StyleBoxFlat Fill(Color colour)
-        {
-            var s = new StyleBoxFlat { BgColor = colour, ContentMarginLeft = 6, ContentMarginRight = 6 };
-            s.SetCornerRadiusAll(11);
-            return s;
-        }
-        buy.AddThemeStyleboxOverride("normal", Fill(Hue with { A = 0.85f }));
-        buy.AddThemeStyleboxOverride("hover", Fill(Hue.Lightened(0.25f)));
-        buy.AddThemeStyleboxOverride("pressed", Fill(Hue.Lightened(0.45f)));
-        var short_ = Fill(Colors.Transparent);
-        short_.BorderColor = Hue with { A = 0.25f };
-        short_.SetBorderWidthAll(1);
-        buy.AddThemeStyleboxOverride("disabled", short_);
-        UiStyle.ButtonFont(buy, true, UiStyle.SizeSmall);
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
-            buy.AddThemeColorOverride(state, UiStyle.OnFill);
-        buy.AddThemeColorOverride("font_disabled_color", HueInk with { A = 0.6f });
+        UiStyle.Style(buy, UiStyle.ButtonKind.PrimarySmall, HueInk);
         buy.Pressed += () => BuyPressed?.Invoke(path.Kind);
         line.AddChild(buy);
 
         // Its milestones, in the row's tooltip.
-        row.TooltipText = $"Each level: {path.PerLevel}.\n"
+        string milestones = $"Each level: {path.PerLevel}.\n"
             + string.Join("\n", path.Milestones.Select(m => $"Level {m.Level} ({path.Cost(m.Level)} points): {m.Text}."));
-        rows.Add(new PathRow(path, style, hue, glyph, name, detail, pips, buy, row, row.TooltipText));
+        rows.Add(new PathRow
+        {
+            Path = path, Ink = ink, Row = row, Style = style, Glyph = glyph, Name = name, Detail = detail, Pips = pips, Buy = buy,
+            Milestones = milestones,
+        });
         return row;
     }
+
+    static StyleBoxFlat RowStyle(Color ink)
+    {
+        var style = UiStyle.Raised(ink);
+        style.ContentMarginLeft = style.ContentMarginRight = RowPadX;
+        style.ContentMarginTop = style.ContentMarginBottom = RowPadY;
+        return style;
+    }
+
+    // An undiscovered kind's row: no box, only its padding at the sides.
+    static readonly StyleBoxEmpty Bare = new() { ContentMarginLeft = RowPadX, ContentMarginRight = RowPadX };
 
     protected override void Opened() => refreshTimer = 0;
 
@@ -174,32 +178,33 @@ public partial class HubPanel : FloatingWindow
         if (!IsOpen || !Visible || (refreshTimer -= delta) > 0) return;
         refreshTimer = RefreshSeconds;
         Note.Text = garden.HubPoints == 1 ? "1 point" : $"{UiStyle.Num(garden.HubPoints)} points";
-        respec.Visible = garden.HubLevelsBought > 0;
+        footer.Visible = garden.HubLevelsBought > 0;
         poolBar.Progress = (float)Math.Clamp(garden.HubPool / garden.NextPointCost, 0, 1);
-        // Two lines (Jeremy, Nov 7): "8,112 / 20,000 (in 37m)", then the rate genes find the Hub now.
+        // One line: "8,112 / 20,000 genes to the next point · 0.2/s · 37m" (the rate genes find the Hub now, and when
+        // the point comes at it).
         double perSecond = GardenStats.HubGenesPerHour(garden) / 3600;
-        poolText.Text = UiStyle.Num(Math.Floor(garden.HubPool), garden.NextPointCost) + NextPointIn(garden, growthSpeed)
-            + $"\n({UiStyle.Rate(perSecond)} genes/s)";
+        poolText.Text = $"{UiStyle.Num(Math.Floor(garden.HubPool), garden.NextPointCost)} genes to the next point · {UiStyle.Rate(perSecond)}/s"
+            + (NextPointEta(garden, growthSpeed) is { } eta ? $" · {eta}" : "");
         foreach (var row in rows)
         {
             var kind = row.Path.Kind;
-            var spec = NodeSpecs.All[kind];
             bool found = garden.Tracking.Discovered.ContainsKey(kind);
             int level = garden.HubLevel(kind);
-            row.Glyph.Known = found;
-            // (An unknown kind gives nothing away, not even its hue.)
-            var raised = UiStyle.Raised(found ? UiStyle.KindInk(row.Hue) : null);
-            row.Style.BgColor = raised.BgColor;
-            row.Style.BorderColor = raised.BorderColor;
-            row.Name.Text = found ? spec.Name : "???";
-            row.Row.TooltipText = found ? row.Milestones : "Not discovered";
-            row.Name.LabelSettings.FontColor = found ? UiStyle.KindInk(GardenView.Rgb(spec.Rgb)) : Dim;
+            if (row.Known != found)
+            {
+                // (An unknown kind gives nothing away, not even its hue: no box, one faint line.)
+                row.Known = found;
+                row.Glyph.Known = found;
+                row.Row.AddThemeStyleboxOverride("panel", found ? row.Style : Bare);
+                row.Row.CustomMinimumSize = new Vector2(RowWidth, found ? 0 : UnknownHeight);
+                row.Name.Text = NodeSpecs.All[kind].Name;
+                row.Name.Visible = row.Pips.Visible = row.Buy.Visible = found;
+                row.Detail.LabelSettings.FontColor = found ? Dim : UiStyle.TextFaint;
+            }
             row.Pips.Level = level;
-            row.Pips.Visible = found;
-            row.Buy.Visible = found;
             if (!found)
             {
-                row.Detail.Text = "Not discovered";
+                row.Detail.Text = row.Row.TooltipText = "Not discovered";
                 continue;
             }
             // What the next level gives: its milestone, or each level's share.
@@ -207,6 +212,9 @@ public partial class HubPanel : FloatingWindow
             // (Complete: everything the path now gives, a line each; Jeremy, Nov 7.)
             row.Detail.Text = level >= max ? "Complete:\n" + string.Join("\n", row.Path.CompleteLines())
                 : row.Path.MilestoneAt(level + 1) is { } next ? $"Next: {next.Text}" : $"Next: {row.Path.PerLevel}";
+            // (The row's line may be clipped: the tooltip has the whole of it, then the path's milestones.)
+            string tip = level >= max ? row.Milestones : $"{row.Detail.Text}.\n{row.Milestones}";
+            if (row.Row.TooltipText != tip) row.Row.TooltipText = tip;
             if (level >= max)
             {
                 row.Buy.Text = "Max";
@@ -220,11 +228,11 @@ public partial class HubPanel : FloatingWindow
     }
 }
 
-// A kind's shape in its hue, or a dim "?" in a ring while the garden hasn't grown one.
+// A kind's shape in its ink (16 px), or a faint "?" in a ring while the garden hasn't grown one.
 public partial class PathGlyph : Control
 {
     readonly Shape shape;
-    readonly Color hue;
+    readonly Color ink;
     bool known = true;
 
     public bool Known
@@ -238,11 +246,11 @@ public partial class PathGlyph : Control
         }
     }
 
-    public PathGlyph(Shape shape, Color hue)
+    public PathGlyph(Shape shape, Color ink)
     {
         this.shape = shape;
-        this.hue = hue;
-        CustomMinimumSize = new Vector2(24, 24);
+        this.ink = ink;
+        CustomMinimumSize = new Vector2(18, 18);
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
         MouseFilter = MouseFilterEnum.Ignore;
     }
@@ -252,25 +260,26 @@ public partial class PathGlyph : Control
         var c = Size / 2;
         if (!known)
         {
-            var ink = UiStyle.TextFaint;
-            DrawArc(c, 8.5f, 0, Mathf.Tau, 28, ink, 1.2f, true);
+            var faint = UiStyle.TextFaint;
+            DrawArc(c, 6.5f, 0, Mathf.Tau, 28, faint, ToolButton.Stroke, true);
             var font = UiStyle.SemiBold;
-            var extent = font.GetStringSize("?", HorizontalAlignment.Left, -1, UiStyle.SizeSmall);
-            DrawString(font, c + new Vector2(-extent.X / 2, font.GetAscent(UiStyle.SizeSmall) - extent.Y / 2), "?",
-                HorizontalAlignment.Left, -1, UiStyle.SizeSmall, ink);
+            var extent = font.GetStringSize("?", HorizontalAlignment.Left, -1, UiStyle.SizeLabel);
+            DrawString(font, c + new Vector2(-extent.X / 2, font.GetAscent(UiStyle.SizeLabel) - extent.Y / 2), "?",
+                HorizontalAlignment.Left, -1, UiStyle.SizeLabel, faint);
             return;
         }
         ToolButton.DrawShape(this, c, shape, 9, UiStyle.GlyphShade);
-        ToolButton.DrawShape(this, c, shape, 8, hue);
+        ToolButton.DrawShape(this, c, shape, 8, ink);
     }
 }
 
-// A path's levels as a row of pips, filled up to its level; a milestone's pip is ringed.
+// A path's levels as a row of pips (ui-style.md 3.9): 6 px circles 4 px apart, a bought level's filled in the ink, the
+// rest a faint ring; a milestone's pip is larger (8 px).
 public partial class LevelPips : Control
 {
-    const float Gap = 7;
+    const float Pip = 6, Milestone = 8, Gap = 4, Ring = 1.5f;
     readonly HubPath path;
-    readonly Color hue;
+    readonly Color ink;
     int level = -1;
 
     public int Level
@@ -284,11 +293,12 @@ public partial class LevelPips : Control
         }
     }
 
-    public LevelPips(HubPath path, Color hue)
+    public LevelPips(HubPath path, Color ink)
     {
         this.path = path;
-        this.hue = hue;
-        CustomMinimumSize = new Vector2(Gap * Hubs.Paths.Max(p => p.MaxLevel) + 2, 12); // (every row's alike)
+        this.ink = ink;
+        // (Every row's alike: room for the longest path, with a milestone's extra at each end.)
+        CustomMinimumSize = new Vector2((Pip + Gap) * Hubs.Paths.Max(p => p.MaxLevel) - Gap + (Milestone - Pip), 12);
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -296,19 +306,17 @@ public partial class LevelPips : Control
     {
         for (int i = 1; i <= path.MaxLevel; i++)
         {
-            var c = new Vector2(Gap * (i - 0.5f) + 1, Size.Y / 2);
-            bool filled = i <= level;
-            if (path.MilestoneAt(i) != null)
-                DrawArc(c, 3.4f, 0, Mathf.Tau, 16, hue with { A = filled ? 0.9f : 0.45f }, 1, true);
-            DrawCircle(c, 1.9f, filled ? hue : UiStyle.Edge);
+            var c = new Vector2((Milestone - Pip) / 2 + Pip / 2 + (Pip + Gap) * (i - 1), Size.Y / 2);
+            float radius = (path.MilestoneAt(i) != null ? Milestone : Pip) / 2;
+            if (i <= level) DrawCircle(c, radius, ink, true, -1, true);
+            else DrawArc(c, radius - Ring / 2, 0, Mathf.Tau, 20, UiStyle.TextFaint, Ring, true);
         }
     }
 }
 
-// The pool's progress to the next point: a thin bar in the Hub's green.
+// The pool's progress to the next point: a 6 px bar across the window, a sunken track filled in the Hub's ink.
 public partial class PoolBar : Control
 {
-    static readonly Color Hue = GardenView.Rgb(NodeSpecs.All[NodeKind.Hub].Rgb);
     float progress;
 
     public float Progress
@@ -328,16 +336,5 @@ public partial class PoolBar : Control
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
-    public override void _Draw()
-    {
-        Bar(Size.X, Hue with { A = 0.12f });
-        if (progress > 0) Bar(Mathf.Lerp(Size.Y, Size.X, progress), Hue with { A = 0.75f });
-    }
-
-    void Bar(float width, Color colour)
-    {
-        var box = new StyleBoxFlat { BgColor = colour };
-        box.SetCornerRadiusAll((int)(Size.Y / 2));
-        DrawStyleBox(box, new Rect2(0, 0, width, Size.Y));
-    }
+    public override void _Draw() => UiStyle.DrawProgress(this, new Rect2(Vector2.Zero, Size), progress, HubPanel.HueInk, edged: false);
 }
