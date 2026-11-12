@@ -148,22 +148,19 @@ public partial class Card : PanelContainer
         // A wildflower's quirk, under its name: what it trades for its effect.
         if (spec.Wild is { } wild) Note(ref used, wild.Quirk);
         Row(ref used, "Power", (Whole(stats.Power), PowerInk(stats.Power, stats.Store)), ($" / {Whole(stats.Store)}", Ink));
-        // How fast it can send power on, under its Power gen or Drain: on every power maker, and on every part that can
-        // have 2 or more links (one that passes power along a branch). A Pulsar sends in bursts: the share of its power,
-        // when full.
-        string? sends = spec.BurstShare > 0 ? $"sends {spec.BurstShare:0%} of its max power at {spec.BurstFill:0%}"
-            : spec.PowerPerSecond > 0 || stats.Makes > 0 || stats.MaxLinks >= 2 ? $"sends {PerSecond(stats.Sends * speed)}" : null;
-        if (spec.PowerPerSecond > 0 || stats.Makes > 0) // by kind (or a Lichen making power), so the rows stay put
-        {
-            Row(ref used, "Power gen", PerSecond(stats.Makes * speed));
-            if (sends != null) Note(ref used, sends);
-        }
-        else if (spec.PowerPerSecond < 0)
-        {
-            Row(ref used, "Drain", PerSecond(stats.Upkeep * speed));
-            if (sends != null) Note(ref used, sends);
-        }
-        else if (sends != null) Row(ref used, "Sends", PerSecond(stats.Sends * speed));
+        // How fast it can send power on, joined to its Power gen or Drain on one row (ui-style.md 3.2: "Drain / sends |
+        // 1.5 / 36/s"): on every power maker, and on every part that can have 2 or more links (one that passes power
+        // along a branch). A Pulsar sends in bursts: the share of its power, when full, on a small line of its own.
+        bool sends = spec.BurstShare == 0 && (spec.PowerPerSecond > 0 || stats.Makes > 0 || stats.MaxLinks >= 2);
+        string? burst = spec.BurstShare > 0 ? $"sends {spec.BurstShare:0%} of its max power at {spec.BurstFill:0%}" : null;
+        string? rate = spec.PowerPerSecond > 0 || stats.Makes > 0 ? "Power gen" // by kind (or a Lichen making power),
+            : spec.PowerPerSecond < 0 ? "Drain" : null;                         // so the rows stay put
+        double rateValue = rate == "Power gen" ? stats.Makes * speed : stats.Upkeep * speed;
+        if (rate != null && sends)
+            Row(ref used, $"{rate} / sends", $"{UiStyle.Rate(rateValue)} / {PerSecond(stats.Sends * speed)}");
+        else if (rate != null) Row(ref used, rate, PerSecond(rateValue));
+        else if (sends) Row(ref used, "Sends", PerSecond(stats.Sends * speed));
+        if (burst != null) Note(ref used, burst);
         if (spec.Sends == BlobKind.Growth) Row(ref used, "Growth", $"{UiStyle.Rate(stats.GrowthBlobsPerHour / 60 * speed)}/min");
         if (spec.Sends == BlobKind.Genes)
         {
@@ -228,8 +225,9 @@ public partial class Card : PanelContainer
         // While seedlings grow: their power against their stores, summed (Jeremy, Oct 31).
         if (stats.Seedlings > 0) Row(ref used, "Seedling", UiStyle.Num(stats.SeedlingPower, stats.SeedlingStore));
         // Now (they follow the fills). Power gen's colour weighs what the garden makes against what it costs.
-        Row(ref used, "Power gen", (PerSecond(stats.Production * speed), GenInk(stats.Production, stats.Upkeep)));
-        Row(ref used, "Drain", PerSecond(stats.Upkeep * speed));
+        // One row, the unit once (ui-style.md 3.2): the state colour on the power gen alone.
+        Row(ref used, "Power gen / drain", (UiStyle.Rate(stats.Production * speed), GenInk(stats.Production, stats.Upkeep)),
+            ($" / {PerSecond(stats.Upkeep * speed)}", Ink));
         // The balance to spend, purple shading to white as it nears the cheapest next upgrade's cost; then that upgrade,
         // its cost and when the balance will cover it (or that it does: it's waiting in Expansions).
         if (stats.Cheapest is { } next)
