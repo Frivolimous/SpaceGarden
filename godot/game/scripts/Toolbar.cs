@@ -60,7 +60,7 @@ public partial class Toolbar : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        AddThemeStyleboxOverride("panel", PillStyle());
+        AddThemeStyleboxOverride("panel", UiStyle.Pill());
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         row.AddThemeConstantOverride("separation", 0);
         AddChild(row);
@@ -76,11 +76,10 @@ public partial class Toolbar : PanelContainer
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            LabelSettings = new LabelSettings { FontSize = 10 },
+            LabelSettings = UiStyle.FontSmall(UiStyle.Text),
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        var fullStyle = PillStyle();
-        fullStyle.BorderColor = new Color(1, 1, 1, 0.3f);
+        var fullStyle = UiStyle.Chip();
         fullStyle.ShadowSize = 0;
         fullStyle.ContentMarginLeft = fullStyle.ContentMarginRight = 6;
         fullStyle.ContentMarginTop = fullStyle.ContentMarginBottom = 1;
@@ -111,19 +110,6 @@ public partial class Toolbar : PanelContainer
         }
     }
 
-    // The dark rounded pill the widget's few controls sit on (the toolbar, the undo button).
-    public static StyleBoxFlat PillStyle() => new()
-    {
-        BgColor = new Color(0.07f, 0.09f, 0.13f, 0.88f),
-        BorderColor = new Color(1, 1, 1, 0.14f),
-        BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
-        CornerRadiusTopLeft = 16, CornerRadiusTopRight = 16, CornerRadiusBottomLeft = 16, CornerRadiusBottomRight = 16,
-        ContentMarginLeft = 4, ContentMarginRight = 4, ContentMarginTop = 2, ContentMarginBottom = 2,
-        ShadowColor = new Color(0, 0, 0, 0.25f),
-        ShadowSize = 4,
-        AntiAliasing = true,
-    };
-
     // The tutorial's beckon on one of its buttons (or none).
     public void SetBeckon(Tool? tool)
     {
@@ -141,11 +127,10 @@ public partial class Toolbar : PanelContainer
         TargetTool = tool;
         Refresh();
         if (wasShowing) return;
-        if (!Visible) Modulate = new Color(1, 1, 1, 0);
+        if (!Visible) Modulate = Colors.Transparent;
         Visible = true;
         fade?.Kill();
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", 1.0, 0.15);
+        fade = UiStyle.Fade(this, this, 1);
     }
 
     public void Refresh()
@@ -191,8 +176,7 @@ public partial class Toolbar : PanelContainer
         Target = null;
         TargetTool = null;
         fade?.Kill();
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", 0.0, 0.2);
+        fade = UiStyle.Fade(this, this, 0);
         fade.TweenCallback(Callable.From(() => Visible = false));
     }
 
@@ -223,8 +207,7 @@ public partial class ToolButton : Control
     public bool Hover { get; private set; }
 
     public const float DiscRadius = 16;
-    const float FormingPulseSeconds = 1.2f;
-    static readonly Color DiscFill = new(0.07f, 0.09f, 0.13f, 0.92f);
+    const float FormingPulseSeconds = UiStyle.MotionBreath;
 
     public ToolButton(Tool tool, bool disc = false)
     {
@@ -235,6 +218,9 @@ public partial class ToolButton : Control
         MouseEntered += () => { Hover = true; QueueRedraw(); };
         MouseExited += () => { Hover = false; QueueRedraw(); };
     }
+
+    // Its tooltip wraps (the shaping tools' are long).
+    public override GodotObject _MakeCustomTooltip(string forText) => UiStyle.Tooltip(forText);
 
     public override void _GuiInput(InputEvent e)
     {
@@ -253,14 +239,14 @@ public partial class ToolButton : Control
 
     // The tutorial's beckon (see Widget.UpdateTutorial): a gold ring, breathing, on a soft dark edge so it shows over a
     // light window as well as a dark one.
-    public static readonly Color BeckonGold = new(1, 0.85f, 0.35f);
-    public const float BeckonSeconds = 1.4f;
+    public static readonly Color BeckonGold = UiStyle.Accent;
+    public const float BeckonSeconds = UiStyle.MotionBreath;
 
     public static void DrawBeckon(CanvasItem on, Vector2 c, float radius)
     {
         float beat = 0.5f + 0.5f * Mathf.Sin((float)Time.GetTicksMsec() / 1000 * Mathf.Tau / BeckonSeconds);
         float r = radius + 1 + 3 * beat;
-        on.DrawArc(c, r, 0, Mathf.Tau, 40, new Color(0, 0, 0, 0.3f), 4, true);
+        on.DrawArc(c, r, 0, Mathf.Tau, 40, UiStyle.BeckonShade, 4, true);
         on.DrawArc(c, r, 0, Mathf.Tau, 40, BeckonGold with { A = 0.5f + 0.5f * beat }, 2, true);
     }
 
@@ -276,13 +262,11 @@ public partial class ToolButton : Control
         var c = Size / 2;
         if (Disc)
         {
-            DrawCircle(c, DiscRadius + 1, new Color(0, 0, 0, 0.25f)); // a soft shadow, as the pill's
-            DrawCircle(c, DiscRadius, DiscFill);
-            DrawArc(c, DiscRadius, 0, Mathf.Tau, 32, new Color(1, 1, 1, Hover ? 0.4f : 0.14f), 1, true);
+            UiStyle.DrawDisc(this, c, DiscRadius, Hover ? UiStyle.TextFaint : UiStyle.Edge);
         }
         if (Beckon) DrawBeckon(this, c, Disc ? DiscRadius + 2 : 14);
-        if (Hover && Enabled) DrawCircle(c, 13, new Color(1, 1, 1, 0.13f));
-        var ink = !Enabled ? new Color(1, 1, 1, 0.25f) : Active ? new Color(1, 0.9f, 0.45f) : new Color(1, 1, 1, 0.9f);
+        if (Hover && Enabled) DrawCircle(c, 13, UiStyle.HoverFill);
+        var ink = !Enabled ? UiStyle.TextFaint : Active ? UiStyle.Accent : UiStyle.Text;
         const float w = 1.8f;
         var tool = Tool;
         if (Toolbar.KindOf(tool) is { } kind)
@@ -292,7 +276,7 @@ public partial class ToolButton : Control
             var colour = GardenView.Rgb(spec.Rgb);
             // While its bud grows on the part, it keeps its colour (the part has no room for another just then) and
             // a pulsing outline in it rings it.
-            if (!Enabled && !Forming) colour = new Color(1, 1, 1, 0.25f);
+            if (!Enabled && !Forming) colour = UiStyle.TextFaint;
             if (Textures.InAtlas(spec.Shape))
             {
                 // A seedling's sprout, drawn from its texture (its ring a circle).
@@ -372,10 +356,10 @@ public partial class ToolButton : Control
                 DrawPolyline([c + new Vector2(-6, 0), c + new Vector2(-2, 4.5f), c + new Vector2(6, -5)], ink, w, true);
                 break;
             case Tool.Pot or Tool.Trellis or Tool.Well or Tool.Sway:
-                ShapingLook.DrawIcon(this, tool, c, Enabled ? ShapingLook.Tint : new Color(1, 1, 1, 0.25f));
+                ShapingLook.DrawIcon(this, tool, c, Enabled ? ShapingLook.Tint : UiStyle.TextFaint);
                 if (Badge != null)
-                    DrawString(ThemeDB.FallbackFont, c + new Vector2(6, 14), Badge, HorizontalAlignment.Left, -1, 9,
-                        Enabled ? new Color(1, 1, 1, 0.75f) : new Color(1, 1, 1, 0.3f));
+                    DrawString(UiStyle.SemiBold, c + new Vector2(6, 14), Badge, HorizontalAlignment.Left, -1, UiStyle.SizeLabel,
+                        Enabled ? UiStyle.Text : UiStyle.TextFaint);
                 break;
             case Tool.Prune: // scissors
                 DrawArc(c + new Vector2(-3.5f, 4.5f), 2.6f, 0, Mathf.Tau, 16, ink, 1.5f, true);
@@ -387,8 +371,8 @@ public partial class ToolButton : Control
         if (Dot)
         {
             var dot = c + Vector2.FromAngle(-Mathf.Pi / 4) * (Disc ? DiscRadius - 2 : 11);
-            DrawCircle(dot, 4.5f, DiscFill);
-            DrawCircle(dot, 3.5f, new Color(0.95f, 0.3f, 0.28f));
+            DrawCircle(dot, 4.5f, UiStyle.Surface);
+            DrawCircle(dot, 3.5f, UiStyle.Danger);
         }
     }
 }
@@ -417,7 +401,7 @@ public partial class ShapingBar : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        AddThemeStyleboxOverride("panel", Toolbar.PillStyle());
+        AddThemeStyleboxOverride("panel", UiStyle.Pill());
         // The Move garden handle on the left, the full height of the bar; then the tools over the views.
         var outer = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         outer.AddThemeConstantOverride("separation", 4);
@@ -445,11 +429,11 @@ public partial class ShapingBar : PanelContainer
                 Text = text, TooltipText = tip, ToggleMode = true, Flat = true,
                 FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand,
             };
-            toggle.AddThemeFontSizeOverride("font_size", 11);
-            toggle.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.55f));
-            toggle.AddThemeColorOverride("font_hover_color", new Color(1, 1, 1, 0.85f));
-            toggle.AddThemeColorOverride("font_pressed_color", new Color(1, 0.9f, 0.45f));
-            toggle.AddThemeColorOverride("font_hover_pressed_color", new Color(1, 0.95f, 0.6f));
+            UiStyle.ButtonFont(toggle, true, UiStyle.SizeSmall);
+            toggle.AddThemeColorOverride("font_color", UiStyle.TextDim);
+            toggle.AddThemeColorOverride("font_hover_color", UiStyle.Text);
+            toggle.AddThemeColorOverride("font_pressed_color", UiStyle.Accent);
+            toggle.AddThemeColorOverride("font_hover_pressed_color", UiStyle.Accent);
             toggle.Toggled += on =>
             {
                 foreach (var (other, button) in heatButtons) if (other != view) button.SetPressedNoSignal(false);
@@ -507,11 +491,10 @@ public partial class ShapingBar : PanelContainer
         fade?.Kill();
         if (show)
         {
-            if (!Visible) Modulate = new Color(1, 1, 1, 0);
+            if (!Visible) Modulate = Colors.Transparent;
             Visible = true;
         }
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", show ? 1.0 : 0.0, 0.2);
+        fade = UiStyle.Fade(this, this, show ? 1 : 0, UiStyle.MotionBase);
         if (!show) fade.TweenCallback(Callable.From(() => Visible = false));
     }
 
@@ -550,8 +533,8 @@ public partial class MoveHandle : Control
     {
         var c = Size / 2;
         bool hovered = GetGlobalRect().HasPoint(GetGlobalMousePosition());
-        var ink = new Color(1, 1, 1, hovered ? 0.95f : 0.6f);
-        if (hovered) DrawCircle(c, 13, new Color(1, 1, 1, 0.13f));
+        var ink = hovered ? UiStyle.Text : UiStyle.TextDim;
+        if (hovered) DrawCircle(c, 13, UiStyle.HoverFill);
         const float arm = 9, head = 3.2f;
         foreach (var dir in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
         {
@@ -586,7 +569,7 @@ public partial class BeckonFrame : Control
     {
         float beat = 0.5f + 0.5f * Mathf.Sin((float)Time.GetTicksMsec() / 1000 * Mathf.Tau / ToolButton.BeckonSeconds);
         var rect = new Rect2(Vector2.Zero, Size).Grow(beat * 2);
-        DrawRect(rect, new Color(0, 0, 0, 0.3f), false, 4);
+        DrawRect(rect, UiStyle.BeckonShade, false, 4);
         DrawRect(rect, ToolButton.BeckonGold with { A = 0.5f + 0.5f * beat }, false, 2);
     }
 }

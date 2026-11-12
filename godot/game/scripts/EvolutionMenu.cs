@@ -30,8 +30,7 @@ public partial class EvolutionMenu : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
-        var style = Toolbar.PillStyle();
-        style.SetCornerRadiusAll(10);
+        var style = UiStyle.Panel();
         style.ContentMarginLeft = style.ContentMarginRight = 10;
         style.ContentMarginTop = 5;
         style.ContentMarginBottom = 7;
@@ -40,19 +39,15 @@ public partial class EvolutionMenu : Control
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         column.AddThemeConstantOverride("separation", 0);
         card.AddChild(column);
-        Label Line(int size, Color colour)
+        Label Line(LabelSettings settings)
         {
-            var label = new Label
-            {
-                MouseFilter = MouseFilterEnum.Ignore,
-                LabelSettings = new LabelSettings { FontSize = size, FontColor = colour },
-            };
+            var label = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = settings };
             column.AddChild(label);
             return label;
         }
-        name = Line(15, Colors.White);
-        does = Line(13, new Color(1, 1, 1, 0.9f));
-        becomes = Line(12, new Color(1, 1, 1, 0.6f));
+        name = Line(UiStyle.FontTitle(UiStyle.Text));
+        does = Line(UiStyle.FontBody());
+        becomes = Line(UiStyle.FontSmall());
         AddChild(card);
     }
 
@@ -72,11 +67,10 @@ public partial class EvolutionMenu : Control
         MoveChild(card, -1);
         if (IsOpen) return;
         IsOpen = true;
-        if (!Visible) Modulate = new Color(1, 1, 1, 0);
+        if (!Visible) Modulate = Colors.Transparent;
         Visible = true;
         fade?.Kill();
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", 1.0, 0.15);
+        fade = UiStyle.Fade(this, this, 1);
     }
 
     public void Close()
@@ -86,8 +80,7 @@ public partial class EvolutionMenu : Control
         Seedling = null;
         Labelled = null;
         fade?.Kill();
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", 0.0, 0.15);
+        fade = UiStyle.Fade(this, this, 0);
         fade.TweenCallback(Callable.From(() => Visible = false));
     }
 
@@ -119,7 +112,7 @@ public partial class EvolutionMenu : Control
         if (hovered == null) return;
         var spec = Evolutions.All[hovered.Kind];
         name.Text = Evolutions.Name(hovered.Kind, hovered.Level);
-        name.LabelSettings.FontColor = GardenView.Rgb(spec.Rgb).Lightened(0.3f);
+        name.LabelSettings.FontColor = UiStyle.KindInk(GardenView.Rgb(spec.Rgb));
         does.Text = spec.Effect.At(hovered.Level).Text; // in all, at that level (a repeat adds level I's again)
         string flower = NodeSpecs.All[spec.Becomes].Name;
         becomes.Text = $"Blooms into {Tracking.Article(flower).ToLowerInvariant()} {flower}"
@@ -142,7 +135,6 @@ public partial class EvolutionButton : Control
     public bool Hover { get; private set; }
 
     public const float Radius = 18;
-    static readonly Color DiscFill = new(0.07f, 0.09f, 0.13f, 0.92f);
 
     public EvolutionButton(EvolutionKind kind, int level)
     {
@@ -166,13 +158,12 @@ public partial class EvolutionButton : Control
         var c = Size / 2;
         var spec = Evolutions.All[Kind];
         var hue = GardenView.Rgb(spec.Rgb);
-        DrawCircle(c, Radius + 1, new Color(0, 0, 0, 0.25f));
-        DrawCircle(c, Radius, DiscFill);
-        DrawArc(c, Radius, 0, Mathf.Tau, 40, hue with { A = Hover ? 0.75f : 0.35f }, Hover ? 1.6f : 1, true);
+        // (Its kind's border stays: ui-style.md 3.5.)
+        UiStyle.DrawDisc(this, c, Radius, UiStyle.KindInk(hue) with { A = Hover ? 0.75f : 0.35f }, Hover ? 1.6f : 1);
         ToolButton.DrawShape(this, c, NodeSpecs.All[spec.Becomes].Shape, 9, hue);
         // A repeat's level, small in the corner.
         if (Level > 1)
-            DrawString(ThemeDB.FallbackFont, c + new Vector2(7, 15), Level == 2 ? "II" : Level == 3 ? "III" : $"{Level}",
-                HorizontalAlignment.Left, -1, 10, new Color(1, 1, 1, 0.75f));
+            DrawString(UiStyle.SemiBold, c + new Vector2(7, 15), Level == 2 ? "II" : Level == 3 ? "III" : $"{Level}",
+                HorizontalAlignment.Left, -1, UiStyle.SizeLabel, UiStyle.TextDim);
     }
 }

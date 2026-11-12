@@ -20,8 +20,7 @@ public partial class HubPanel : FloatingWindow
     const int LeftRows = 10; // the basic parts and the first wild flowers; the rest and the Hub's on the right
 
     static readonly Color Hue = GardenView.Rgb(NodeSpecs.All[NodeKind.Hub].Rgb);
-    static readonly Color HueInk = Hue.Lightened(0.3f);
-    static readonly Color Back = new(0.06f, 0.07f, 0.09f);
+    static readonly Color HueInk = UiStyle.KindInk(Hue);
 
     sealed record PathRow(HubPath Path, StyleBoxFlat Style, Color Hue, PathGlyph Glyph, Label Name, Label Detail, LevelPips Pips, Button Buy, Control Row,
         string Milestones);
@@ -41,8 +40,7 @@ public partial class HubPanel : FloatingWindow
 
     public HubPanel() : base("Hub", "Close the Hub")
     {
-        Note.LabelSettings.FontColor = HueInk;
-        Note.LabelSettings.FontSize = 14;
+        Note.LabelSettings = UiStyle.FontSmallStrong(HueInk);
         Note.HorizontalAlignment = HorizontalAlignment.Right;
 
         // The pool: how far it is to the next point.
@@ -50,7 +48,7 @@ public partial class HubPanel : FloatingWindow
         pool.AddThemeConstantOverride("separation", 8);
         poolBar = new PoolBar { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         pool.AddChild(poolBar);
-        poolText = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = new LabelSettings { FontSize = 11, FontColor = Dim } };
+        poolText = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontSmall(Dim) };
         pool.AddChild(poolText);
         respec = new ConfirmButton("Reset levels", "Confirm reset",
             $"Every path back to level 0, its points refunded but {Tuning.HubRespecCost} (a level's worth)");
@@ -89,28 +87,23 @@ public partial class HubPanel : FloatingWindow
         return column;
     }
 
-    static Label Heading(string text) => new()
+    // A section label (shown uppercase: ui-style.md 2.1).
+    static Label Heading(string text) => UiStyle.SectionLabel(new Label
     {
         Text = text,
         MouseFilter = MouseFilterEnum.Ignore,
         CustomMinimumSize = new Vector2(0, 18),
         VerticalAlignment = VerticalAlignment.Bottom,
-        LabelSettings = new LabelSettings { FontSize = 10, FontColor = Dim },
-    };
+    }, Dim);
 
     // A kind's path: its glyph, name and what its levels give, its pips, and the button for the next level.
     Control Row(HubPath path)
     {
         var spec = NodeSpecs.All[path.Kind];
         var hue = GardenView.Rgb(spec.Rgb);
-        var style = new StyleBoxFlat
-        {
-            BgColor = Back.Lerp(hue, 0.05f),
-            BorderColor = hue with { A = 0.16f },
-            ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 3, ContentMarginBottom = 3,
-        };
-        style.SetBorderWidthAll(1);
-        style.SetCornerRadiusAll(8);
+        var style = UiStyle.Raised(UiStyle.KindInk(hue));
+        style.ContentMarginLeft = style.ContentMarginRight = 6;
+        style.ContentMarginTop = style.ContentMarginBottom = 3;
         var row = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(RowWidth, 0) };
         row.AddThemeStyleboxOverride("panel", style);
         var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -121,12 +114,12 @@ public partial class HubPanel : FloatingWindow
         line.AddChild(glyph);
         var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         words.AddThemeConstantOverride("separation", -2);
-        var name = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = new LabelSettings { FontSize = 13 } };
+        var name = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontBodyStrong() };
         var detail = new Label
         {
             MouseFilter = MouseFilterEnum.Ignore,
             ClipText = true,
-            LabelSettings = new LabelSettings { FontSize = 10, FontColor = Dim },
+            LabelSettings = UiStyle.FontSmall(Dim),
         };
         words.AddChild(name);
         words.AddChild(detail);
@@ -154,9 +147,9 @@ public partial class HubPanel : FloatingWindow
         short_.BorderColor = Hue with { A = 0.25f };
         short_.SetBorderWidthAll(1);
         buy.AddThemeStyleboxOverride("disabled", short_);
-        buy.AddThemeFontSizeOverride("font_size", 11);
+        UiStyle.ButtonFont(buy, true, UiStyle.SizeSmall);
         foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
-            buy.AddThemeColorOverride(state, Back);
+            buy.AddThemeColorOverride(state, UiStyle.OnFill);
         buy.AddThemeColorOverride("font_disabled_color", HueInk with { A = 0.6f });
         buy.Pressed += () => BuyPressed?.Invoke(path.Kind);
         line.AddChild(buy);
@@ -195,12 +188,12 @@ public partial class HubPanel : FloatingWindow
             int level = garden.HubLevel(kind);
             row.Glyph.Known = found;
             // (An unknown kind gives nothing away, not even its hue.)
-            var tint = found ? row.Hue : new Color(1, 1, 1);
-            row.Style.BgColor = Back.Lerp(tint, found ? 0.05f : 0.02f);
-            row.Style.BorderColor = tint with { A = found ? 0.16f : 0.08f };
+            var raised = UiStyle.Raised(found ? UiStyle.KindInk(row.Hue) : null);
+            row.Style.BgColor = raised.BgColor;
+            row.Style.BorderColor = raised.BorderColor;
             row.Name.Text = found ? spec.Name : "???";
             row.Row.TooltipText = found ? row.Milestones : "Not discovered";
-            row.Name.LabelSettings.FontColor = found ? GardenView.Rgb(spec.Rgb).Lightened(0.3f) : Dim;
+            row.Name.LabelSettings.FontColor = found ? UiStyle.KindInk(GardenView.Rgb(spec.Rgb)) : Dim;
             row.Pips.Level = level;
             row.Pips.Visible = found;
             row.Buy.Visible = found;
@@ -259,12 +252,15 @@ public partial class PathGlyph : Control
         var c = Size / 2;
         if (!known)
         {
-            var ink = new Color(1, 1, 1, 0.35f);
+            var ink = UiStyle.TextFaint;
             DrawArc(c, 8.5f, 0, Mathf.Tau, 28, ink, 1.2f, true);
-            DrawString(ThemeDB.FallbackFont, c + new Vector2(-3.5f, 4.5f), "?", HorizontalAlignment.Left, -1, 12, ink);
+            var font = UiStyle.SemiBold;
+            var extent = font.GetStringSize("?", HorizontalAlignment.Left, -1, UiStyle.SizeSmall);
+            DrawString(font, c + new Vector2(-extent.X / 2, font.GetAscent(UiStyle.SizeSmall) - extent.Y / 2), "?",
+                HorizontalAlignment.Left, -1, UiStyle.SizeSmall, ink);
             return;
         }
-        ToolButton.DrawShape(this, c, shape, 9, new Color(0, 0, 0, 0.5f));
+        ToolButton.DrawShape(this, c, shape, 9, UiStyle.GlyphShade);
         ToolButton.DrawShape(this, c, shape, 8, hue);
     }
 }
@@ -304,7 +300,7 @@ public partial class LevelPips : Control
             bool filled = i <= level;
             if (path.MilestoneAt(i) != null)
                 DrawArc(c, 3.4f, 0, Mathf.Tau, 16, hue with { A = filled ? 0.9f : 0.45f }, 1, true);
-            DrawCircle(c, 1.9f, filled ? hue : new Color(1, 1, 1, 0.16f));
+            DrawCircle(c, 1.9f, filled ? hue : UiStyle.Edge);
         }
     }
 }

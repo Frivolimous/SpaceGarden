@@ -79,7 +79,7 @@ public partial class GardenView : Node2D
     // Small moments (marks): a ring widening off a part as it pops out, a glint on a fruit as it appears, and a
     // ripple out from the core as an upgrade is bought (seconds since each began).
     const float PopSeconds = 0.8f, RippleSeconds = 2.4f, RippleGap = 0.4f;
-    static readonly Color RippleTint = new(0.82f, 0.74f, 1f); // the genes' purple, lightened
+    static readonly Color RippleTint = UiStyle.Gene; // the genes' purple
     readonly List<float> ripples = new();
     int boughtSeen;
     // A seedling's bloom (step 5c): a burst off the wild flower it became, seconds since it began.
@@ -663,7 +663,7 @@ public partial class GardenView : Node2D
     // In build mode, on each part that can have 2 or more links: its links used against the most it can have (a
     // forming bud's counts, as it holds one), white with only its parent's (1/N), red when full (N/N), yellow between.
     // Drawn at screen size, so the text stays crisp at any plant scale.
-    static readonly Color LinksFew = new(1, 1, 1), LinksSome = new(1, 0.88f, 0.35f), LinksFull = new(1, 0.38f, 0.33f);
+    static readonly Color LinksFew = UiStyle.Text, LinksSome = UiStyle.Accent, LinksFull = UiStyle.Danger;
 
     void DrawLinkCounts()
     {

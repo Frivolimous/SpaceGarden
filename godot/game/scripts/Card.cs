@@ -11,12 +11,11 @@ public partial class Card : PanelContainer
 {
     const double RefreshSeconds = 0.5;
 
-    static readonly Color Ink = new(1, 1, 1, 0.9f);
-    static readonly Color HighInk = new(1, 0.88f, 0.35f), LowInk = new(1, 0.38f, 0.33f), GeneInk = new(0.62f, 0.45f, 1f);
-    static readonly Color RoomGreen = new(0.4f, 0.95f, 0.45f);
-    static readonly Color QuirkInk = new(1, 1, 1, 0.6f);
-    static readonly Color HubInk = GardenView.Rgb(NodeSpecs.All[NodeKind.Hub].Rgb).Lightened(0.3f);
-    static readonly Color GardenTint = GardenView.Rgb(NodeSpecs.All[NodeKind.Core].Rgb);
+    static readonly Color Ink = UiStyle.Text;
+    static readonly Color HighInk = UiStyle.Accent, LowInk = UiStyle.Danger, GeneInk = UiStyle.Gene;
+    static readonly Color RoomGreen = UiStyle.Room;
+    static readonly Color QuirkInk = UiStyle.TextDim;
+    static readonly Color HubInk = UiStyle.KindInk(NodeKind.Hub);
 
     readonly Label heading;
     readonly VBoxContainer column;
@@ -33,9 +32,7 @@ public partial class Card : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
-        var style = Toolbar.PillStyle();
-        style.SetCornerRadiusAll(10);
-        style.ContentMarginLeft = style.ContentMarginRight = 12;
+        var style = UiStyle.Panel();
         style.ContentMarginTop = 6;
         style.ContentMarginBottom = 8;
         AddThemeStyleboxOverride("panel", style);
@@ -45,7 +42,7 @@ public partial class Card : PanelContainer
         heading = new Label
         {
             MouseFilter = MouseFilterEnum.Ignore,
-            LabelSettings = new LabelSettings { FontSize = 16 },
+            LabelSettings = UiStyle.FontTitle(),
         };
         // The heading, with the buff mark after it while the part is buffed, and the buff's time left beside it.
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -55,7 +52,7 @@ public partial class Card : PanelContainer
         buffTime = new Label
         {
             MouseFilter = MouseFilterEnum.Ignore, Visible = false, SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            LabelSettings = new LabelSettings { FontSize = 12, FontColor = QuirkInk },
+            LabelSettings = UiStyle.FontSmall(QuirkInk),
         };
         top.AddChild(buffTime);
         top.AddChild(moonlit);
@@ -90,11 +87,10 @@ public partial class Card : PanelContainer
         ShowsGarden = garden;
         refreshTimer = 0;
         if (wasOpen) return;
-        if (!Visible) Modulate = new Color(1, 1, 1, 0);
+        if (!Visible) Modulate = Colors.Transparent;
         Visible = true;
         fade?.Kill();
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", 1.0, 0.15);
+        fade = UiStyle.Fade(this, this, 1);
     }
 
     public void Close()
@@ -103,8 +99,7 @@ public partial class Card : PanelContainer
         Part = null;
         ShowsGarden = false;
         fade?.Kill();
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", 0.0, 0.2);
+        fade = UiStyle.Fade(this, this, 0);
         fade.TweenCallback(Callable.From(() => Visible = false));
     }
 
@@ -141,7 +136,7 @@ public partial class Card : PanelContainer
         buffed.Visible = buffTime.Visible = node.Buff > 0;
         moonlit.Visible = node.Moonlit;
         if (node.Buff > 0) buffTime.Text = $"{Math.Ceiling(node.Buff / speed):0}s";
-        heading.LabelSettings.FontColor = GardenView.Rgb(spec.Rgb).Lightened(0.35f);
+        heading.LabelSettings.FontColor = UiStyle.KindInk(GardenView.Rgb(spec.Rgb));
         // A wild flower's quirk, under its name: what it trades for its effect.
         if (spec.Wild is { } wild) Line(ref used, (wild.Quirk, QuirkInk));
         Line(ref used, ("Power: ", Ink), ($"{stats.Power:0}", PowerInk(stats.Power, stats.Store)), ($" / {stats.Store:0}", Ink));
@@ -165,7 +160,7 @@ public partial class Card : PanelContainer
         if (stats.Links >= 2) Line(ref used, $"Links: {stats.Links} / {stats.MaxLinks}");
         // A seedling's evolution, once chosen (its Power line is its progress: its store is the evolution's target).
         if (stats.Evolution is { } evolution)
-            Line(ref used, ("Evolution: ", Ink), (evolution.Name, GardenView.Rgb(evolution.Spec.Rgb).Lightened(0.3f)));
+            Line(ref used, ("Evolution: ", Ink), (evolution.Name, UiStyle.KindInk(GardenView.Rgb(evolution.Spec.Rgb))));
         // A wild flower that ends itself: how long it has left (an Ember burns out, a Comet Bloom withers).
         // (A Comet Bloom says how long it stays active first.)
         if (Garden.IsActive(node))
@@ -203,7 +198,7 @@ public partial class Card : PanelContainer
     {
         heading.Text = "Garden";
         buffed.Visible = buffTime.Visible = moonlit.Visible = false;
-        heading.LabelSettings.FontColor = GardenTint.Lightened(0.35f);
+        heading.LabelSettings.FontColor = UiStyle.Accent;
         Line(ref used, ("Power: ", Ink), ($"{stats.PowerHeld:0}", PowerInk(stats.PowerHeld, stats.PowerStore)),
             ($" / {stats.PowerStore:0}", Ink));
         // While seedlings grow: their power against their stores, summed (Jeremy, Oct 31).
@@ -255,7 +250,7 @@ public partial class Card : PanelContainer
         var into = rows[used++];
         into.Visible = true;
         while (into.GetChildCount() < pieces.Length)
-            into.AddChild(new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = new LabelSettings { FontSize = 13 } });
+            into.AddChild(new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontBody() });
         for (int i = 0; i < into.GetChildCount(); i++)
         {
             var label = into.GetChild<Label>(i);
@@ -335,14 +330,14 @@ public partial class UndoPill : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        var style = Toolbar.PillStyle();
+        var style = UiStyle.Pill();
         style.ContentMarginLeft = style.ContentMarginRight = 12;
         style.ContentMarginTop = style.ContentMarginBottom = 4;
         AddThemeStyleboxOverride("panel", style);
-        text = new Label { LabelSettings = new LabelSettings { FontSize = 13 }, MouseFilter = MouseFilterEnum.Ignore };
+        text = new Label { LabelSettings = UiStyle.FontBody(), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(text);
         TooltipText = "Put the last pruned branch back (Ctrl+Z)";
-        MouseEntered += () => Modulate = new Color(1.25f, 1.25f, 1.25f);
+        MouseEntered += () => Modulate = UiStyle.HoverModulate;
         MouseExited += () => Modulate = Colors.White;
         GuiInput += e =>
         {

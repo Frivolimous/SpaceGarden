@@ -49,8 +49,11 @@ public partial class CoreMenu : Control
         {
             MouseFilter = MouseFilterEnum.Ignore,
             Visible = false,
-            LabelSettings = new LabelSettings { FontSize = 13, OutlineSize = 4, OutlineColor = new Color(0, 0, 0, 0.7f) },
+            LabelSettings = UiStyle.FontBody(),
         };
+        // (Outlined until it becomes a chip: ui-style.md change 9.)
+        label.LabelSettings.OutlineSize = 4;
+        label.LabelSettings.OutlineColor = UiStyle.TextOutline;
         AddChild(label);
     }
 
@@ -58,11 +61,10 @@ public partial class CoreMenu : Control
     {
         if (IsOpen) return;
         IsOpen = true;
-        if (!Visible) Modulate = new Color(1, 1, 1, 0);
+        if (!Visible) Modulate = Colors.Transparent;
         Visible = true;
         fade?.Kill();
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", 1.0, 0.15);
+        fade = UiStyle.Fade(this, this, 1);
     }
 
     public void Close()
@@ -70,8 +72,7 @@ public partial class CoreMenu : Control
         if (!IsOpen) return;
         IsOpen = false;
         fade?.Kill();
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", 0.0, 0.15);
+        fade = UiStyle.Fade(this, this, 0);
         fade.TweenCallback(Callable.From(() => Visible = false));
     }
 

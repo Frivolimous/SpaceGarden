@@ -10,8 +10,8 @@ public partial class FloatingWindow : PanelContainer
 {
     public event Action? CloseRequested;
 
-    protected static readonly Color Ink = new(1, 1, 1, 0.9f), Dim = new(1, 1, 1, 0.5f);
-    protected static readonly Color Tint = GardenView.Rgb(NodeSpecs.All[NodeKind.Core].Rgb).Lightened(0.35f);
+    protected static readonly Color Ink = UiStyle.Text, Dim = UiStyle.TextDim;
+    protected static readonly Color Tint = UiStyle.Accent;
 
     // Its page, under the header; and the note beside its title.
     protected readonly VBoxContainer Column;
@@ -33,9 +33,7 @@ public partial class FloatingWindow : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop; // a click on it stays on it, and the wheel scrolls it
         Visible = false;
-        var style = Toolbar.PillStyle();
-        style.SetCornerRadiusAll(10);
-        style.ContentMarginLeft = style.ContentMarginRight = 12;
+        var style = UiStyle.Panel();
         style.ContentMarginTop = 4;
         style.ContentMarginBottom = 2;
         AddThemeStyleboxOverride("panel", style);
@@ -51,14 +49,14 @@ public partial class FloatingWindow : PanelContainer
         {
             Text = title,
             MouseFilter = MouseFilterEnum.Ignore,
-            LabelSettings = new LabelSettings { FontSize = 17, FontColor = Tint },
+            LabelSettings = UiStyle.FontTitle(Tint),
         });
         Note = new Label
         {
             MouseFilter = MouseFilterEnum.Ignore,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            LabelSettings = new LabelSettings { FontSize = 12, FontColor = Dim },
+            LabelSettings = UiStyle.FontSmall(Dim),
         };
         bar.AddChild(Note);
         var close = new Button
@@ -69,7 +67,7 @@ public partial class FloatingWindow : PanelContainer
             FocusMode = FocusModeEnum.None,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
-        close.AddThemeFontSizeOverride("font_size", 15);
+        UiStyle.ButtonFont(close, false, UiStyle.SizeTitle);
         close.AddThemeColorOverride("font_color", Dim);
         close.AddThemeColorOverride("font_hover_color", Ink);
         close.Pressed += () => CloseRequested?.Invoke();
@@ -93,7 +91,7 @@ public partial class FloatingWindow : PanelContainer
             FocusMode = FocusModeEnum.None,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
-        button.AddThemeFontSizeOverride("font_size", 15);
+        UiStyle.ButtonFont(button, false, UiStyle.SizeTitle);
         button.AddThemeColorOverride("font_color", Dim);
         button.AddThemeColorOverride("font_hover_color", Ink);
         Bar.AddChild(button);
@@ -140,18 +138,16 @@ public partial class FloatingWindow : PanelContainer
 
     void FadeIn()
     {
-        if (!Visible) Modulate = new Color(1, 1, 1, 0);
+        if (!Visible) Modulate = Colors.Transparent;
         Visible = true;
         fade?.Kill();
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", 1.0, 0.15);
+        fade = UiStyle.Fade(this, this, 1);
     }
 
     void FadeOut()
     {
         fade?.Kill();
-        fade = CreateTween();
-        fade.TweenProperty(this, "modulate:a", 0.0, 0.2);
+        fade = UiStyle.Fade(this, this, 0);
         fade.TweenCallback(Callable.From(() => Visible = false));
     }
 
@@ -177,7 +173,7 @@ public partial class ConfirmButton : Button
     public event Action? Confirmed;
 
     const double ConfirmSeconds = 3;
-    static readonly Color Calm = new(1, 1, 1, 0.55f), Alarm = new(1, 0.45f, 0.4f);
+    static readonly Color Calm = UiStyle.TextDim, Alarm = UiStyle.Danger;
 
     readonly string label, confirm;
     double armed;
@@ -193,7 +189,7 @@ public partial class ConfirmButton : Button
         Flat = true;
         FocusMode = FocusModeEnum.None;
         MouseDefaultCursorShape = CursorShape.PointingHand;
-        AddThemeFontSizeOverride("font_size", 11);
+        UiStyle.ButtonFont(this, true, UiStyle.SizeSmall);
         Paint(Calm);
         Pressed += () =>
         {
@@ -213,20 +209,20 @@ public partial class ConfirmButton : Button
     public void Outlined()
     {
         Flat = false;
-        StyleBoxFlat Box(float border, float back)
+        StyleBoxFlat Box(Color border, Color back)
         {
             var box = new StyleBoxFlat
             {
-                BgColor = new Color(1, 1, 1, back), BorderColor = new Color(1, 1, 1, border),
+                BgColor = back, BorderColor = border, AntiAliasing = true,
                 ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 2, ContentMarginBottom = 3,
             };
             box.SetBorderWidthAll(1);
-            box.SetCornerRadiusAll(10);
+            box.SetCornerRadiusAll(UiStyle.RadiusPill);
             return box;
         }
-        AddThemeStyleboxOverride("normal", Box(0.22f, 0.02f));
-        AddThemeStyleboxOverride("hover", Box(0.4f, 0.06f));
-        AddThemeStyleboxOverride("pressed", Box(0.5f, 0.1f));
+        AddThemeStyleboxOverride("normal", Box(UiStyle.Edge, Colors.Transparent));
+        AddThemeStyleboxOverride("hover", Box(UiStyle.TextFaint, UiStyle.HoverFill));
+        AddThemeStyleboxOverride("pressed", Box(UiStyle.TextFaint, UiStyle.PressFill));
     }
 
     void Paint(Color colour)

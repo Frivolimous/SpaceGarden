@@ -14,11 +14,10 @@ public partial class ResearchPanel : FloatingWindow
 
     const double RefreshSeconds = 0.25;
     const float CardWidth = 148;
-    const float GlowSeconds = 2.4f; // one swell and fade of an affordable card's glow
+    const float GlowSeconds = UiStyle.MotionBreath; // one swell and fade of an affordable card's glow
 
-    static readonly Color GeneInk = new(0.82f, 0.74f, 1f); // the genes' purple, lightened
-    static readonly Color CoreGrey = new(0.78f, 0.78f, 0.87f); // the Core card's hue: light grey
-    static readonly Color Back = new(0.06f, 0.07f, 0.09f); // the cards' dark ground, as the parts' fill
+    static readonly Color GeneInk = UiStyle.Gene;
+    static readonly Color CoreGrey = UiStyle.CoreTrack; // the Core card's hue: light grey
 
     sealed record TrackCard(Color Hue, StyleBoxFlat Style, TrackGlyph Glyph, InfoMark Info, Label Name, HBoxContainer Cost,
         Label Price, Control BuyRow, BuyFill Fill, Button Buy)
@@ -39,25 +38,20 @@ public partial class ResearchPanel : FloatingWindow
 
     public ResearchPanel() : base("Expansions", "Close Expansions")
     {
-        Note.LabelSettings.FontColor = GeneInk;
-        Note.LabelSettings.FontSize = 14;
+        Note.LabelSettings = UiStyle.FontSmallStrong(GeneInk);
         Note.HorizontalAlignment = HorizontalAlignment.Right;
         hint = new PanelContainer { TopLevel = true, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-        var hintStyle = new StyleBoxFlat
-        {
-            BgColor = new Color(0.04f, 0.05f, 0.07f),
-            BorderColor = new Color(1, 1, 1, 0.18f),
-            ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 6, ContentMarginBottom = 7,
-        };
-        hintStyle.SetBorderWidthAll(1);
-        hintStyle.SetCornerRadiusAll(8);
+        var hintStyle = UiStyle.Raised();
+        hintStyle.BorderColor = UiStyle.Edge; // (it floats over the cards)
+        hintStyle.ContentMarginTop = 6;
+        hintStyle.ContentMarginBottom = 7;
         hint.AddThemeStyleboxOverride("panel", hintStyle);
         hintText = new Label
         {
             MouseFilter = MouseFilterEnum.Ignore,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(200, 0),
-            LabelSettings = new LabelSettings { FontSize = 12, FontColor = Ink },
+            LabelSettings = UiStyle.FontSmall(Ink),
         };
         hint.AddChild(hintText);
         AddChild(hint);
@@ -144,10 +138,10 @@ public partial class ResearchPanel : FloatingWindow
         short_.BorderColor = hue with { A = 0.3f };
         short_.SetBorderWidthAll(1);
         buy.AddThemeStyleboxOverride("disabled", short_);
-        buy.AddThemeFontSizeOverride("font_size", 11);
+        UiStyle.ButtonFont(buy, true, UiStyle.SizeSmall);
         foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
-            buy.AddThemeColorOverride(state, Back);
-        buy.AddThemeColorOverride("font_disabled_color", hue.Lightened(0.5f) with { A = 0.9f });
+            buy.AddThemeColorOverride(state, UiStyle.OnFill);
+        buy.AddThemeColorOverride("font_disabled_color", UiStyle.KindInk(hue));
         buy.Pressed += () => BuyPressed?.Invoke(track);
         smallBuys[track] = (buy, fill);
         return holder;
@@ -156,16 +150,11 @@ public partial class ResearchPanel : FloatingWindow
     // A track's card: its glyph and title, then its next upgrade, the cost and Buy.
     Control Card(Track track, string title, Color hue)
     {
-        var style = new StyleBoxFlat
-        {
-            BgColor = Back.Lerp(hue, 0.07f),
-            BorderColor = hue with { A = 0.3f },
-            ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 10, ContentMarginBottom = 12,
-            ShadowColor = hue with { A = 0 },
-            ShadowSize = 10,
-        };
-        style.SetBorderWidthAll(1);
-        style.SetCornerRadiusAll(12);
+        var style = UiStyle.Raised(UiStyle.KindInk(hue));
+        style.ContentMarginLeft = style.ContentMarginRight = 12;
+        style.ContentMarginBottom = 12;
+        style.ShadowColor = hue with { A = 0 };
+        style.ShadowSize = 10;
         var card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(CardWidth, 0) };
         card.AddThemeStyleboxOverride("panel", style);
         var page = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -177,24 +166,24 @@ public partial class ResearchPanel : FloatingWindow
         // The title, and beside it an (i) whose hint says what the next upgrade gives.
         var heading = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
         heading.AddThemeConstantOverride("separation", 5);
-        heading.AddChild(Text(title.ToUpperInvariant(), 11, hue.Lightened(0.2f) with { A = 0.85f }));
+        heading.AddChild(Text(title.ToUpperInvariant(), UiStyle.FontLabel(UiStyle.KindInk(hue))));
         var info = new InfoMark(hue) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         info.MouseEntered += () => ShowHint(info);
         info.MouseExited += () => ShowHint(null);
         heading.AddChild(info);
         page.AddChild(heading);
-        var line = new ColorRect { Color = hue with { A = 0.18f }, CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore };
+        var line = new ColorRect { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore };
         page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 2), MouseFilter = MouseFilterEnum.Ignore });
         page.AddChild(line);
         page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
-        var name = Text("", 16, Ink);
+        var name = Text("", UiStyle.FontTitle(Ink));
         page.AddChild(name);
 
         // The cost: a gene, then how many.
         var cost = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
         cost.AddThemeConstantOverride("separation", 5);
         cost.AddChild(new GeneDot { SizeFlagsVertical = SizeFlags.ShrinkCenter });
-        var price = Text("", 14, GeneInk);
+        var price = Text("", UiStyle.FontBody(GeneInk));
         cost.AddChild(price);
         page.AddChild(cost);
         page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6), MouseFilter = MouseFilterEnum.Ignore });
@@ -224,10 +213,10 @@ public partial class ResearchPanel : FloatingWindow
         short_.BorderColor = hue with { A = 0.25f };
         short_.SetBorderWidthAll(1);
         buy.AddThemeStyleboxOverride("disabled", short_);
-        buy.AddThemeFontSizeOverride("font_size", 13);
+        UiStyle.ButtonFont(buy, true, UiStyle.SizeBody);
         foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
-            buy.AddThemeColorOverride(state, Back);
-        buy.AddThemeColorOverride("font_disabled_color", hue.Lightened(0.5f) with { A = 0.9f });
+            buy.AddThemeColorOverride(state, UiStyle.OnFill);
+        buy.AddThemeColorOverride("font_disabled_color", UiStyle.KindInk(hue));
         buy.Pressed += () => BuyPressed?.Invoke(track);
         buyRow.AddChild(buy);
         var beckon = new BeckonFrame();
@@ -243,12 +232,12 @@ public partial class ResearchPanel : FloatingWindow
         return card;
     }
 
-    static Label Text(string text, int size, Color colour) => new()
+    static Label Text(string text, LabelSettings settings) => new()
     {
         Text = text,
         HorizontalAlignment = HorizontalAlignment.Center,
         MouseFilter = MouseFilterEnum.Ignore,
-        LabelSettings = new LabelSettings { FontSize = size, FontColor = colour },
+        LabelSettings = settings,
     };
 
     protected override void Opened() => refreshTimer = 0;
@@ -303,7 +292,7 @@ public partial class ResearchPanel : FloatingWindow
         foreach (var card in cards.Values)
         {
             float glow = card.Affordable ? 0.35f + 0.45f * swell : 0;
-            card.Style.BorderColor = card.Hue with { A = 0.3f + 0.5f * glow };
+            card.Style.BorderColor = UiStyle.KindInk(card.Hue) with { A = card.Affordable ? 0.60f : 0.35f };
             card.Style.ShadowColor = card.Hue with { A = 0.22f * glow };
             card.Glyph.Glow = glow;
         }
@@ -392,7 +381,7 @@ public partial class TrackGlyph : Control
         // The halo: a few soft rings, brighter as it glows.
         for (int i = 4; i >= 1; i--)
             DrawCircle(c, 12 + i * 4, hue with { A = (0.025f + 0.05f * glow) * (5 - i) / 4 });
-        var fill = new Color(0.06f, 0.07f, 0.09f);
+        var fill = UiStyle.SurfaceSunken;
         var line = done ? hue with { A = 0.5f } : hue;
         switch (track)
         {
@@ -438,9 +427,9 @@ public partial class GeneDot : Control
     public override void _Draw()
     {
         var c = Size / 2;
-        DrawCircle(c, 5, new Color(0.58f, 0.44f, 0.88f, 0.35f));
-        DrawCircle(c, 3.2f, new Color(0.75f, 0.62f, 1f));
-        DrawCircle(c, 1.3f, new Color(1, 1, 1, 0.9f));
+        DrawCircle(c, 5, UiStyle.Gene with { A = 0.35f });
+        DrawCircle(c, 3.2f, UiStyle.Gene);
+        DrawCircle(c, 1.3f, UiStyle.Text);
     }
 }
 
@@ -508,7 +497,7 @@ public partial class InfoMark : Control
     {
         var c = Size / 2;
         bool hovered = GetGlobalRect().HasPoint(GetGlobalMousePosition());
-        var ink = hue.Lightened(0.3f) with { A = hovered ? 1 : 0.6f };
+        var ink = UiStyle.KindInk(hue) with { A = hovered ? 1 : 0.6f };
         DrawArc(c, 5.8f, 0, Mathf.Tau, 24, ink, 1.1f, true);
         DrawCircle(c + new Vector2(0, -2.6f), 0.9f, ink);
         DrawLine(c + new Vector2(0, -0.6f), c + new Vector2(0, 3.2f), ink, 1.3f, true);

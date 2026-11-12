@@ -17,10 +17,10 @@ public partial class Almanac : FloatingWindow
     public const float Width = 420, Height = 520; // as it first opens
     static readonly Vector2 MinSize = new(300, 240);
 
-    static readonly Color GeneInk = new(0.82f, 0.74f, 1f); // the genes' purple, lightened
-    // A wild flower discovered: a pale gold, in the Journal and the away note.
-    public static readonly Color DiscoveryInk = new(1f, 0.93f, 0.68f);
-    static readonly Color EvolutionInk = GardenView.Rgb(NodeSpecs.All[NodeKind.Seedling].Rgb).Lightened(0.3f); // a seedling's green
+    static readonly Color GeneInk = UiStyle.Gene;
+    // A wild flower discovered: the accent, in the Journal and the away note.
+    public static readonly Color DiscoveryInk = UiStyle.Accent;
+    static readonly Color EvolutionInk = UiStyle.KindInk(NodeKind.Seedling); // a seedling's green
 
     readonly VBoxContainer list, codex, evolutions;
     readonly ScrollContainer scroll;
@@ -47,7 +47,9 @@ public partial class Almanac : FloatingWindow
         tabs.AddChild(codexTab = Tab("Codex", group, () => ShowPage(Page.Codex)));
         tabs.AddChild(evolutionsTab = Tab("Evolutions", group, () => ShowPage(Page.Evolutions)));
         journalTab.SetPressedNoSignal(true);
-        Column.AddChild(new HSeparator { MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.3f) });
+        var divider = new HSeparator { MouseFilter = MouseFilterEnum.Ignore };
+        divider.AddThemeStyleboxOverride("separator", new StyleBoxLine { Color = UiStyle.EdgeSoft, Thickness = 1 });
+        Column.AddChild(divider);
         scroll = new ScrollContainer
         {
             MouseFilter = MouseFilterEnum.Pass,
@@ -109,7 +111,7 @@ public partial class Almanac : FloatingWindow
         {
             var s = new StyleBoxFlat
             {
-                BgColor = chosen ? new Color(1, 1, 1, 0.06f) : Colors.Transparent,
+                BgColor = chosen ? UiStyle.HoverFill : Colors.Transparent,
                 BorderColor = Tint,
                 BorderWidthBottom = chosen ? 2 : 0,
                 ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 3, ContentMarginBottom = 4,
@@ -120,7 +122,7 @@ public partial class Almanac : FloatingWindow
         }
         foreach (var state in new[] { "normal", "hover" }) tab.AddThemeStyleboxOverride(state, Style(false));
         foreach (var state in new[] { "pressed", "hover_pressed" }) tab.AddThemeStyleboxOverride(state, Style(true));
-        tab.AddThemeFontSizeOverride("font_size", 13);
+        UiStyle.ButtonFont(tab, true, UiStyle.SizeBody);
         tab.AddThemeColorOverride("font_color", Dim);
         tab.AddThemeColorOverride("font_hover_color", Ink);
         tab.AddThemeColorOverride("font_pressed_color", Ink);
@@ -181,7 +183,7 @@ public partial class Almanac : FloatingWindow
                 {
                     Text = $"Day {day}",
                     MouseFilter = MouseFilterEnum.Pass,
-                    LabelSettings = new LabelSettings { FontSize = 14, FontColor = Tint },
+                    LabelSettings = UiStyle.FontBodyStrong(Tint),
                     // A little space above each day but the first.
                     CustomMinimumSize = new Vector2(0, list.GetChildCount() > 0 ? 30 : 0),
                     VerticalAlignment = VerticalAlignment.Bottom,
@@ -196,7 +198,7 @@ public partial class Almanac : FloatingWindow
                 SizeFlagsVertical = SizeFlags.ShrinkBegin, // level with its moment's first line
                 HorizontalAlignment = HorizontalAlignment.Right,
                 MouseFilter = MouseFilterEnum.Pass,
-                LabelSettings = new LabelSettings { FontSize = 12, FontColor = Dim },
+                LabelSettings = UiStyle.FontSmall(Dim),
             });
             row.AddChild(new Label
             {
@@ -204,7 +206,7 @@ public partial class Almanac : FloatingWindow
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 MouseFilter = MouseFilterEnum.Pass,
-                LabelSettings = new LabelSettings { FontSize = 14, FontColor = Colour(entry.Kind) },
+                LabelSettings = UiStyle.FontBody(Colour(entry.Kind)),
             });
             list.AddChild(row);
         }
@@ -228,7 +230,7 @@ public partial class Almanac : FloatingWindow
             {
                 Text = title,
                 MouseFilter = MouseFilterEnum.Pass,
-                LabelSettings = new LabelSettings { FontSize = 14, FontColor = Tint },
+                LabelSettings = UiStyle.FontBodyStrong(Tint),
                 CustomMinimumSize = new Vector2(0, codex.GetChildCount() > 0 ? 30 : 0),
                 VerticalAlignment = VerticalAlignment.Bottom,
             });
@@ -266,7 +268,7 @@ public partial class Almanac : FloatingWindow
                 Text = "None yet. Grow a seedling, fill it with power, and choose its evolution.",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 MouseFilter = MouseFilterEnum.Pass,
-                LabelSettings = new LabelSettings { FontSize = 13, FontColor = Dim },
+                LabelSettings = UiStyle.FontBody(Dim),
             });
             return;
         }
@@ -305,14 +307,9 @@ public partial class Almanac : FloatingWindow
     // words on what it does, then when (dim).
     static PanelContainer EntryCard(string name, Shape shape, Color hue, string text, string when)
     {
-        var style = new StyleBoxFlat
-        {
-            BgColor = new Color(1, 1, 1, 0.04f),
-            BorderColor = new Color(1, 1, 1, 0.1f),
-            BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
-            ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 6, ContentMarginBottom = 6,
-        };
-        style.SetCornerRadiusAll(6);
+        var style = UiStyle.Raised();
+        style.ContentMarginLeft = style.ContentMarginRight = 8;
+        style.ContentMarginTop = style.ContentMarginBottom = 6;
         var card = new PanelContainer
         {
             MouseFilter = MouseFilterEnum.Pass,
@@ -333,7 +330,7 @@ public partial class Almanac : FloatingWindow
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Pass,
-            LabelSettings = new LabelSettings { FontSize = 14, FontColor = hue.Lightened(0.35f) },
+            LabelSettings = UiStyle.FontBodyStrong(UiStyle.KindInk(hue)),
         });
         column.AddChild(top);
         column.AddChild(new Label
@@ -343,13 +340,13 @@ public partial class Almanac : FloatingWindow
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill, // pushes the date to the card's foot
             MouseFilter = MouseFilterEnum.Pass,
-            LabelSettings = new LabelSettings { FontSize = 13, FontColor = Ink },
+            LabelSettings = UiStyle.FontBody(Ink),
         });
         column.AddChild(new Label
         {
             Text = when,
             MouseFilter = MouseFilterEnum.Pass,
-            LabelSettings = new LabelSettings { FontSize = 11, FontColor = Dim },
+            LabelSettings = UiStyle.FontSmall(Dim),
         });
         return card;
     }
@@ -359,7 +356,7 @@ public partial class Almanac : FloatingWindow
     static Color Colour(JournalKind kind) => kind switch
     {
         JournalKind.Purchase or JournalKind.Unlock => GeneInk,
-        JournalKind.Tool => ShapingLook.Tint,
+        JournalKind.Tool => UiStyle.Tool,
         JournalKind.Discovery => DiscoveryInk,
         JournalKind.Ended => Dim,
         JournalKind.Chosen or JournalKind.Bloomed => EvolutionInk,
@@ -379,7 +376,7 @@ public partial class AlmanacGrip : Control
 
     public override void _Draw()
     {
-        var ink = new Color(1, 1, 1, 0.35f);
+        var ink = UiStyle.TextFaint;
         for (int i = 1; i <= 3; i++)
             DrawLine(new Vector2(14 - i * 4, 13), new Vector2(13, 14 - i * 4), ink, 1.2f, true);
     }
@@ -402,7 +399,7 @@ public partial class ShapeIcon : Control
 
     public override void _Draw()
     {
-        ToolButton.DrawShape(this, Size / 2, shape, 8.5f, new Color(0, 0, 0, 0.5f));
+        ToolButton.DrawShape(this, Size / 2, shape, 8.5f, UiStyle.GlyphShade);
         ToolButton.DrawShape(this, Size / 2, shape, 7.5f, hue);
     }
 }

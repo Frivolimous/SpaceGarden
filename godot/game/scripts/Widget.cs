@@ -50,7 +50,7 @@ public partial class Widget : Node
     public static readonly float[] Sizes = [0.5f, 0.75f, 1f, 1.25f];
 
     // How long a change of mode takes to fade.
-    const float FadeSeconds = 0.3f;
+    const float FadeSeconds = UiStyle.MotionSlow;
 
     // Ambient mode's own settings (Jeremy, Nov 3; the Settings menu's Ambient submenu, saved): its opacity, its size
     // as a share of the garden's Size, and its idle frame rate.
@@ -120,7 +120,7 @@ public partial class Widget : Node
     // a gold ring breathing around a part, a bud button, a menu slot or a shaping tool, or a frame around a card's
     // Forming line or Research's Buy. What the step holds back is greyed (see Garden.TutorialAllows).
     readonly PanelContainer tutorialPanel = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move, Visible = false };
-    readonly RichTextLabel tutorialTitle = TutorialRich(15), tutorialText = TutorialRich(13);
+    readonly RichTextLabel tutorialTitle = TutorialRich(UiStyle.SizeTitle), tutorialText = TutorialRich(UiStyle.SizeBody);
     readonly TutorialMark tutorialMark = new();
     readonly Button tutorialContinue = new() { Text = "Continue", FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
     readonly TutorialDots tutorialDots = new();
@@ -135,7 +135,7 @@ public partial class Widget : Node
     readonly VBoxContainer cards = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     // The cards share one panel (Jeremy, Nov 3), dragged anywhere on it; once moved it stays where it was left.
     readonly PanelContainer info = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move };
-    readonly ColorRect infoDivider = new() { Color = new Color(1, 1, 1, 0.12f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
+    readonly ColorRect infoDivider = new() { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
     Vector2? infoGrab; // while held: where on the panel the pointer took it
     // Build mode's Move garden handle: while it's held, the whole garden follows the pointer (gardenGrab: where the
     // pointer was, in garden units, updated as it moves).
@@ -226,6 +226,19 @@ public partial class Widget : Node
         window.AlwaysOnTop = true;
         window.Transparent = true;
         GetViewport().TransparentBg = true;
+        // The one theme (ui-style.md 3.11): Inter for anything not styled by hand, the Settings menu and tooltips. Also
+        // the fallback font, for controls a CanvasLayer keeps from the root's theme.
+        var theme = UiStyle.BuildTheme();
+        GetTree().Root.Theme = theme;
+        ThemeDB.FallbackFont = UiStyle.Medium;
+        ThemeDB.FallbackFontSize = UiStyle.SizeBody;
+        foreach (var popup in new[] { menu, ambientMenu, devMenu })
+        {
+            popup.Theme = theme;
+            popup.Transparent = true;
+            popup.TransparentBg = true;
+        }
+        confirmNew.Theme = theme;
 
         toolbarLayer.AddChild(toolbar);
         AddChild(toolbarLayer);
@@ -238,8 +251,7 @@ public partial class Widget : Node
         cards.AddChild(gardenCard);
         cards.AddChild(infoDivider);
         cards.AddChild(partCard);
-        var infoStyle = Toolbar.PillStyle();
-        infoStyle.SetCornerRadiusAll(10);
+        var infoStyle = UiStyle.Panel();
         infoStyle.ContentMarginLeft = infoStyle.ContentMarginRight = infoStyle.ContentMarginTop = infoStyle.ContentMarginBottom = 0;
         info.AddThemeStyleboxOverride("panel", infoStyle);
         info.TooltipText = "";
@@ -310,37 +322,37 @@ public partial class Widget : Node
             Select(null);
         };
 
-        menu.AddSeparator("Size");
+        menu.AddSeparator("SIZE");
         for (int i = 0; i < Sizes.Length; i++) menu.AddRadioCheckItem($"{Sizes[i] * 100:0}%", (int)MenuId.Size0 + i);
-        menu.AddSeparator("Idle frame rate");
+        menu.AddSeparator("IDLE FRAME RATE");
         for (int i = 0; i < IdleRates.Length; i++)
             menu.AddRadioCheckItem($"{IdleRates[i]} fps{(IdleRates[i] == 30 ? " (default)" : "")}", (int)MenuId.Idle0 + i);
         // Ambient mode's own opacity, size (a share of Size) and idle frame rate.
-        ambientMenu.AddSeparator("Opacity");
+        ambientMenu.AddSeparator("OPACITY");
         for (int i = 0; i < AmbientOpacities.Length; i++)
             ambientMenu.AddRadioCheckItem($"{AmbientOpacities[i] * 100:0}%{(i == 2 ? " (default)" : "")}", (int)MenuId.AmbientOpacity0 + i);
-        ambientMenu.AddSeparator("Size");
+        ambientMenu.AddSeparator("SIZE");
         for (int i = 0; i < AmbientScales.Length; i++)
             ambientMenu.AddRadioCheckItem($"{AmbientScales[i] * 100:0}% of Size{(AmbientScales[i] == 1 ? " (default)" : "")}", (int)MenuId.AmbientScale0 + i);
-        ambientMenu.AddSeparator("Idle frame rate");
+        ambientMenu.AddSeparator("IDLE FRAME RATE");
         for (int i = 0; i < IdleRates.Length; i++)
             ambientMenu.AddRadioCheckItem($"{IdleRates[i]} fps{(IdleRates[i] == 30 ? " (default)" : "")}", (int)MenuId.AmbientIdle0 + i);
         ambientMenu.IdPressed += OnMenu;
         menu.AddSeparator();
         menu.AddSubmenuNodeItem("Ambient", ambientMenu);
         menu.AddSeparator();
-        menu.AddItem("New garden...", (int)MenuId.Reset);
+        menu.AddItem("New garden…", (int)MenuId.Reset);
         // Developer settings, only in debug builds (running from the project, not an export).
         if (OS.IsDebugBuild())
         {
             devMenu.AddCheckItem("Always on top", (int)MenuId.AlwaysOnTop);
-            devMenu.AddSeparator("Growth speed");
+            devMenu.AddSeparator("GROWTH SPEED");
             devMenu.AddRadioCheckItem("Real time (1x)", (int)MenuId.Speed1);
             devMenu.AddRadioCheckItem("Fast (60x)", (int)MenuId.Speed60);
             devMenu.AddRadioCheckItem("Very fast (3600x)", (int)MenuId.Speed3600);
-            devMenu.AddSeparator("Physics");
+            devMenu.AddSeparator("PHYSICS");
             devMenu.AddCheckItem("Fruit borrows its parent's push (cheaper)", (int)MenuId.FruitBorrows);
-            devMenu.AddSeparator("Tracking");
+            devMenu.AddSeparator("TRACKING");
             devMenu.AddItem("Export history and totals (CSV)", (int)MenuId.Export);
             devMenu.IdPressed += OnMenu;
             menu.AddSubmenuNodeItem("Developer", devMenu);
@@ -358,17 +370,15 @@ public partial class Widget : Node
             main.NewGarden();
         };
         AddChild(confirmNew);
-        var askStyle = Toolbar.PillStyle();
+        var askStyle = UiStyle.Pill();
         askStyle.ContentMarginLeft = askStyle.ContentMarginRight = 10;
         askStyle.ContentMarginTop = askStyle.ContentMarginBottom = 3;
         askPill.AddThemeStyleboxOverride("panel", askStyle);
-        askText.LabelSettings = new LabelSettings { FontSize = 12 };
+        askText.LabelSettings = UiStyle.FontSmall(UiStyle.Text);
         askPill.AddChild(askText);
         toolbarLayer.AddChild(askPill);
-        var tutorialStyle = Toolbar.PillStyle();
-        tutorialStyle.BorderColor = ToolButton.BeckonGold with { A = 0.45f };
-        tutorialStyle.SetCornerRadiusAll(10);
-        tutorialStyle.ContentMarginLeft = tutorialStyle.ContentMarginRight = 12;
+        var tutorialStyle = UiStyle.Panel();
+        tutorialStyle.BorderColor = UiStyle.Accent with { A = 0.50f }; // the one coloured edge: it asks for attention
         tutorialStyle.ContentMarginTop = 6;
         tutorialStyle.ContentMarginBottom = 9;
         tutorialPanel.AddThemeStyleboxOverride("panel", tutorialStyle);
@@ -378,11 +388,11 @@ public partial class Widget : Node
         tutorialHeader.AddChild(new Label
         {
             Text = "Getting started", MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            LabelSettings = new LabelSettings { FontSize = 12, FontColor = ToolButton.BeckonGold with { A = 0.85f } },
+            LabelSettings = UiStyle.FontSmall(UiStyle.Accent),
         });
         tutorialHeader.AddChild(tutorialDots);
         tutorialColumn.AddChild(tutorialHeader);
-        tutorialColumn.AddChild(new ColorRect { Color = new Color(1, 1, 1, 0.12f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore });
+        tutorialColumn.AddChild(new ColorRect { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore });
         var titleRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         titleRow.AddThemeConstantOverride("separation", 6);
         titleRow.AddChild(tutorialTitle);
@@ -392,20 +402,22 @@ public partial class Widget : Node
         tutorialTitle.AutowrapMode = TextServer.AutowrapMode.Off;
         tutorialColumn.AddChild(titleRow);
         tutorialColumn.AddChild(tutorialText);
-        var continueStyle = Toolbar.PillStyle();
-        continueStyle.BgColor = ToolButton.BeckonGold with { A = 0.85f };
-        continueStyle.SetCornerRadiusAll(8);
+        var continueStyle = UiStyle.Pill();
+        continueStyle.BgColor = UiStyle.Accent;
+        continueStyle.BorderColor = UiStyle.Accent;
+        continueStyle.ShadowSize = 0;
+        continueStyle.SetCornerRadiusAll(UiStyle.RadiusInner);
         continueStyle.ContentMarginLeft = continueStyle.ContentMarginRight = 14;
         continueStyle.ContentMarginTop = 3;
         continueStyle.ContentMarginBottom = 4;
         var continueHover = (StyleBoxFlat)continueStyle.Duplicate();
-        continueHover.BgColor = ToolButton.BeckonGold.Lightened(0.25f);
+        continueHover.BgColor = continueHover.BorderColor = UiStyle.Accent.Lerp(Colors.White, 0.12f);
         tutorialContinue.AddThemeStyleboxOverride("normal", continueStyle);
         tutorialContinue.AddThemeStyleboxOverride("hover", continueHover);
         tutorialContinue.AddThemeStyleboxOverride("pressed", continueHover);
         foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
-            tutorialContinue.AddThemeColorOverride(state, new Color(0.07f, 0.09f, 0.13f));
-        tutorialContinue.AddThemeFontSizeOverride("font_size", 13);
+            tutorialContinue.AddThemeColorOverride(state, UiStyle.OnFill);
+        UiStyle.ButtonFont(tutorialContinue, true, UiStyle.SizeBody);
         tutorialContinue.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         tutorialContinue.Pressed += () =>
         {
@@ -708,7 +720,7 @@ public partial class Widget : Node
         bool fading = opacity != wanted;
         opacity = Mathf.MoveToward(opacity, wanted, (float)delta / FadeSeconds);
         if (ClickThrough.Supported) ClickThrough.Opacity(opacity);
-        else main.View.Modulate = new Color(1, 1, 1, opacity);
+        else main.View.Modulate = Colors.White with { A = opacity };
 
         if (!devFlagsDone) DevFlags();
 
@@ -1379,7 +1391,7 @@ public partial class Widget : Node
         tutorialContinue.Visible = s is TutorialStep.Welcome or TutorialStep.Done;
         tutorialDots.Set(Tutorial.Pip(s), Tutorial.Pips);
         tutorialFlash = Math.Max(0, tutorialFlash - (float)delta);
-        tutorialPanel.Modulate = new Color(1 + tutorialFlash * 0.4f, 1 + tutorialFlash * 0.4f, 1 + tutorialFlash * 0.2f);
+        tutorialPanel.Modulate = UiStyle.Flash(tutorialFlash);
         PlaceTutorial(delta);
     }
 
@@ -1392,8 +1404,13 @@ public partial class Widget : Node
             BbcodeEnabled = true, FitContent = true, ScrollActive = false, MouseFilter = Control.MouseFilterEnum.Ignore,
             AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(TutorialWidth, 0),
         };
+        // Bold is the SemiBold file, never a synthesised bold.
+        label.AddThemeFontOverride("normal_font", UiStyle.Medium);
+        label.AddThemeFontOverride("bold_font", UiStyle.SemiBold);
         label.AddThemeFontSizeOverride("normal_font_size", size);
         label.AddThemeFontSizeOverride("bold_font_size", size);
+        label.AddThemeColorOverride("default_color", UiStyle.Text);
+        label.AddThemeConstantOverride("line_separation", 2);
         return label;
     }
 
@@ -1647,9 +1664,9 @@ public partial class TutorialDots : Control
         for (int i = 0; i < count; i++)
         {
             var c = new Vector2(5 + i * 11, Size.Y / 2);
-            if (i < done) DrawCircle(c, 3, ToolButton.BeckonGold with { A = 0.85f });
-            else if (i == done) DrawArc(c, 3.2f, 0, Mathf.Tau, 16, ToolButton.BeckonGold, 1.4f, true);
-            else DrawCircle(c, 2.2f, new Color(1, 1, 1, 0.25f));
+            if (i < done) DrawCircle(c, 3, UiStyle.Accent);
+            else if (i == done) DrawArc(c, 3.2f, 0, Mathf.Tau, 16, UiStyle.Accent, 1.4f, true);
+            else DrawCircle(c, 2.2f, UiStyle.TextFaint);
         }
     }
 }
@@ -1679,7 +1696,7 @@ public partial class TutorialMark : Control
         var c = Size / 2;
         if (step is TutorialStep.Pot or TutorialStep.Tools)
         {
-            ShapingLook.DrawIcon(this, Tool.Pot, c, new Color(1, 1, 1, 0.9f));
+            ShapingLook.DrawIcon(this, Tool.Pot, c, UiStyle.Text);
             return;
         }
         var spec = NodeSpecs.All[Tutorial.Kind(step) ?? NodeKind.Stem];

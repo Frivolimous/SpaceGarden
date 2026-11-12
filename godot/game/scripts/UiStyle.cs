@@ -1,0 +1,335 @@
+using Godot;
+
+namespace SpaceGarden;
+
+// Every token of the UI's look in one place (docs/ui-style.md, section 2): colours, type, spacing, radii and motion,
+// and the few boxes everything is built from (Panel, Pill, Raised, Chip). Views take their look from here and keep no
+// colour, font size or radius of their own. The plant's and the shaping tools' art keep theirs (GardenView,
+// ShapingLook, Textures).
+public static class UiStyle
+{
+    // ==== COLOUR (2.3) ==== \\
+
+    // Surfaces and lines.
+    public static readonly Color Surface = new(0x141A22F0); // #141A22 @ 0.94: every panel, pill, disc, chip and window
+    public static readonly Color SurfaceOpaque = new(0x141A22FF); // native popups (Settings menu, tooltips)
+    public static readonly Color SurfaceRaised = new(0x1D2530FF); // an object of its own inside a panel
+    public static readonly Color SurfaceSunken = new(0x0E1218FF); // tracks: progress bars, count discs
+    public static readonly Color Edge = new(0x3B4452FF); // the 1 px outline of everything floating
+    public static readonly Color EdgeSoft = new(1, 1, 1, 0.08f); // dividers, raised objects' borders
+    public static readonly Color ShadowColour = new(0, 0, 0, 0.35f);
+    public const int ShadowSize = 6;
+    public static readonly Vector2 ShadowOffset = new(0, 2);
+    public static readonly Color DiscShadow = new(0, 0, 0, 0.30f); // a filled circle at radius + DiscShadowGrow
+    public const float DiscShadowGrow = 1.5f;
+    public static readonly Color HoverFill = new(1, 1, 1, 0.08f);
+    public static readonly Color PressFill = new(1, 1, 1, 0.14f);
+    public static readonly Color BuildBackdrop = new(0x171A1FFF);
+
+    // Text: opaque, so it never picks up the wallpaper.
+    public static readonly Color Text = new(0xE8ECF2FF);
+    public static readonly Color TextDim = new(0xA3ACB9FF);
+    public static readonly Color TextFaint = new(0x6C7684FF);
+    public static readonly Color OnFill = new(0x10151CFF); // text on a filled button
+
+    // Meaning.
+    public static readonly Color Accent = new(0xEDE58AFF); // the garden's own chrome: titles, lit tools, the tutorial
+    public static readonly Color Gene = new(0xD1BDFFFF); // genes
+    public static readonly Color Tool = new(0xBDD6FAFF); // shaping tools in text (mirrors ShapingLook.Tint)
+    public static readonly Color Danger = new(0xFF6B5EFF); // low numbers, armed confirms
+    // Room left under a cap on the Garden card (green with all of it left). Not in the spec's tables: today's value,
+    // kept so the card reads as before.
+    public static readonly Color Room = new(0.4f, 0.95f, 0.45f);
+    // The Expansions Core track's hue (its "kind"), light grey; its ink is KindInk(CoreTrack).
+    public static readonly Color CoreTrack = new(0xC7C7DEFF);
+
+    // Kept until the batch that removes them: the dark edge under the outlined text still floating on the wallpaper
+    // (core menu label, tool-gained note), and the soft dark edge under the tutorial's beckon rings.
+    public static readonly Color TextOutline = new(0, 0, 0, 0.7f);
+    public static readonly Color BeckonShade = new(0, 0, 0, 0.3f);
+    // The dark rim under a part glyph in rows and cards.
+    public static readonly Color GlyphShade = new(0, 0, 0, 0.5f);
+    // A control brightened under the pointer (the Undo prune pill).
+    public static readonly Color HoverModulate = new(1.25f, 1.25f, 1.25f);
+
+    // A kind's colour in the UI: its raw hue lifted 30% toward white. One per kind serves text, glyphs and fills.
+    public static Color KindInk(Color hue) => hue.Lerp(Colors.White, 0.30f) with { A = hue.A };
+
+    public static Color KindInk(NodeKind kind) => KindInk(GardenView.Rgb(NodeSpecs.All[kind].Rgb));
+
+    // The tutorial panel's brief brightening when a step changes (flash 0 to its length).
+    public static Color Flash(float flash) => new(1 + flash * 0.4f, 1 + flash * 0.4f, 1 + flash * 0.2f);
+
+    // ==== TYPE (2.1) ==== \\
+
+    public const int SizeTitle = 16, SizeBody = 13, SizeSmall = 11, SizeLabel = 10;
+
+    static FontVariation? medium, semiBold;
+
+    // Inter Medium and SemiBold with tabular figures (Godot's default font if the files are missing).
+    public static FontVariation Medium => medium ??= Variation("res://fonts/Inter-Medium.ttf", 0);
+    public static FontVariation SemiBold => semiBold ??= Variation("res://fonts/Inter-SemiBold.ttf", 0);
+    static FontVariation? label;
+    public static FontVariation LabelFont => label ??= Variation("res://fonts/Inter-SemiBold.ttf", 1); // +letter spacing
+
+    static FontVariation Variation(string path, int glyphSpacing)
+    {
+        var font = new FontVariation
+        {
+            BaseFont = ResourceLoader.Exists(path) ? GD.Load<Font>(path) : ThemeDB.FallbackFont,
+            OpentypeFeatures = new Godot.Collections.Dictionary { { TextServerManager.GetPrimaryInterface().NameToTag("tnum"), 1 } },
+        };
+        font.SetSpacing(TextServer.SpacingType.Glyph, glyphSpacing);
+        return font;
+    }
+
+    static LabelSettings Settings(Font font, int size, int lineSpacing, Color colour) => new()
+    {
+        Font = font, FontSize = size, LineSpacing = lineSpacing, FontColor = colour,
+    };
+
+    // Window titles, card headings, the away note's and the tutorial step's title.
+    public static LabelSettings FontTitle(Color? colour = null) => Settings(SemiBold, SizeTitle, 3, colour ?? Accent);
+    // Buttons, tabs, row names, values that need weight.
+    public static LabelSettings FontBodyStrong(Color? colour = null) => Settings(SemiBold, SizeBody, 2, colour ?? Text);
+    // Card rows, journal entries, descriptions.
+    public static LabelSettings FontBody(Color? colour = null) => Settings(Medium, SizeBody, 2, colour ?? Text);
+    // Times, dates, hints, row detail, header notes.
+    public static LabelSettings FontSmall(Color? colour = null) => Settings(Medium, SizeSmall, 2, colour ?? TextDim);
+    // Chip and small-button text.
+    public static LabelSettings FontSmallStrong(Color? colour = null) => Settings(SemiBold, SizeSmall, 2, colour ?? TextDim);
+    // Section labels and count badges: uppercase (set the Label's Uppercase), a little letter spacing.
+    public static LabelSettings FontLabel(Color? colour = null) => Settings(LabelFont, SizeLabel, 0, colour ?? TextDim);
+
+    // A section label: FontLabel, shown uppercase.
+    public static Label SectionLabel(Label label, Color? colour = null)
+    {
+        label.LabelSettings = FontLabel(colour);
+        label.Uppercase = true;
+        return label;
+    }
+
+    // A button's (or any control's) font: Medium or SemiBold at a size.
+    public static void ButtonFont(Control control, bool strong, int size)
+    {
+        control.AddThemeFontOverride("font", strong ? SemiBold : Medium);
+        control.AddThemeFontSizeOverride("font_size", size);
+    }
+
+    // ==== SPACING AND RADII (2.2, 2.4) ==== \\
+
+    public const int Hair = 2, Space1 = 4, Space2 = 8, Space3 = 12, Space4 = 16, Space6 = 24;
+    public const int RadiusPanel = 12, RadiusInner = 8, RadiusPopup = 6;
+    public const int RadiusPill = 999; // half the height: a StyleBoxFlat scales radii down to fit its box
+
+    // ==== MOTION (2.7) ==== \\
+
+    public const float MotionFast = 0.12f; // anything appearing
+    public const float MotionBase = 0.18f; // anything leaving; the build bar in and out
+    public const float MotionSlow = 0.30f; // display-mode change
+    public const float MotionBreath = 2.4f; // every looping cue
+    public const float MotionNoteFade = 1.5f; // notes fading away on their own
+
+    // A fade of target's opacity to `to`: in (to > 0) over MotionFast easing out, out over MotionBase easing in (or
+    // over seconds, if given). Opacity only: nothing slides or scales.
+    public static Tween Fade(Node owner, GodotObject target, float to, float? seconds = null)
+    {
+        var tween = owner.CreateTween();
+        bool appear = to > 0;
+        tween.TweenProperty(target, "modulate:a", to, seconds ?? (appear ? MotionFast : MotionBase))
+            .SetTrans(Tween.TransitionType.Cubic).SetEase(appear ? Tween.EaseType.Out : Tween.EaseType.In);
+        return tween;
+    }
+
+    // 0 to 1 and back over MotionBreath: the one rhythm every looping cue shares.
+    public static float Breath() => 0.5f + 0.5f * Mathf.Sin((float)Time.GetTicksMsec() / 1000 * Mathf.Tau / MotionBreath);
+
+    // ==== NUMBERS (2.8) ==== \\
+
+    // Thousands separators from 1,000; one decimal and a letter from a million ("1.2M").
+    public static string Num(double value)
+    {
+        double size = Math.Abs(value);
+        if (size >= 1e9) return $"{value / 1e9:0.0}B";
+        if (size >= 1e6) return $"{value / 1e6:0.0}M";
+        return $"{Math.Floor(value):#,0}";
+    }
+
+    // "a / b".
+    public static string Num(double a, double b) => $"{Num(a)} / {Num(b)}";
+
+    // A rate: no decimal at 10 or more, one under ("91", "0.2"); the unit is the caller's ("/s", "/min").
+    public static string Rate(double rate) => Math.Abs(rate) >= 10 ? Num(Math.Round(rate)) : $"{rate:0.0}";
+
+    // ==== BOXES (3.1, 3.4) ==== \\
+
+    static StyleBoxFlat Box(Color fill, Color border, int radius, int marginX, int marginY)
+    {
+        var box = new StyleBoxFlat { BgColor = fill, BorderColor = border, AntiAliasing = true };
+        box.SetBorderWidthAll(1);
+        box.SetCornerRadiusAll(radius);
+        box.ContentMarginLeft = box.ContentMarginRight = marginX;
+        box.ContentMarginTop = box.ContentMarginBottom = marginY;
+        return box;
+    }
+
+    // Anything floating on the desktop: windows, cards, notes.
+    public static StyleBoxFlat Panel()
+    {
+        var box = Box(Surface, Edge, RadiusPanel, 12, 10);
+        box.ShadowColor = ShadowColour;
+        box.ShadowSize = ShadowSize;
+        box.ShadowOffset = ShadowOffset;
+        return box;
+    }
+
+    // The toolbar, the build bar, small floating pills.
+    public static StyleBoxFlat Pill()
+    {
+        var box = Panel();
+        box.SetCornerRadiusAll(RadiusPill);
+        box.ContentMarginLeft = box.ContentMarginRight = 4;
+        box.ContentMarginTop = box.ContentMarginBottom = 2;
+        return box;
+    }
+
+    // An object of its own inside a panel, tinted toward a kind's ink if given.
+    public static StyleBoxFlat Raised(Color? ink = null) =>
+        Box(ink is { } i ? SurfaceRaised.Lerp(i, 0.06f) : SurfaceRaised, ink is { } j ? j with { A = 0.35f } : EdgeSoft,
+            RadiusInner, 10, 10);
+
+    // A label outside a panel.
+    public static StyleBoxFlat Chip()
+    {
+        var box = Box(Surface, Edge, RadiusPill, 8, 2);
+        box.ShadowColor = DiscShadow;
+        box.ShadowSize = 2;
+        return box;
+    }
+
+    // A round disc's ground (the core menu's and evolution menu's slots): its shadow, the surface and its edge.
+    public static void DrawDisc(CanvasItem on, Vector2 c, float radius, Color? edge = null, float edgeWidth = 1)
+    {
+        on.DrawCircle(c, radius + DiscShadowGrow, DiscShadow);
+        on.DrawCircle(c, radius, Surface);
+        on.DrawArc(c, radius, 0, Mathf.Tau, 40, edge ?? Edge, edgeWidth, true);
+    }
+
+    // ==== THEME (3.11) ==== \\
+
+    // The one Theme: Inter for anything nobody styled by hand, and the native popups (Settings menu, tooltips).
+    public static Theme BuildTheme()
+    {
+        var theme = new Theme { DefaultFont = Medium, DefaultFontSize = SizeBody };
+
+        const string Menu = "PopupMenu";
+        var panel = Box(SurfaceOpaque, Edge, RadiusPopup, 6, 6);
+        theme.SetStylebox("panel", Menu, panel);
+        var hover = new StyleBoxFlat { BgColor = HoverFill, AntiAliasing = true };
+        hover.SetCornerRadiusAll(4);
+        theme.SetStylebox("hover", Menu, hover);
+        theme.SetStylebox("separator", Menu, new StyleBoxLine { Color = EdgeSoft, Thickness = 1, GrowBegin = -6, GrowEnd = -6 });
+        theme.SetStylebox("labeled_separator_left", Menu, new StyleBoxLine { Color = EdgeSoft, Thickness = 1 });
+        theme.SetStylebox("labeled_separator_right", Menu, new StyleBoxLine { Color = EdgeSoft, Thickness = 1 });
+        theme.SetFont("font", Menu, Medium);
+        theme.SetFontSize("font_size", Menu, SizeBody);
+        theme.SetFont("font_separator", Menu, SemiBold);
+        theme.SetFontSize("font_separator_size", Menu, SizeLabel);
+        theme.SetColor("font_separator_color", Menu, TextFaint);
+        theme.SetColor("font_color", Menu, Text);
+        theme.SetColor("font_hover_color", Menu, Text);
+        theme.SetColor("font_disabled_color", Menu, TextFaint);
+        theme.SetColor("font_accelerator_color", Menu, TextFaint);
+        theme.SetConstant("v_separation", Menu, 6);
+        theme.SetConstant("h_separation", Menu, 8);
+        theme.SetConstant("item_start_padding", Menu, 10);
+        theme.SetConstant("item_end_padding", Menu, 12);
+        theme.SetIcon("radio_checked", Menu, Icon(RadioChecked));
+        theme.SetIcon("radio_unchecked", Menu, Icon(RadioUnchecked));
+        theme.SetIcon("checked", Menu, Icon(Checked));
+        theme.SetIcon("unchecked", Menu, Icon(Unchecked));
+        theme.SetIcon("submenu", Menu, Icon(Submenu));
+
+        var tip = Box(SurfaceOpaque, Edge, RadiusPopup, 8, 5);
+        theme.SetStylebox("panel", "TooltipPanel", tip);
+        theme.SetFont("font", "TooltipLabel", Medium);
+        theme.SetFontSize("font_size", "TooltipLabel", SizeSmall);
+        theme.SetColor("font_color", "TooltipLabel", Text);
+        return theme;
+    }
+
+    public const float TooltipWidth = 260; // tooltip text wraps at this
+
+    // A tooltip's text for a control that makes its own (ToolButton): wrapped at TooltipWidth.
+    public static Control Tooltip(string text)
+    {
+        var label = new Label { Text = text, LabelSettings = Settings(Medium, SizeSmall, 2, Text) };
+        float width = Medium.GetStringSize(text, HorizontalAlignment.Left, -1, SizeSmall).X;
+        if (width > TooltipWidth)
+        {
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            label.CustomMinimumSize = new Vector2(TooltipWidth, 0);
+        }
+        return label;
+    }
+
+    // The menu's 16 px marks, drawn once into images: each a coverage function sampled 4 × 4 per pixel.
+    const int IconSize = 16;
+    const float Stroke = 1.6f;
+    static readonly Vector2 Mid = new(IconSize / 2f, IconSize / 2f);
+
+    static float Ring(Vector2 p, float r) => Mathf.Abs(p.DistanceTo(Mid) - r) - Stroke / 2;
+
+    static float Segment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        var ab = b - a;
+        float t = Mathf.Clamp((p - a).Dot(ab) / ab.LengthSquared(), 0, 1);
+        return p.DistanceTo(a + ab * t) - Stroke / 2;
+    }
+
+    static (float, Color)[] RadioChecked(Vector2 p) => [(Ring(p, 6), TextDim), (p.DistanceTo(Mid) - 3, Accent)];
+    static (float, Color)[] RadioUnchecked(Vector2 p) => [(Ring(p, 6), TextFaint)];
+
+    static (float, Color)[] Checked(Vector2 p) =>
+        [(Mathf.Min(Segment(p, new(3.5f, 8.5f), new(6.5f, 11.5f)), Segment(p, new(6.5f, 11.5f), new(12.5f, 4.5f))), Accent)];
+
+    static (float, Color)[] Unchecked(Vector2 p)
+    {
+        // A rounded square of 11 px, radius 2, as a 1.6 px stroke.
+        var q = (p - Mid).Abs() - new Vector2(5.5f - 2, 5.5f - 2);
+        float box = q.Max(Vector2.Zero).Length() + Mathf.Min(Mathf.Max(q.X, q.Y), 0) - 2;
+        return [(Mathf.Abs(box) - Stroke / 2, TextFaint)];
+    }
+
+    static (float, Color)[] Submenu(Vector2 p) =>
+        [(Mathf.Min(Segment(p, new(6.5f, 4.5f), new(10, 8)), Segment(p, new(10, 8), new(6.5f, 11.5f))), TextDim)];
+
+    static ImageTexture Icon(Func<Vector2, (float Distance, Color Colour)[]> shape)
+    {
+        var image = Image.CreateEmpty(IconSize, IconSize, false, Image.Format.Rgba8);
+        for (int y = 0; y < IconSize; y++)
+            for (int x = 0; x < IconSize; x++)
+            {
+                var pixel = new Color(0, 0, 0, 0);
+                for (int sy = 0; sy < 4; sy++)
+                    for (int sx = 0; sx < 4; sx++)
+                    {
+                        var at = new Vector2(x + (sx + 0.5f) / 4, y + (sy + 0.5f) / 4);
+                        foreach (var (distance, colour) in shape(at))
+                            if (distance <= 0) pixel = Blend(pixel, colour, 1 / 16f);
+                    }
+                image.SetPixel(x, y, pixel);
+            }
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    // Adds a sixteenth of a colour's coverage to a pixel (premultiplied, then back).
+    static Color Blend(Color pixel, Color colour, float share)
+    {
+        float a = pixel.A + share;
+        if (a > 1) a = 1;
+        var rgb = new Vector3(pixel.R, pixel.G, pixel.B) * pixel.A + new Vector3(colour.R, colour.G, colour.B) * share;
+        rgb /= Mathf.Max(a, 1e-4f);
+        return new Color(Mathf.Min(rgb.X, 1), Mathf.Min(rgb.Y, 1), Mathf.Min(rgb.Z, 1), a);
+    }
+}

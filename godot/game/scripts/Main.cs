@@ -410,7 +410,7 @@ public partial class Main : Node2D
         var gained = journal.Skip(journalShown).Where(e => e.Kind == JournalKind.Tool).Select(e => e.Text).ToList();
         journalShown = journal.Count;
         if (gained.Count == 0) return;
-        Toast($"{string.Join(". ", gained)}. Place {(gained.Count == 1 ? "it" : "them")} in tending mode.", ShapingLook.Tint);
+        Toast($"{string.Join(". ", gained)}. Place {(gained.Count == 1 ? "it" : "them")} in tending mode.", UiStyle.Tool);
     }
 
     // What changed in a catch-up (DESIGN.md, Step 4: While you were away), in a small panel above the plant where the
@@ -421,9 +421,7 @@ public partial class Main : Node2D
         journalShown = Garden.Tracking.Journal.Count;
         var layer = new CanvasLayer { Scale = new Vector2(widget.Dpi, widget.Dpi) };
         var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        var style = Toolbar.PillStyle();
-        style.SetCornerRadiusAll(10);
-        style.ContentMarginLeft = style.ContentMarginRight = 12;
+        var style = UiStyle.Panel();
         style.ContentMarginTop = 6;
         style.ContentMarginBottom = 8;
         panel.AddThemeStyleboxOverride("panel", style);
@@ -434,7 +432,7 @@ public partial class Main : Node2D
         {
             Text = $"While you were away ({Card.Eta(note.Seconds / GrowthSpeed)})",
             MouseFilter = Control.MouseFilterEnum.Ignore,
-            LabelSettings = new LabelSettings { FontSize = 15, FontColor = GardenView.Rgb(NodeSpecs.All[NodeKind.Core].Rgb).Lightened(0.35f) },
+            LabelSettings = UiStyle.FontTitle(),
         });
         for (int i = 0; i < note.Lines.Count; i++)
             column.AddChild(new Label
@@ -444,7 +442,7 @@ public partial class Main : Node2D
                 CustomMinimumSize = new Vector2(AwayNoteWidth, 0),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
                 // A wild flower discovered is picked out.
-                LabelSettings = new LabelSettings { FontSize = 13, FontColor = note.Highlighted.Contains(i) ? Almanac.DiscoveryInk : new Color(1, 1, 1, 0.9f) },
+                LabelSettings = UiStyle.FontBody(note.Highlighted.Contains(i) ? Almanac.DiscoveryInk : UiStyle.Text),
             });
         layer.AddChild(panel);
         AddChild(layer);
@@ -458,7 +456,7 @@ public partial class Main : Node2D
             .Clamp(new Vector2(8, 8), (screen - size - new Vector2(8, 8)).Max(new Vector2(8, 8)));
         panel.Size = size;
         var tween = CreateTween();
-        tween.TweenProperty(panel, "modulate:a", 0.0, 1.5).SetDelay(AwayNoteShowSeconds);
+        tween.TweenProperty(panel, "modulate:a", 0.0, UiStyle.MotionNoteFade).SetDelay(AwayNoteShowSeconds);
         tween.TweenCallback(Callable.From(layer.QueueFree));
     }
 
@@ -486,13 +484,16 @@ public partial class Main : Node2D
             HorizontalAlignment = HorizontalAlignment.Center,
             Position = new Vector2(left, Math.Max(8, above.Y - 40)),
             Size = new Vector2(width, 24),
-            LabelSettings = new LabelSettings { FontSize = 14, FontColor = colour ?? Colors.White, OutlineSize = 5, OutlineColor = new Color(0, 0, 0, 0.7f) },
+            LabelSettings = UiStyle.FontBodyStrong(colour ?? UiStyle.Text),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
+        // (Outlined until it becomes a small panel: ui-style.md change 20.)
+        label.LabelSettings.OutlineSize = 5;
+        label.LabelSettings.OutlineColor = UiStyle.TextOutline;
         layer.AddChild(label);
         AddChild(layer);
         var tween = CreateTween();
-        tween.TweenProperty(label, "modulate:a", 0.0, 1.5).SetDelay(6);
+        tween.TweenProperty(label, "modulate:a", 0.0, UiStyle.MotionNoteFade).SetDelay(6);
         tween.TweenCallback(Callable.From(() =>
         {
             toastsShowing--;
