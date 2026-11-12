@@ -319,8 +319,8 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 - Pips: 6 px circles 4 px apart; bought is filled with the ink, unbought a 1.5 px `TextFaint` ring. A milestone
   level is 8 px. (Check against `HubPanel.cs`: keep whatever the current pips encode, only redraw them at this
   size.)
-- **Undiscovered wildflowers collapse into one last row** in the WILDFLOWERS grid: no box, the "?" glyph, "9 more to
-  discover" in `FontSmall` `TextFaint`.
+- **Undiscovered wildflowers keep one row each** (Jeremy, Nov 12), in their slot order, but quieter: no box, 24 px
+  high, the "?" glyph and "Not discovered" on one line in `FontSmall` `TextFaint`, no "???" name line.
 - "Reset levels" is a Quiet button in a footer row at the bottom right, 12 px above the bottom edge, out of the
   progress line.
 
@@ -533,11 +533,11 @@ What the player sees every time they look at the garden.
 14. **[layout] Window chrome** (`FloatingWindow.cs`), as 3.7: 36 px header, title `FontTitle` `Accent`, note
     `FontSmall`, drawn controls, `EdgeSoft` divider, body padding 12 and gap 8. Tabs lose their filled chip and keep
     a 2 px `Accent` line. Scrollbar and resize grip per 3.7 (the scrollbar through the theme from change 5).
-15. **[behaviour, needs Jeremy's yes] Hub panel** (`HubPanel.cs`), as 3.9: full-width 6 px progress bar with a
-    one-line caption; `FontLabel` section labels; sections stacked, each a two-column grid; rows as `Raised(ink)`
-    with larger pips and the Primary small button; undiscovered wildflowers collapsed to one "N more to discover"
-    row; "Reset levels" moved to a footer. Remove the second definition of `HubPanel.Hue`. If the collapse is
-    declined, keep the rows but draw undiscovered ones with no box, `TextFaint`, 24 px high.
+15. **[layout] Hub panel** (`HubPanel.cs`), as 3.9: full-width 6 px progress bar with a one-line caption;
+    `FontLabel` section labels; sections stacked, each a two-column grid; rows as `Raised(ink)` with larger pips
+    and the Primary small button; undiscovered wildflowers keep one row each, drawn with no box, 24 px high, "?"
+    and "Not discovered" in `TextFaint`; "Reset levels" moved to a footer. Remove the second definition of
+    `HubPanel.Hue`.
 16. **[look] Expansions panel** (`ResearchPanel.cs`), as 3.8: `Raised(ink)` cards at radius 8 with 8 px between
     them; header note split into `Gene` balance and `TextDim` rate; Primary and Progress buttons from 3.6 (fill is
     the kind's ink, so the stem button is `#51E94D`, not `#07E000`); affordable border and breath glow; the info
