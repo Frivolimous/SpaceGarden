@@ -446,8 +446,7 @@ Not changed by this spec. For Jeremy to decide.
    garish wherever it was reused. The UI now uses a lightened ink, which solves the UI side; the art is left alone.
    If the plant ever gets a colour pass, the stem is the one to calm.
 2. **The Hub shows a row for every undiscovered wildflower.** That is what forces the wide two-column panel.
-   Section 3.9 collapses them to "9 more to discover", which hides nothing the player can act on but does stop
-   showing the empty slots one by one. Change 15 is marked as needing a yes.
+   Decided Nov 12: the rows stay, one per slot. Section 3.9 only makes them quieter (unboxed, 24 px, faint).
 3. **Red numbers on a "never punishing" garden.** "Power gen 91/s" turns red whenever drain exceeds it, which in the
    mid test garden is the normal state. The spec only softens the red to `Danger` on the value. Whether a routine
    deficit should be coloured at all is a rules-and-tone question.
