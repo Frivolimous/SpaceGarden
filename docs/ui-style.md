@@ -247,11 +247,19 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
   Minimum card width 184; the gap between label and value is at least 16.
 - A value's bracketed note moves to its own full-width line under the row in `FontSmall` `TextDim`, without the
   brackets: "Drain 1/s" then "sends 36/s".
+- **Joined rows** (Jeremy, Nov 12, for conciseness). Two related rates share one row, with the label and the value
+  both joined by " / " and the unit written once at the end:
+  - Garden card: `Power gen / drain | 91 / 130/s`.
+  - Part cards, when the aside is a plain "sends N/s": `Power gen / sends | 24 / 43/s` (generators, core) and
+    `Drain / sends | 1.5 / 36/s` (stems and other parts that pass power on).
+  - Any other aside (the Pulsar's "sends 50% of its max power at 150%") stays on its own small line as above.
+  - A state colour applies to its own number only (the 91, not the 130).
+  - No other rows are joined: counts such as Groves and Labs stay one per row.
 - Only the value takes a state colour (`Danger` low, `Accent` over full).
 - Groups are separated by 8 px. Where the Garden card and a part card share a panel, an `EdgeSoft` divider with 8 px
   above and below splits them.
 
-Example, stem: `Power | 142 / 150`, `Drain | 1/s`, "sends 34/s", `Links | 2 / 3`, `Forming | Stem bud 4%`.
+Example, stem: `Power | 142 / 150`, `Drain / sends | 1.0 / 34/s`, `Links | 2 / 3`, `Forming | Stem bud 4%`.
 
 ### 3.3 Toolbar
 - `Pill()`, 36 high, 32 × 32 buttons, no gaps.
