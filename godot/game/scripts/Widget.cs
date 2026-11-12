@@ -370,11 +370,9 @@ public partial class Widget : Node
             main.NewGarden();
         };
         AddChild(confirmNew);
-        var askStyle = UiStyle.Pill();
-        askStyle.ContentMarginLeft = askStyle.ContentMarginRight = 10;
-        askStyle.ContentMarginTop = askStyle.ContentMarginBottom = 3;
-        askPill.AddThemeStyleboxOverride("panel", askStyle);
-        askText.LabelSettings = UiStyle.FontSmall(UiStyle.Text);
+        // The question waiting for a second tap: a chip in the Armed look (ui-style.md 3.3).
+        askPill.AddThemeStyleboxOverride("panel", UiStyle.ArmedChip());
+        askText.LabelSettings = UiStyle.FontSmallStrong(UiStyle.Danger);
         askPill.AddChild(askText);
         toolbarLayer.AddChild(askPill);
         var tutorialStyle = UiStyle.Panel();
@@ -826,7 +824,7 @@ public partial class Widget : Node
                 {
                     // Centred just over the toolbar, kept on the screen.
                     var size = askPill.GetCombinedMinimumSize();
-                    var at = toolbar.Position + new Vector2((toolbar.Size.X - size.X) / 2, -size.Y - 4);
+                    var at = toolbar.Position + new Vector2((toolbar.Size.X - size.X) / 2, -size.Y - UiStyle.ChipGap);
                     askPill.Position = at.Clamp(new Vector2(4, 4), (viewport - size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
                     askPill.Size = size;
                 }
@@ -1354,6 +1352,7 @@ public partial class Widget : Node
         askFrames = framesForming;
         askFor = part;
         askTool = tool;
+        toolbar.SetArmed(tool);
         askText.Text = text;
         askAction = action;
         askPill.Visible = true;
@@ -1510,6 +1509,7 @@ public partial class Widget : Node
         askAction = null;
         askFor = null;
         askTool = null;
+        toolbar.SetArmed(null);
     }
 
     // Picking a tool does its job and closes the toolbar (and the core's menu, for the core's).

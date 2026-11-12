@@ -21,25 +21,25 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
   copy gets the hotkey (a second logs a warning).
 - **Rest the pointer** on a part to ring it; nothing else shows. **Tap** it (click without dragging) for its toolbar
   (grow a stem, generator, lab or grove from it, or plant a seedling or the Hub, their buttons shown only while one can be planted, on parts with room for branches; the kind growing there now has a
-  pulsing outline (tap it to cancel that bud, or another kind's button to change the bud to that kind, starting over; either takes a second tap: the first says "Tap again to cancel" or "Tap again to switch types"), and a part with every link taken shows "3/3 Connections Used" in their place; prune it and everything beyond
+  pulsing outline (tap it to cancel that bud, or another kind's button to change the bud to that kind, starting over; either takes a second tap: the first says "Tap again to cancel" or "Tap again to switch types"), and a part with every link taken shows "Links full" in their place; prune it and everything beyond
   it; and Unhook if it's tied to a pot or trellis) and its **card**: its name, power, and its own numbers
-  ("Drain: 6/s", "Genes: 12/min", what's
+  (two columns, "Drain 6.0/s", "Genes 12/min", what's
   forming). Tap it again to close both. Picking a tool, clicking anywhere else, starting a drag, or moving away for
   a moment closes just the toolbar; the card stays until a click lands off the plant, Escape, or another tap.
 - **Tap the core** for its menu, a half ring of buttons under it (names show under the pointer). **Info** and
   **Build** are switches, lit while on: Info shows the garden's card (power, what it makes and drains, the gene
-  balance, the cheapest next upgrade with its cost and ETA, or "in Research" once affordable, and the caps) above the
+  balance, the cheapest next upgrade with its cost and ETA, or "in Expansions" once affordable, and the caps) above the
   part's whenever you tap the plant, and Build is build mode.
   **Almanac** (lit while open) opens a window with tabs across the top, **Journal** and **Codex**. The Journal is the garden's
   moments under day headings ("Day 2"), newest first, each with its time on that day. They're its planting, each
   kind's first part (not fruit), its first passive bud, core links and the Hub bought (in the genes' purple), shaping tools gained
-  from the garden's size (in the tools' blue), part counts reached, the first of each shaping tool placed, and wild
-  flowers discovered (a pale gold) or ended. The Codex lists the kinds the garden has grown (only those), each a card
+  from the garden's size (in the tools' blue), part counts reached, the first of each shaping tool placed, and
+  wildflowers discovered (a pale gold) or ended. The Codex lists the kinds the garden has grown (only those), each a card
   with its shape, what it does and when it was first found; Evolutions shows each level chosen as a card the same way.
   Drag its header to move it, its corner grip to resize it; the wheel scrolls it. It stays open (clicks elsewhere,
   Escape and losing the focus leave it) until its ✕ or the slot again; it hides in Ambient and Minimised and comes
   back in Active.
-  **Research** (the flask, lit while open) opens the upgrade tracks' panel, a window like the Almanac's (drag its
+  **Expansions** (Research in code; the flask, lit while open) opens the upgrade tracks' panel, a window like the Almanac's (drag its
   header; ✕ or the slot closes it): the gene balance in its header, and three cards in their roles' hues, **Stems**,
   **Generators** and **Core**, each with a glyph of its part and only its next upgrade, its cost and **Buy** (dim,
   saying how many more genes it needs over a fill showing how close the balance is, while it falls short; a card you can afford glows; the (i) by each title says at once what its next upgrade does). Buying
@@ -102,19 +102,19 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
   and labs cost upkeep (leaves halve a stem's), all in proportion to their fill, and about three times a second each
   part sends a clump of power to its emptiest neighbour, so far tips run low first and the fills never settle. Nothing
   wilts and nothing is destroyed; an overloaded garden just runs lower. Passive growth stays within the caps (4 stems,
-  1 generator, 1 core link at the start), raised by the upgrades bought in Research. Catch-up runs the
+  1 generator, 1 core link at the start), raised by the upgrades bought in Expansions. Catch-up runs the
   same fixed economy steps. Saves carry a version (now 9); an older one is set aside (`garden.v8.json` and so on)
   and a new garden starts.
 - **Upgrade tracks** (step 5b, `Garden.Buy`, `Garden.Next`, costs in `Tuning` under Research): genes reaching the
-  core fill the gene balance, and the Research panel spends it. Stems (+1 cap each, 26 upgrades to 30 stems),
-  Generators (+1 cap each, 9 to 10) and the Core track (the wild flower limit, a second core link, seedling slots
-  and the Hub, in a fixed order). The wild flower limit (5d), seedling slots (5c) and the Hub
+  core fill the gene balance, and the Expansions panel spends it. Stems (+1 cap each, 26 upgrades to 30 stems),
+  Generators (+1 cap each, 9 to 10) and the Core track (the wildflower limit, a second core link, seedling slots
+  and the Hub, in a fixed order). The wildflower limit (5d), seedling slots (5c) and the Hub
   (its own step) have their mechanics. The levels bought are saved (`GardenSave.Research`); a 5a
   save without them keeps its caps and reads them as upgrades bought. The shaping tools come from the garden's
   size instead (`Tuning.ToolsAtSize`): a Gravity Pot at the start, a Trellis at 15, a second pot at 25, a Gravity
   Well at 40, another pot at 60 and 100, then every 50.
-- **Wild flowers** (step 5d, `src/Core/WildFlowers.cs`, numbers in `Tuning` under Wild flowers; DESIGN.md, Wild
-  flowers): each wild flower limit bought in the Core track is a slot. A new bud, passive or planted, rolls as it
+- **Wildflowers** (step 5d, `src/Core/WildFlowers.cs`, numbers in `Tuning` under Wildflowers; DESIGN.md, Wild
+  flowers): each wildflower limit bought in the Core track is a slot. A new bud, passive or planted, rolls as it
   starts: `PassiveWildChance` (5%) or `PlantedWildChance` (4%) per free slot. If it grows wild it forms as one of the
   kinds that can stand in for its basic kind (and, for a passive bud, the white passive-only kinds) and takes a wild
   slot; a stem or generator kind takes its base's slot too (a Tendril a stem's, a Pulsar a generator's), but the
@@ -125,16 +125,16 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
   Ember fades from twice a generator to nothing over 3 days and a Comet Bloom withers after one: the only parts the
   garden ever loses on its own, drifting off like a prune; the journal and the away note say so. Their fruit
   includes two new kinds: glow (white, sending buff blobs at a quarter of a Buffer's rate) and wood. The part's card
-  shows its quirk under its name (and how long an Ember or Comet Bloom has left); the garden card a "Wild flowers:
-  1 / 2" line once there's a limit. All wild flowers draw from one atlas texture in one batch per layer.
+  shows its quirk under its name (and how long an Ember or Comet Bloom has left); the garden card a "Wildflowers:
+  1 / 2" line once there's a limit. All wildflowers draw from one atlas texture in one batch per layer.
 - **Seedlings and evolutions** (step 5c, `src/Core/Evolutions.cs` and `Garden.cs`, numbers in `Tuning` under
   Seedlings; DESIGN.md, Seedlings and evolutions): plant a seedling from a part's toolbar while a seedling slot is
   free (1 to start, more in the Core track). It only takes power in (no upkeep, no transfer, a heavy power weight),
   and its fill is its progress: full at 200, it waits: tap it for a half ring of three evolutions (each its flower's
-  shape in its role hue; the one under the pointer says what it does and the wild flower it blooms into). Choosing
+  shape in its role hue; the one under the pointer says what it does and the wildflower it blooms into). Choosing
   raises its store to the target: 1,000 for the first, then ×5 for each later one. Full again, it blooms with a
-  burst of light: the effect applies for good, the wild flower limit (and its flower's base cap, where it takes that
-  slot) rises by 1, the seedling becomes its wild flower (the Almanac's Evolutions tab lists them
+  burst of light: the effect applies for good, the wildflower limit (and its flower's base cap, where it takes that
+  slot) rises by 1, the seedling becomes its wildflower (the Almanac's Evolutions tab lists them
   all, with their levels and when each was chosen). The ten
   evolutions and their levels are data (`Evolutions.All`); repeats ("More Power II") come once the garden has five,
   each adding level I's effect again (Build your Core ×1.5, ×2, ×2.5); Long Stemmed is offered only then. Power reaching a seedling within 5 links of a Nebula Bloom counts twice. Pruning a
@@ -145,7 +145,7 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
   that takes no stem slot, it catches gene blobs as the core does, into its own pool (they never reach the gene
   balance): the first hub point at 3,000 genes, each later one 400 more. The upgrades button on its toolbar opens its panel: 20 paths, one
   for each kind, basic and wild ("???" until the garden grows one), and the Hub's own (+1 link a level, up to 6).
-  Basic kinds have 5 levels (+20% a level, milestones at 3 and 5), wild flowers and the Hub 3 (+30% or their own
+  Basic kinds have 5 levels (+20% a level, milestones at 3 and 5), wildflowers and the Hub 3 (+30% or their own
   effect, and their family: stems, generators, groves, labs or the core's power; a milestone at 3), 96 points in
   all (the paths and milestones are data in `Hubs.Paths`). Every level adds 0.5/s to the Hub's upkeep. Complete,
   gene blobs pass through the Hub instead of being caught. Pruned, its levels go dormant until another is planted.
@@ -183,27 +183,27 @@ upward, a ground), `--fresh` (a new garden, with the opening tutorial; add `--no
 (act as if hidden for FOR seconds from AT seconds after start, to test the pause),
 `--screenshot=out.png [--frames=N | --at=a,b,c]` (saves the viewport, keeping transparency, then quits; with it,
 `--prune=N` and `--undo=N` prune the biggest branch and undo it at tick N), `--shaping[=N]` (places one of each
-shaping tool, at once or at tick N), `--build` (starts in build mode), `--inspect` (a lab's card, `--inspect=wild` a wild flower's
+shaping tool, at once or at tick N), `--build` (starts in build mode), `--inspect` (a lab's card, `--inspect=wild` a wildflower's
 open, or the core's with no lab; `--inspect=core`, or `--inspect=garden` for Info on as well), `--coremenu[=SLOT]` (the core's
 menu open, with that slot's name showing, e.g. `--coremenu=settings`), `--tap=full` or `--tap=forming` (as if a stem
 with every link taken, or a part forming a bud, were tapped: its toolbar and card, the toolbar staying open),
-`--almanac` (the Almanac open, or `--almanac=codex` on its Codex), `--research` (the Research panel open, or `--research=hint` with the Stems card's hint showing; with `--genes=N` for a balance to show,
+`--almanac` (the Almanac open, or `--almanac=codex` on its Codex), `--research` (the Expansions panel open, or `--research=hint` with the Stems card's hint showing; with `--genes=N` for a balance to show,
 e.g. `--fresh --grove --genes=1200 --research`),
 `--awaynote[=HOURS]` (catch up that long at once, 8 h by default, on the garden loaded or planted, and show the away
 note; with `--grove` a new garden has something to grow), `--export=PATH` (debug builds: write the tracking CSVs, see
 Tracking, then quit unless screenshotting), `--ambient` (starts in Ambient) and
-`--corehover` (as if the pointer were on the core there), `--alerts=off` (no alert rings or Research dot),
+`--corehover` (as if the pointer were on the core there), `--alerts=off` (no alert rings or Expansions dot),
 `--alertgap=SECONDS` (the pause between an alert's rings, 1.2 by default),
 `--parts=N` (grow a new garden to N parts at once, past the usual 500 limit and the caps, for stress tests),
 `--drain` (start with every part but the core empty, to watch power flow back), `--genes=N` (bring the gene balance
-up to N, as if they had reached the core), `--wildlimit=N` (set the wild flower limit), `--wild=KIND[,KIND...]` (grow those
-wild flowers at once, each on a new stem from the core, whatever their lock and the caps, every part full;
+up to N, as if they had reached the core), `--wildlimit=N` (set the wildflower limit), `--wild=KIND[,KIND...]` (grow those
+wildflowers at once, each on a new stem from the core, whatever their lock and the caps, every part full;
 `--wild=all` lays out one of each round the middle of the screen: with `--scale=2 --labels` it's the sheet of their
 looks), `--unlockwild[=KIND,...]` (unlocks any Evolution kinds; none since Nov 3), `--evolve=NAME[,NAME]`
 (choose and bloom those evolutions at once, by name: `SecondPath` or `second-path`), `--seedling` (plant a seedling at
 once), `--seedfill=N` (set its power, planting one if there is none: full at 200 brings its choice), `--choose=N`
 (each waiting seedling takes its Nth offer), `--bloom` (fill each chosen seedling, so it blooms with its burst), `--tap=seedling` (tap it: its choice menu open, the first card showing), `--hub` (plant the Hub at once, bought if it wasn't), `--hubpoints=N` (give it N points), `--hubbuy=KIND[,KIND]` (buy a level of each kind named, e.g. `Lab,Lab,Stem`), `--hubpanel` (tap it: its card and panel open; e.g. `--fresh --grove --hub --hubpoints=9 --hubbuy=Lab,Stem --hubpanel`), `--almanac=evolutions` (the Almanac at its Evolutions tab), `--scale=N`
-(the plant's scale, past the Size setting's range), `--labels` (each wild flower's name beside it), `--fpslog` (prints
+(the plant's scale, past the Size setting's range), `--labels` (each wildflower's name beside it), `--fpslog` (prints
 the frame rate, per-frame process, physics and renderer CPU/GPU time, and draw calls four times a second).
 
 ## Performance

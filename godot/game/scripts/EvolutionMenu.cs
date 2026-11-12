@@ -5,7 +5,7 @@ namespace SpaceGarden;
 // A seedling's choice (DESIGN.md, Tending commands: "Select evolution"): once it has taken in 200, tapping it opens a
 // half ring of round buttons under it (over it if there's no room below), in the core menu's look, one for each
 // evolution it offers, each showing the shape of the flower it blooms into, in its role hue. The one under the pointer
-// shows a small card beside the ring: its name, what it does, and the wild flower it blooms into. A pick chooses it;
+// shows a small card beside the ring: its name, what it does, and the wildflower it blooms into. A pick chooses it;
 // another tap, a tap elsewhere or Escape closes it (the widget sees to those).
 public partial class EvolutionMenu : Control
 {
@@ -30,10 +30,7 @@ public partial class EvolutionMenu : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
-        var style = UiStyle.Panel();
-        style.ContentMarginLeft = style.ContentMarginRight = 10;
-        style.ContentMarginTop = 5;
-        style.ContentMarginBottom = 7;
+        var style = UiStyle.Panel(); // (ui-style.md 3.5)
         card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         card.AddThemeStyleboxOverride("panel", style);
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -158,8 +155,8 @@ public partial class EvolutionButton : Control
         var c = Size / 2;
         var spec = Evolutions.All[Kind];
         var hue = GardenView.Rgb(spec.Rgb);
-        // (Its kind's border stays: ui-style.md 3.5.)
-        UiStyle.DrawDisc(this, c, Radius, UiStyle.KindInk(hue) with { A = Hover ? 0.75f : 0.35f }, Hover ? 1.6f : 1);
+        // Its kind's border, ink @ 0.60 (ui-style.md 3.5); full under the pointer.
+        UiStyle.DrawDisc(this, c, Radius, UiStyle.KindInk(hue) with { A = Hover ? 1 : 0.60f }, Hover ? ToolButton.Stroke : 1);
         ToolButton.DrawShape(this, c, NodeSpecs.All[spec.Becomes].Shape, 9, hue);
         // A repeat's level, small in the corner.
         if (Level > 1)

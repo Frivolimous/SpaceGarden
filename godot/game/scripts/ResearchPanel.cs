@@ -81,13 +81,13 @@ public partial class ResearchPanel : FloatingWindow
         compact.AddChild(SmallBuy(Track.Generators, generatorHue));
         compact.AddChild(SmallBuy(Track.Core, CoreGrey));
         Column.AddChild(compact);
-        minimise = HeaderButton("–", "Minimize");
+        minimise = HeaderButton(WindowGlyph.Minimise, "Minimize");
         minimise.Pressed += () => SetMinimised(!Minimised);
     }
 
     readonly VBoxContainer full;
     readonly HBoxContainer compact;
-    readonly Button minimise;
+    readonly WindowControl minimise;
     readonly Dictionary<Track, (Button Buy, BuyFill Fill)> smallBuys = new();
     Track? smallHovered;
 
@@ -98,7 +98,7 @@ public partial class ResearchPanel : FloatingWindow
         Minimised = value;
         full.Visible = !value;
         compact.Visible = value;
-        minimise.Text = value ? "□" : "–";
+        minimise.Glyph = value ? WindowGlyph.Restore : WindowGlyph.Minimise;
         minimise.TooltipText = value ? "Show the cards" : "Minimize";
         ShowHint(null);
         refreshTimer = 0;
@@ -262,7 +262,7 @@ public partial class ResearchPanel : FloatingWindow
     }
 
     // A small rate: one decimal under 10, whole above.
-    static string PerSecond(double rate) => rate < 10 ? $"{rate:0.0}" : $"{rate:#,0}";
+    static string PerSecond(double rate) => UiStyle.Rate(rate);
 
     // Shows at once: an upgrade just bought.
     public void RefreshNow() => refreshTimer = 0;
@@ -301,7 +301,7 @@ public partial class ResearchPanel : FloatingWindow
         refreshTimer = RefreshSeconds;
         // Genes a real second, reaching the core now (the garden card's rate: GardenStats.GenesPerHour).
         double perSecond = GardenStats.Of(garden).GenesPerHour / 3600 * growthSpeed;
-        Note.Text = $"{Math.Floor(garden.GeneBalance):#,0} genes  ({PerSecond(perSecond)}/s)";
+        Note.Text = $"{UiStyle.Num(Math.Floor(garden.GeneBalance))} genes  ({PerSecond(perSecond)}/s)";
         foreach (var (track, card) in cards)
         {
             var next = garden.Next(track);
@@ -312,11 +312,11 @@ public partial class ResearchPanel : FloatingWindow
             card.Cost.Visible = card.BuyRow.Visible = next != null;
             card.Affordable = next != null && garden.CanSpend(next.Cost);
             if (next == null) continue;
-            card.Price.Text = $"{next.Cost:#,0}";
+            card.Price.Text = UiStyle.Num(next.Cost);
             card.Buy.Disabled = !card.Affordable;
             double lacking = next.Cost - garden.GeneBalance;
             card.Buy.Text = card.Affordable ? "Buy"
-                : !card.Hovered ? $"{Math.Ceiling(lacking):#,0} more"
+                : !card.Hovered ? $"{UiStyle.Num(Math.Ceiling(lacking))} more"
                 : perSecond > 0 ? $"in {SpaceGarden.Card.Eta(lacking / perSecond)}" : "no genes coming";
             card.Fill.Progress = card.Affordable ? 1 : (float)Math.Clamp(garden.GeneBalance / next.Cost, 0, 1);
             card.Fill.Visible = !card.Affordable;
@@ -329,7 +329,7 @@ public partial class ResearchPanel : FloatingWindow
             double lacking = next == null ? 0 : next.Cost - garden.GeneBalance;
             buy.Text = next == null ? $"{name}: done" : !buy.Disabled ? $"{name}: Buy"
                 : smallHovered == track ? (perSecond > 0 ? $"{name}: in {SpaceGarden.Card.Eta(lacking / perSecond)}" : $"{name}: no genes coming")
-                : $"{name}: {Math.Ceiling(lacking):#,0} more";
+                : $"{name}: {UiStyle.Num(Math.Ceiling(lacking))} more";
             fill.Visible = next != null && buy.Disabled;
             fill.Progress = next == null ? 1 : (float)Math.Clamp(garden.GeneBalance / next.Cost, 0, 1);
         }
@@ -478,15 +478,12 @@ public partial class BuyFill : Control
 // upgrade gives.
 public partial class InfoMark : Control
 {
-    readonly Color hue;
-
     // What its next upgrade gives, shown at once in the panel's hint while the pointer is on it.
     public string Hint = "";
 
-    public InfoMark(Color hue)
+    public InfoMark(Color hue) // (the hue no longer tints it: the "i" is TextDim, ui-style.md 2.6)
     {
-        this.hue = hue;
-        CustomMinimumSize = new Vector2(13, 13);
+        CustomMinimumSize = new Vector2(16, 16);
         MouseFilter = MouseFilterEnum.Stop; // for its hint
         MouseDefaultCursorShape = CursorShape.Help;
         MouseEntered += QueueRedraw;
@@ -497,9 +494,10 @@ public partial class InfoMark : Control
     {
         var c = Size / 2;
         bool hovered = GetGlobalRect().HasPoint(GetGlobalMousePosition());
-        var ink = UiStyle.KindInk(hue) with { A = hovered ? 1 : 0.6f };
-        DrawArc(c, 5.8f, 0, Mathf.Tau, 24, ink, 1.1f, true);
-        DrawCircle(c + new Vector2(0, -2.6f), 0.9f, ink);
-        DrawLine(c + new Vector2(0, -0.6f), c + new Vector2(0, 3.2f), ink, 1.3f, true);
+        // A 6.5 px ring with a stem and a dot, at the icons' 1.6 px (ui-style.md 2.6); TextDim, Text under the pointer.
+        var ink = hovered ? UiStyle.Text : UiStyle.TextDim;
+        DrawArc(c, 6.5f, 0, Mathf.Tau, 28, ink, ToolButton.Stroke, true);
+        DrawCircle(c + new Vector2(0, -3), 1, ink);
+        DrawLine(c + new Vector2(0, -0.6f), c + new Vector2(0, 3.4f), ink, ToolButton.Stroke, true);
     }
 }

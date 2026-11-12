@@ -4,7 +4,7 @@ namespace SpaceGarden;
 
 // The core's menu (DESIGN.md, Information display): a half ring of round buttons under the core (over it if there's
 // no room below), so the space above stays clear for the core's toolbar and the shaping bar. Each slot's name shows
-// beside it while the pointer is on it. Slots are spread evenly round the half ring and it widens as more join
+// in a chip beyond it while the pointer is on it. Slots are spread evenly round the half ring and it widens as more join
 // (Research joined in step 5b). It fades in and out; the widget opens it on a tap of the core and closes it on
 // another, a tap anywhere else, Escape or a pick.
 public partial class CoreMenu : Control
@@ -23,6 +23,7 @@ public partial class CoreMenu : Control
     const float MaxStep = 36; // degrees between neighbouring slots, at most
 
     readonly List<ToolButton> buttons = new();
+    readonly PanelContainer chip;
     readonly Label label;
     Tween? fade;
 
@@ -45,16 +46,12 @@ public partial class CoreMenu : Control
             buttons.Add(button);
             AddChild(button);
         }
-        label = new Label
-        {
-            MouseFilter = MouseFilterEnum.Ignore,
-            Visible = false,
-            LabelSettings = UiStyle.FontBody(),
-        };
-        // (Outlined until it becomes a chip: ui-style.md change 9.)
-        label.LabelSettings.OutlineSize = 4;
-        label.LabelSettings.OutlineColor = UiStyle.TextOutline;
-        AddChild(label);
+        // The slot's name under the pointer: a chip, just beyond its disc (ui-style.md 3.5).
+        label = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontSmallStrong(UiStyle.Text) };
+        chip = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        chip.AddThemeStyleboxOverride("panel", UiStyle.Chip());
+        chip.AddChild(label);
+        AddChild(chip);
     }
 
     public void Open()
@@ -121,8 +118,10 @@ public partial class CoreMenu : Control
         int n = buttons.Count;
         float step = n > 1 ? Mathf.Min(MaxStep, Spread / (n - 1)) : 0;
         float slot = ToolButton.DiscRadius;
-        // Far enough out that neighbouring slots don't touch.
-        float ring = Mathf.Max(coreRadius + Gap + slot, n > 1 ? (slot + 3) / Mathf.Sin(Mathf.DegToRad(step) / 2) : 0);
+        // Far enough out that neighbouring slots don't touch: the ring the 16 px discs had, out by the 2 px they grew
+        // (ui-style.md change 9: the same angles).
+        float ring = Mathf.Max(coreRadius + Gap + OldSlot, n > 1 ? (OldSlot + 3) / Mathf.Sin(Mathf.DegToRad(step) / 2) : 0)
+            + (slot - OldSlot);
         Above = core.Y + ring + slot + 24 > viewport.Y;
         float sign = Above ? -1 : 1;
         for (int i = 0; i < n; i++)
@@ -136,16 +135,18 @@ public partial class CoreMenu : Control
         }
 
         var hovered = buttons.FirstOrDefault(b => b.Hover) ?? buttons.FirstOrDefault(b => b.Tool == Labelled);
-        label.Visible = hovered != null;
+        chip.Visible = hovered != null;
         if (hovered == null) return;
         label.Text = Slots[buttons.IndexOf(hovered)].Label;
-        var labelSize = label.GetCombinedMinimumSize();
+        var chipSize = chip.GetCombinedMinimumSize();
         var centre = hovered.Position + hovered.Size / 2;
-        // Just outside the ring, straight out from the core.
+        // Centred on the line from the core through the disc, its near edge ChipGap beyond the disc's outer edge.
         var outward = (centre - core).Normalized();
-        var spot = centre + outward * (slot + 4 + labelSize.Y / 2) - labelSize / 2;
-        if (Mathf.Abs(outward.X) > 0.6f) spot.X += outward.X * labelSize.X / 2;
-        label.Position = spot.Clamp(new Vector2(4, 4), viewport - labelSize - new Vector2(4, 4));
-        label.Size = labelSize;
+        float reach = Mathf.Abs(outward.X) * chipSize.X / 2 + Mathf.Abs(outward.Y) * chipSize.Y / 2;
+        var spot = centre + outward * (slot + UiStyle.ChipGap + reach) - chipSize / 2;
+        chip.Position = spot.Clamp(new Vector2(4, 4), viewport - chipSize - new Vector2(4, 4));
+        chip.Size = chipSize;
     }
+
+    const float OldSlot = 16; // the discs' radius before they grew to the evolution menu's (the ring keeps its angles)
 }

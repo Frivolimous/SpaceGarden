@@ -59,17 +59,7 @@ public partial class FloatingWindow : PanelContainer
             LabelSettings = UiStyle.FontSmall(Dim),
         };
         bar.AddChild(Note);
-        var close = new Button
-        {
-            Text = "✕",
-            Flat = true,
-            TooltipText = closeTip,
-            FocusMode = FocusModeEnum.None,
-            MouseDefaultCursorShape = CursorShape.PointingHand,
-        };
-        UiStyle.ButtonFont(close, false, UiStyle.SizeTitle);
-        close.AddThemeColorOverride("font_color", Dim);
-        close.AddThemeColorOverride("font_hover_color", Ink);
+        var close = new WindowControl(WindowGlyph.Close) { TooltipText = closeTip };
         close.Pressed += () => CloseRequested?.Invoke();
         bar.AddChild(close);
         bar.GuiInput += e =>
@@ -80,20 +70,10 @@ public partial class FloatingWindow : PanelContainer
         };
     }
 
-    // A small flat button in the header, before the ✕ (the Research panel's minimise).
-    protected Button HeaderButton(string text, string tip)
+    // A small drawn control in the header, before the close (the Expansions panel's minimise).
+    protected WindowControl HeaderButton(WindowGlyph glyph, string tip)
     {
-        var button = new Button
-        {
-            Text = text,
-            Flat = true,
-            TooltipText = tip,
-            FocusMode = FocusModeEnum.None,
-            MouseDefaultCursorShape = CursorShape.PointingHand,
-        };
-        UiStyle.ButtonFont(button, false, UiStyle.SizeTitle);
-        button.AddThemeColorOverride("font_color", Dim);
-        button.AddThemeColorOverride("font_hover_color", Ink);
+        var button = new WindowControl(glyph) { TooltipText = tip };
         Bar.AddChild(button);
         Bar.MoveChild(button, Bar.GetChildCount() - 2);
         return button;
@@ -255,5 +235,78 @@ public partial class ConfirmButton : Button
         DrawPolyline([c + new Vector2(-4, -3), c + new Vector2(-3.2f, 5), c + new Vector2(3.2f, 5), c + new Vector2(4, -3)], ink, 1.3f, true);
         DrawLine(c + new Vector2(-1.2f, -1), c + new Vector2(-1, 3.5f), ink, 1, true);
         DrawLine(c + new Vector2(1.2f, -1), c + new Vector2(1, 3.5f), ink, 1, true);
+    }
+}
+
+public enum WindowGlyph { Close, Minimise, Restore }
+
+// A window's control, drawn rather than typed (ui-style.md 2.6): close two 10 px diagonals, minimise a 10 px line at
+// the middle, restore a 10 × 8 rectangle; TextDim, Text under the pointer on a HoverFill circle, in a 24 px button.
+public partial class WindowControl : Control
+{
+    public event Action? Pressed;
+
+    const float Size24 = 24, HoverRadius = 12, Half = 5; // half of the 10 px strokes
+
+    WindowGlyph glyph;
+    bool hover;
+
+    public WindowGlyph Glyph
+    {
+        get => glyph;
+        set { glyph = value; QueueRedraw(); }
+    }
+
+    public WindowControl(WindowGlyph glyph)
+    {
+        this.glyph = glyph;
+        CustomMinimumSize = new Vector2(Size24, Size24);
+        SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        MouseFilter = MouseFilterEnum.Stop;
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        MouseEntered += () => { hover = true; QueueRedraw(); };
+        MouseExited += () => { hover = false; QueueRedraw(); };
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
+        AcceptEvent();
+        Pressed?.Invoke();
+    }
+
+    public override void _Draw()
+    {
+        var c = Size / 2;
+        if (hover) DrawCircle(c, HoverRadius, UiStyle.HoverFill);
+        var ink = hover ? UiStyle.Text : UiStyle.TextDim;
+        const float w = ToolButton.Stroke;
+        switch (glyph)
+        {
+            case WindowGlyph.Close:
+                DrawLine(c + new Vector2(-Half, -Half), c + new Vector2(Half, Half), ink, w, true);
+                DrawLine(c + new Vector2(Half, -Half), c + new Vector2(-Half, Half), ink, w, true);
+                break;
+            case WindowGlyph.Minimise:
+                DrawLine(c + new Vector2(-Half, 0), c + new Vector2(Half, 0), ink, w, true);
+                break;
+            case WindowGlyph.Restore: // 10 × 8, corners radius 1.5
+                DrawRounded(this, new Rect2(c - new Vector2(Half, 4), new Vector2(2 * Half, 8)), 1.5f, ink, w);
+                break;
+        }
+    }
+
+    // A rounded rectangle's outline: four sides and four quarter arcs.
+    public static void DrawRounded(CanvasItem on, Rect2 r, float radius, Color ink, float width)
+    {
+        var (a, b) = (r.Position, r.End);
+        on.DrawLine(new(a.X + radius, a.Y), new(b.X - radius, a.Y), ink, width, true);
+        on.DrawLine(new(a.X + radius, b.Y), new(b.X - radius, b.Y), ink, width, true);
+        on.DrawLine(new(a.X, a.Y + radius), new(a.X, b.Y - radius), ink, width, true);
+        on.DrawLine(new(b.X, a.Y + radius), new(b.X, b.Y - radius), ink, width, true);
+        on.DrawArc(new(a.X + radius, a.Y + radius), radius, Mathf.Pi, Mathf.Pi * 1.5f, 6, ink, width, true);
+        on.DrawArc(new(b.X - radius, a.Y + radius), radius, Mathf.Pi * 1.5f, Mathf.Tau, 6, ink, width, true);
+        on.DrawArc(new(b.X - radius, b.Y - radius), radius, 0, Mathf.Pi / 2, 6, ink, width, true);
+        on.DrawArc(new(a.X + radius, b.Y - radius), radius, Mathf.Pi / 2, Mathf.Pi, 6, ink, width, true);
     }
 }

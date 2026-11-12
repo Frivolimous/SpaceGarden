@@ -51,9 +51,8 @@ public partial class Toolbar : PanelContainer
     };
 
     readonly Dictionary<Tool, ToolButton> buttons = new();
-    // Over the bud buttons when every link of the part is taken: "3/3 links used", covering them.
-    readonly PanelContainer full;
-    readonly Label fullText;
+    // In place of the bud buttons when every link of the part is taken: "Links full", before the remaining tools.
+    readonly MarginContainer full;
     Tween? fade;
 
     public Toolbar()
@@ -64,35 +63,22 @@ public partial class Toolbar : PanelContainer
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         row.AddThemeConstantOverride("separation", 0);
         AddChild(row);
-        // The buds sit in a stack of their own, so the full note can lie over them (a MarginContainer overlaps its
-        // children).
-        var budStack = new MarginContainer { MouseFilter = MouseFilterEnum.Pass };
         var buds = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         buds.AddThemeConstantOverride("separation", 0);
         buds.Alignment = BoxContainer.AlignmentMode.Center;
-        budStack.AddChild(buds);
-        row.AddChild(budStack);
-        fullText = new Label
+        row.AddChild(buds);
+        full = new MarginContainer { MouseFilter = MouseFilterEnum.Stop, Visible = false };
+        full.AddThemeConstantOverride("margin_left", UiStyle.Space2);
+        full.AddThemeConstantOverride("margin_right", UiStyle.Space2);
+        full.AddChild(new Label
         {
-            HorizontalAlignment = HorizontalAlignment.Center,
+            Text = "Links full",
             VerticalAlignment = VerticalAlignment.Center,
-            LabelSettings = UiStyle.FontSmall(UiStyle.Text),
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            LabelSettings = UiStyle.FontSmall(),
             MouseFilter = MouseFilterEnum.Ignore,
-        };
-        var fullStyle = UiStyle.Chip();
-        fullStyle.ShadowSize = 0;
-        fullStyle.ContentMarginLeft = fullStyle.ContentMarginRight = 6;
-        fullStyle.ContentMarginTop = fullStyle.ContentMarginBottom = 1;
-        full = new PanelContainer
-        {
-            MouseFilter = MouseFilterEnum.Stop, // the dimmed buds beneath take no clicks or tips
-            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            Visible = false,
-        };
-        full.AddThemeStyleboxOverride("panel", fullStyle);
-        full.AddChild(fullText);
-        budStack.AddChild(full);
+        });
+        row.AddChild(full);
         foreach (var (tool, tip) in new[]
         {
             (Tool.Stem, "Grow a stem"), (Tool.Generator, "Grow a generator"), (Tool.Lab, "Grow a lab"),
@@ -165,9 +151,21 @@ public partial class Toolbar : PanelContainer
             }
         buttons[Tool.Prune].Visible = Target.Parent != null; // the core can't be pruned
         buttons[Tool.Prune].Enabled = Allows(TutorialAction.Prune, null);
-        // Every link taken (a bud forming holds one, but then its button shows it growing instead).
+        // Every link taken (a bud forming holds one, but then its button shows it growing instead): the buds give way
+        // to "Links full".
         full.Visible = buds && Target.Links >= Target.MaxLinks && !Target.FormingBud;
-        if (full.Visible) fullText.Text = $"{Target.Links}/{Target.MaxLinks} links used";
+        if (full.Visible)
+        {
+            full.TooltipText = $"Links {UiStyle.Num(Target.Links, Target.MaxLinks)}: no room for a bud";
+            foreach (var (tool, button) in buttons)
+                if (KindOf(tool) != null) button.Visible = false;
+        }
+    }
+
+    // The prune's question waiting for its second tap: the scissors in Danger meanwhile (or none).
+    public void SetArmed(Tool? tool)
+    {
+        foreach (var (t, button) in buttons) button.Armed = t == tool;
     }
 
     public void HideAway()
@@ -200,20 +198,24 @@ public partial class ToolButton : Control
     public bool Forming; // a bud tool whose kind is growing on the part now: outlined, pulsing
     public bool Dot; // an alert: a small red dot on the disc's rim, top right (something waits behind it)
     public bool Beckon; // the tutorial's next thing to touch: a pulsing gold ring around it
+    public bool Armed; // its question waits for a second tap (the prune's): the icon in Danger
     public string? Badge; // a small count in the corner (how many more of a shaping tool can be placed)
     public readonly Tool Tool;
     // Drawn on a disc of its own, in the pill's look (the core's menu, where the buttons stand apart).
     public readonly bool Disc;
     public bool Hover { get; private set; }
 
-    public const float DiscRadius = 16;
+    public const float DiscRadius = 18; // one disc size with the evolution menu's (ui-style.md 3.5)
+    public const float Size32 = 32; // the hit area (2.2); icons draw in its middle 20 × 20
+    public const float HoverRadius = 15;
+    public const float Stroke = 1.6f; // every icon's line (2.6)
     const float FormingPulseSeconds = UiStyle.MotionBreath;
 
     public ToolButton(Tool tool, bool disc = false)
     {
         Tool = tool;
         Disc = disc;
-        CustomMinimumSize = disc ? new Vector2(DiscRadius * 2 + 2, DiscRadius * 2 + 2) : new Vector2(30, 30);
+        CustomMinimumSize = disc ? new Vector2(DiscRadius * 2 + 2, DiscRadius * 2 + 2) : new Vector2(Size32, Size32);
         MouseFilter = MouseFilterEnum.Stop;
         MouseEntered += () => { Hover = true; QueueRedraw(); };
         MouseExited += () => { Hover = false; QueueRedraw(); };
@@ -265,9 +267,9 @@ public partial class ToolButton : Control
             UiStyle.DrawDisc(this, c, DiscRadius, Hover ? UiStyle.TextFaint : UiStyle.Edge);
         }
         if (Beckon) DrawBeckon(this, c, Disc ? DiscRadius + 2 : 14);
-        if (Hover && Enabled) DrawCircle(c, 13, UiStyle.HoverFill);
-        var ink = !Enabled ? UiStyle.TextFaint : Active ? UiStyle.Accent : UiStyle.Text;
-        const float w = 1.8f;
+        if (Hover && Enabled) DrawCircle(c, HoverRadius, UiStyle.HoverFill);
+        var ink = !Enabled ? UiStyle.TextFaint : Armed ? UiStyle.Danger : Active ? UiStyle.Accent : UiStyle.Text;
+        const float w = Stroke;
         var tool = Tool;
         if (Toolbar.KindOf(tool) is { } kind)
         {
@@ -304,7 +306,7 @@ public partial class ToolButton : Control
         switch (tool)
         {
             case Tool.Info: // an i in a ring
-                DrawArc(c, 8, 0, Mathf.Tau, 24, ink, 1.4f, true);
+                DrawArc(c, 8, 0, Mathf.Tau, 24, ink, w, true);
                 DrawCircle(c + new Vector2(0, -3.8f), 1.3f, ink);
                 DrawLine(c + new Vector2(0, -0.8f), c + new Vector2(0, 4.5f), ink, w, true);
                 break;
@@ -328,7 +330,7 @@ public partial class ToolButton : Control
                 break;
             case Tool.Ambient: // a crescent moon: the garden faded back
                 DrawArc(c + new Vector2(-1, 0), 7, Mathf.Pi * 0.3f, Mathf.Pi * 1.7f, 24, ink, w, true);
-                DrawArc(c + new Vector2(2.2f, -1.2f), 5.2f, Mathf.Pi * 0.55f, Mathf.Pi * 1.45f, 20, ink, 1.4f, true);
+                DrawArc(c + new Vector2(2.2f, -1.2f), 5.2f, Mathf.Pi * 0.55f, Mathf.Pi * 1.45f, 20, ink, w, true);
                 break;
             case Tool.Minimise: // down into the taskbar
                 DrawPolyline([c + new Vector2(-4.5f, -4.5f), c + new Vector2(0, 0), c + new Vector2(4.5f, -4.5f)], ink, w, true);
@@ -336,17 +338,17 @@ public partial class ToolButton : Control
                 DrawLine(c + new Vector2(-6.5f, 5), c + new Vector2(6.5f, 5), ink, w, true);
                 break;
             case Tool.Settings: // a cog
-                DrawArc(c, 4.6f, 0, Mathf.Tau, 20, ink, 2.2f, true);
+                DrawArc(c, 4.6f, 0, Mathf.Tau, 20, ink, w, true);
                 for (int i = 0; i < 8; i++)
                 {
                     var u = Vector2.FromAngle(i * Mathf.Tau / 8);
-                    DrawLine(c + u * 5.6f, c + u * 8, ink, 2.4f, true);
+                    DrawLine(c + u * 5.4f, c + u * 8, ink, w, true);
                 }
                 break;
             case Tool.Unhook: // a hook, opened
                 DrawArc(c + new Vector2(0, 2), 4.5f, 0, Mathf.Pi * 1.25f, 16, ink, w, true);
                 DrawLine(c + new Vector2(4.5f, 2), c + new Vector2(4.5f, -7), ink, w, true);
-                DrawLine(c + new Vector2(-6.5f, -4), c + new Vector2(-2.5f, -8), ink, 1.4f, true);
+                DrawLine(c + new Vector2(-6.5f, -4), c + new Vector2(-2.5f, -8), ink, w, true);
                 break;
             case Tool.Remove: // a cross
                 DrawLine(c + new Vector2(-5, -5), c + new Vector2(5, 5), ink, w, true);
@@ -362,8 +364,8 @@ public partial class ToolButton : Control
                         Enabled ? UiStyle.Text : UiStyle.TextFaint);
                 break;
             case Tool.Prune: // scissors
-                DrawArc(c + new Vector2(-3.5f, 4.5f), 2.6f, 0, Mathf.Tau, 16, ink, 1.5f, true);
-                DrawArc(c + new Vector2(3.5f, 4.5f), 2.6f, 0, Mathf.Tau, 16, ink, 1.5f, true);
+                DrawArc(c + new Vector2(-3.5f, 4.5f), 2.6f, 0, Mathf.Tau, 16, ink, w, true);
+                DrawArc(c + new Vector2(3.5f, 4.5f), 2.6f, 0, Mathf.Tau, 16, ink, w, true);
                 DrawLine(c + new Vector2(-2, 2.5f), c + new Vector2(4, -7), ink, w, true);
                 DrawLine(c + new Vector2(2, 2.5f), c + new Vector2(-4, -7), ink, w, true);
                 break;

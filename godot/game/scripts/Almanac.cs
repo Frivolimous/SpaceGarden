@@ -202,7 +202,8 @@ public partial class Almanac : FloatingWindow
             });
             row.AddChild(new Label
             {
-                Text = entry.Text,
+                // (Saves from before the text pass, Nov 9, hold "Wild flower discovered: …": shown in today's word.)
+                Text = entry.Text.Replace("Wild flower", "Wildflower"),
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 MouseFilter = MouseFilterEnum.Pass,

@@ -51,7 +51,7 @@ public partial class HubPanel : FloatingWindow
         poolText = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontSmall(Dim) };
         pool.AddChild(poolText);
         respec = new ConfirmButton("Reset levels", "Confirm reset",
-            $"Every path back to level 0, its points refunded but {Tuning.HubRespecCost} (a level's worth)");
+            $"Every path back to level 0, its points refunded but {UiStyle.Num(Tuning.HubRespecCost)} (a level's worth)");
         respec.Outlined();
         respec.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         respec.Confirmed += () => RespecPressed?.Invoke();
@@ -173,13 +173,13 @@ public partial class HubPanel : FloatingWindow
         Place(pointer, screen, GetCombinedMinimumSize());
         if (!IsOpen || !Visible || (refreshTimer -= delta) > 0) return;
         refreshTimer = RefreshSeconds;
-        Note.Text = garden.HubPoints == 1 ? "1 point" : $"{garden.HubPoints} points";
+        Note.Text = garden.HubPoints == 1 ? "1 point" : $"{UiStyle.Num(garden.HubPoints)} points";
         respec.Visible = garden.HubLevelsBought > 0;
         poolBar.Progress = (float)Math.Clamp(garden.HubPool / garden.NextPointCost, 0, 1);
         // Two lines (Jeremy, Nov 7): "8,112 / 20,000 (in 37m)", then the rate genes find the Hub now.
         double perSecond = GardenStats.HubGenesPerHour(garden) / 3600;
-        poolText.Text = $"{Math.Floor(garden.HubPool):#,0} / {garden.NextPointCost:#,0}" + NextPointIn(garden, growthSpeed)
-            + $"\n({perSecond.ToString(perSecond < 10 ? "0.0" : "#,0")} genes/s)";
+        poolText.Text = UiStyle.Num(Math.Floor(garden.HubPool), garden.NextPointCost) + NextPointIn(garden, growthSpeed)
+            + $"\n({UiStyle.Rate(perSecond)} genes/s)";
         foreach (var row in rows)
         {
             var kind = row.Path.Kind;
@@ -214,7 +214,7 @@ public partial class HubPanel : FloatingWindow
                 continue;
             }
             int cost = row.Path.Cost(level + 1);
-            row.Buy.Text = cost == 1 ? "1 pt" : $"{cost} pts";
+            row.Buy.Text = cost == 1 ? "1 pt" : $"{UiStyle.Num(cost)} pts";
             row.Buy.Disabled = !garden.CanBuyHubLevel(kind);
         }
     }

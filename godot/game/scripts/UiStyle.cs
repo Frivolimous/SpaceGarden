@@ -207,6 +207,19 @@ public static class UiStyle
         return box;
     }
 
+    // A chip in the Armed look (2.3, States): a confirm waiting for its second tap. Over the wallpaper, so the Danger
+    // tint goes on the surface rather than on nothing.
+    public static StyleBoxFlat ArmedChip()
+    {
+        var box = Chip();
+        box.BgColor = Surface.Lerp(Danger, ArmedTint) with { A = Surface.A };
+        box.BorderColor = Danger;
+        return box;
+    }
+
+    public const float ArmedTint = 0.16f; // the Armed fill: Danger at this share
+    public const int ChipGap = 6; // between a chip and what it labels (the prune confirm, the core menu's slot name)
+
     // A round disc's ground (the core menu's and evolution menu's slots): its shadow, the surface and its edge.
     public static void DrawDisc(CanvasItem on, Vector2 c, float radius, Color? edge = null, float edgeWidth = 1)
     {

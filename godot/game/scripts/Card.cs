@@ -3,7 +3,8 @@ using Godot;
 namespace SpaceGarden;
 
 // The one card (DESIGN.md, Information display), after the original game's: a heading in the hue of what it's about,
-// then short "Label: value" lines in whole numbers. It's about the selected part (tapping a part selects it) or the
+// then rows of two columns, a dim label on the left and its value on the right (ui-style.md 3.2), an aside to a value
+// on a small line of its own under it. It's about the selected part (tapping a part selects it) or the
 // whole garden (Info, in the core's menu). The widget sets it down in a spot of its own as it opens and leaves it
 // there, so the layout never jumps; its top corner stays put as its lines change. The numbers come from the rules
 // (NodeStats, GardenStats), worked out again twice a second; growthSpeed turns the garden's rates into real ones.
@@ -17,8 +18,16 @@ public partial class Card : PanelContainer
     static readonly Color QuirkInk = UiStyle.TextDim;
     static readonly Color HubInk = UiStyle.KindInk(NodeKind.Hub);
 
+    // The label column, and a note across the card (a quirk, an aside); shared, as their colour never changes.
+    static readonly LabelSettings LabelLook = UiStyle.FontBody(UiStyle.TextDim);
+    static readonly LabelSettings NoteLook = UiStyle.FontSmall(UiStyle.TextDim);
+    const float MinWidth = 184; // the card's least width (3.2)
+    const int ColumnGap = UiStyle.Space4; // the least room between a label and its value
+    const int GroupGap = UiStyle.Space2; // between groups of rows
+
     readonly Label heading;
     readonly VBoxContainer column;
+    // Each row: [0] the label (or a note across the card), [1] the gap, [2..] the value's pieces.
     readonly List<HBoxContainer> rows = new();
     double refreshTimer;
     Tween? fade;
@@ -32,10 +41,8 @@ public partial class Card : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
-        var style = UiStyle.Panel();
-        style.ContentMarginTop = 6;
-        style.ContentMarginBottom = 8;
-        AddThemeStyleboxOverride("panel", style);
+        CustomMinimumSize = new Vector2(MinWidth, 0);
+        AddThemeStyleboxOverride("panel", UiStyle.Panel());
         column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         column.AddThemeConstantOverride("separation", 0);
         AddChild(column);
@@ -57,6 +64,7 @@ public partial class Card : PanelContainer
         top.AddChild(buffTime);
         top.AddChild(moonlit);
         column.AddChild(top);
+        column.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, UiStyle.Space1) });
     }
 
     readonly Label buffTime;
@@ -72,7 +80,7 @@ public partial class Card : PanelContainer
     {
         AddThemeStyleboxOverride("panel", new StyleBoxEmpty
         {
-            ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 6, ContentMarginBottom = 8,
+            ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 10, ContentMarginBottom = 10,
         });
     }
 
@@ -135,54 +143,70 @@ public partial class Card : PanelContainer
         heading.Text = spec.Name;
         buffed.Visible = buffTime.Visible = node.Buff > 0;
         moonlit.Visible = node.Moonlit;
-        if (node.Buff > 0) buffTime.Text = $"{Math.Ceiling(node.Buff / speed):0}s";
+        if (node.Buff > 0) buffTime.Text = $"{UiStyle.Num(Math.Ceiling(node.Buff / speed))}s";
         heading.LabelSettings.FontColor = UiStyle.KindInk(GardenView.Rgb(spec.Rgb));
-        // A wild flower's quirk, under its name: what it trades for its effect.
-        if (spec.Wild is { } wild) Line(ref used, (wild.Quirk, QuirkInk));
-        Line(ref used, ("Power: ", Ink), ($"{stats.Power:0}", PowerInk(stats.Power, stats.Store)), ($" / {stats.Store:0}", Ink));
-        // How fast it can send power on, beside its Gen or Drain: on every power maker, and on every part that can have 2
-        // or more links (one that passes power along a branch). A Pulsar sends in bursts: the share of its power, when full.
-        string sends = spec.BurstShare > 0 ? $" (sends {spec.BurstShare:0%} of its max power at {spec.BurstFill:0%})"
-            : spec.PowerPerSecond > 0 || stats.Makes > 0 || stats.MaxLinks >= 2 ? $" (sends {stats.Sends * speed:0}/s)" : "";
-        if (spec.PowerPerSecond > 0 || stats.Makes > 0) // by kind (or a Lichen making power), so the lines stay put
-            Line(ref used, $"Gen: {stats.Makes * speed:0}/s{sends}");
-        else if (spec.PowerPerSecond < 0) Line(ref used, $"Drain: {stats.Upkeep * speed:0}/s{sends}");
-        else if (sends != "") Line(ref used, $"Sends: {stats.Sends * speed:0}/s");
-        if (spec.Sends == BlobKind.Growth) Line(ref used, $"Growth: {stats.GrowthBlobsPerHour / 60 * speed:0}/min");
+        // A wildflower's quirk, under its name: what it trades for its effect.
+        if (spec.Wild is { } wild) Note(ref used, wild.Quirk);
+        Row(ref used, "Power", (Whole(stats.Power), PowerInk(stats.Power, stats.Store)), ($" / {Whole(stats.Store)}", Ink));
+        // How fast it can send power on, under its Power gen or Drain: on every power maker, and on every part that can
+        // have 2 or more links (one that passes power along a branch). A Pulsar sends in bursts: the share of its power,
+        // when full.
+        string? sends = spec.BurstShare > 0 ? $"sends {spec.BurstShare:0%} of its max power at {spec.BurstFill:0%}"
+            : spec.PowerPerSecond > 0 || stats.Makes > 0 || stats.MaxLinks >= 2 ? $"sends {PerSecond(stats.Sends * speed)}" : null;
+        if (spec.PowerPerSecond > 0 || stats.Makes > 0) // by kind (or a Lichen making power), so the rows stay put
+        {
+            Row(ref used, "Power gen", PerSecond(stats.Makes * speed));
+            if (sends != null) Note(ref used, sends);
+        }
+        else if (spec.PowerPerSecond < 0)
+        {
+            Row(ref used, "Drain", PerSecond(stats.Upkeep * speed));
+            if (sends != null) Note(ref used, sends);
+        }
+        else if (sends != null) Row(ref used, "Sends", PerSecond(stats.Sends * speed));
+        if (spec.Sends == BlobKind.Growth) Row(ref used, "Growth", $"{UiStyle.Rate(stats.GrowthBlobsPerHour / 60 * speed)}/min");
         if (spec.Sends == BlobKind.Genes)
         {
-            Line(ref used, $"Genes: {stats.GenesPerHour / 60 * speed:0}/min");
+            Row(ref used, "Genes", $"{UiStyle.Rate(stats.GenesPerHour / 60 * speed)}/min");
             // How many of its gene motes find the core (and a Hub), from where it stands (Jeremy, Nov 9: the legibility
             // audit's biggest placement lever, made visible). Its odds, as the garden's gene rate counts them.
             var (core, hub) = GardenStats.GeneReaches(garden, node);
-            Line(ref used, $"Reaching the core: {core:0%}" + (hub >= 0.005 ? $", the Hub: {hub:0%}" : ""));
+            Row(ref used, "Reaching the core", $"{core:0%}");
+            if (hub >= 0.005) Row(ref used, "Reaching the Hub", $"{hub:0%}");
         }
-        if (stats.Links >= 2) Line(ref used, $"Links: {stats.Links} / {stats.MaxLinks}");
-        // A seedling's evolution, once chosen (its Power line is its progress: its store is the evolution's target).
+        if (stats.Links >= 2) Row(ref used, "Links", UiStyle.Num(stats.Links, stats.MaxLinks));
+        // A seedling's evolution, once chosen (its Power row is its progress: its store is the evolution's target).
         if (stats.Evolution is { } evolution)
-            Line(ref used, ("Evolution: ", Ink), (evolution.Name, UiStyle.KindInk(GardenView.Rgb(evolution.Spec.Rgb))));
-        // A wild flower that ends itself: how long it has left (an Ember burns out, a Comet Bloom withers).
+            Row(ref used, "Evolution", (evolution.Name, UiStyle.KindInk(GardenView.Rgb(evolution.Spec.Rgb))));
+        // A wildflower that ends itself: how long it has left (an Ember burns out, a Comet Bloom withers).
         // (A Comet Bloom says how long it stays active first.)
         if (Garden.IsActive(node))
-            Line(ref used, $"Active for: {Eta((Garden.ActiveOf(node) - node.Life) / speed)} (motes worth double)");
+        {
+            Row(ref used, "Active for", Eta((Garden.ActiveOf(node) - node.Life) / speed));
+            Note(ref used, "motes worth double");
+        }
         if (spec.LifeSeconds > 0)
-            Line(ref used, $"{(spec.Kind == NodeKind.Ember ? "Burns out" : "Withers")} in: {Eta(Math.Max(0, Garden.LifeOf(node) - node.Life) / speed)}");
+            Row(ref used, spec.Kind == NodeKind.Ember ? "Burns out in" : "Withers in",
+                Eta(Math.Max(0, Garden.LifeOf(node) - node.Life) / speed));
         // The Hub: its points to spend and the genes its next point still needs (its toolbar's upgrades button opens
-        // its panel, which shows the pool; Jeremy, Nov 7: no Pool line here, the card is busy).
+        // its panel, which shows the pool; Jeremy, Nov 7: no Pool row here, the card is busy).
         if (node.IsHub)
         {
-            Line(ref used, ("Hub points: ", Ink), ($"{garden.HubPoints}", HubInk));
-            Line(ref used, $"Next point: {Math.Ceiling(garden.NextPointCost - garden.HubPool):#,0} more genes"
-                + HubPanel.NextPointIn(garden, speed));
+            Row(ref used, "Hub points", (UiStyle.Num(garden.HubPoints), HubInk));
+            Row(ref used, "Next point", $"{UiStyle.Num(Math.Ceiling(garden.NextPointCost - garden.HubPool))} genes");
+            // (" (in 25m)" from the Hub's panel, as an aside without its brackets.)
+            string when = HubPanel.NextPointIn(garden, speed).Trim().TrimStart('(').TrimEnd(')');
+            if (when != "") Note(ref used, when);
         }
         // On the core: an evolution whose seedling was pruned before it bloomed, which the next one planted takes up.
         if (node == garden.Core && garden.Waiting.FirstOrDefault() is { } waiting)
-            Line(ref used, $"Next seedling: {waiting.Name}");
+            Row(ref used, "Next seedling", waiting.Name);
         if (stats.Forming is { } kind)
         {
             var forming = NodeSpecs.All[kind];
-            Line(ref used, $"Forming: {forming.Name}{(forming.IsFruit ? "" : " bud")} {stats.FormingProgress * 100:0}%");
-            var label = rows[used - 1].GetChild<Label>(0);
+            Row(ref used, "Forming", $"{forming.Name}{(forming.IsFruit ? "" : " bud")} {stats.FormingProgress * 100:0}%");
+            // (The frame goes on the value: a frame needs a parent that isn't a container.)
+            var label = rows[used - 1].GetChild<Label>(2);
             if (formingFrame.GetParent() != label)
             {
                 formingFrame.GetParent()?.RemoveChild(formingFrame);
@@ -199,73 +223,115 @@ public partial class Card : PanelContainer
         heading.Text = "Garden";
         buffed.Visible = buffTime.Visible = moonlit.Visible = false;
         heading.LabelSettings.FontColor = UiStyle.Accent;
-        Line(ref used, ("Power: ", Ink), ($"{stats.PowerHeld:0}", PowerInk(stats.PowerHeld, stats.PowerStore)),
-            ($" / {stats.PowerStore:0}", Ink));
+        Row(ref used, "Power", (Whole(stats.PowerHeld), PowerInk(stats.PowerHeld, stats.PowerStore)),
+            ($" / {Whole(stats.PowerStore)}", Ink));
         // While seedlings grow: their power against their stores, summed (Jeremy, Oct 31).
-        if (stats.Seedlings > 0) Line(ref used, $"Seedling: {stats.SeedlingPower:#,0} / {stats.SeedlingStore:#,0}");
-        // Now (they follow the fills). Gen's colour weighs what the garden makes against what it costs.
-        Line(ref used, ("Gen: ", Ink), ($"{stats.Production * speed:0}/s", GenInk(stats.Production, stats.Upkeep)),
-            ($", Drain: {stats.Upkeep * speed:0}/s", Ink));
+        if (stats.Seedlings > 0) Row(ref used, "Seedling", UiStyle.Num(stats.SeedlingPower, stats.SeedlingStore));
+        // Now (they follow the fills). Power gen's colour weighs what the garden makes against what it costs.
+        Row(ref used, "Power gen", (PerSecond(stats.Production * speed), GenInk(stats.Production, stats.Upkeep)));
+        Row(ref used, "Drain", PerSecond(stats.Upkeep * speed));
         // The balance to spend, purple shading to white as it nears the cheapest next upgrade's cost; then that upgrade,
-        // its cost and when the balance will cover it (or that it does: it's waiting in Research).
+        // its cost and when the balance will cover it (or that it does: it's waiting in Expansions).
         if (stats.Cheapest is { } next)
         {
-            Line(ref used, ("Genes: ", Ink),
-                ($"{Math.Floor(stats.GeneBalance):0}", GeneInk.Lerp(Ink, (float)Math.Clamp(stats.GeneBalance / next.Cost, 0, 1))));
-            string when = stats.SecondsToNext is { } eta ? eta <= 0 ? " (in Expansions)" : $" (ETA {Eta(eta / speed)})"
-                : stats.Labs == 0 ? " (grow a lab)" : "";
-            Line(ref used, $"Next: {next.Name}, {next.Cost:#,0}{when}");
+            Row(ref used, "Genes", (UiStyle.Num(Math.Floor(stats.GeneBalance)),
+                GeneInk.Lerp(Ink, (float)Math.Clamp(stats.GeneBalance / next.Cost, 0, 1))));
+            Row(ref used, "Next", $"{next.Name}, {UiStyle.Num(next.Cost)}");
+            string? when = stats.SecondsToNext is { } eta ? eta <= 0 ? "in Expansions" : $"ETA {Eta(eta / speed)}"
+                : stats.Labs == 0 ? "grow a lab" : null;
+            if (when != null) Note(ref used, when);
         }
         else
         {
-            Line(ref used, $"Genes: {Math.Floor(stats.GeneBalance):0}");
-            Line(ref used, "Next: every upgrade bought");
+            Row(ref used, "Genes", UiStyle.Num(Math.Floor(stats.GeneBalance)));
+            Row(ref used, "Next", "every upgrade bought");
         }
-        Line(ref used, ("", Ink)); // a gap before the caps
+        Gap(ref used); // before the caps
         var caps = stats.Capacity;
-        Line(ref used, ("Stems: ", Ink), ($"{stats.Stems}", RoomInk(stats.Stems, caps.Stems)), (Of(caps.Stems), Ink));
-        Line(ref used, ("Generators: ", Ink), ($"{stats.Generators}", RoomInk(stats.Generators, caps.Generators)),
+        Row(ref used, "Stems", (UiStyle.Num(stats.Stems), RoomInk(stats.Stems, caps.Stems)), (Of(caps.Stems), Ink));
+        Row(ref used, "Generators", (UiStyle.Num(stats.Generators), RoomInk(stats.Generators, caps.Generators)),
             (Of(caps.Generators), Ink));
-        Line(ref used, ("Core links: ", Ink), ($"{stats.CoreLinksUsed}", RoomInk(stats.CoreLinksUsed, caps.CoreLinks)),
-            ($" / {caps.CoreLinks}", Ink));
-        // The wild flower limit, once there is one (step 5d).
+        Row(ref used, "Core links", (UiStyle.Num(stats.CoreLinksUsed), RoomInk(stats.CoreLinksUsed, caps.CoreLinks)),
+            (Of(caps.CoreLinks), Ink));
+        // The wildflower limit, once there is one (step 5d).
         if (caps.WildFlowers > 0)
-            Line(ref used, ("Wildflowers: ", Ink), ($"{stats.WildFlowers}", RoomInk(stats.WildFlowers, caps.WildFlowers)),
-                ($" / {caps.WildFlowers}", Ink));
-        Line(ref used, $"Groves: {stats.Groves}, Labs: {stats.Labs}");
+            Row(ref used, "Wildflowers", (UiStyle.Num(stats.WildFlowers), RoomInk(stats.WildFlowers, caps.WildFlowers)),
+                (Of(caps.WildFlowers), Ink));
+        Row(ref used, "Groves", UiStyle.Num(stats.Groves));
+        Row(ref used, "Labs", UiStyle.Num(stats.Labs));
     }
 
-    void Line(ref int used, string text) => Line(ref used, (text, Ink));
+    // A whole number as the card has always rounded it (to nearest), then formatted (thousands separators).
+    static string Whole(double value) => UiStyle.Num(Math.Round(value));
 
-    // The next row, in pieces of their own colours (a row with one empty piece is a small gap).
-    void Line(ref int used, params (string Text, Color Colour)[] pieces)
+    static string PerSecond(double rate) => $"{UiStyle.Rate(rate)}/s";
+
+    void Row(ref int used, string label, string value) => Row(ref used, label, (value, Ink));
+
+    // A row: the label on the left, the value on the right in pieces of their own colours (only the value takes a
+    // state colour).
+    void Row(ref int used, string label, params (string Text, Color Colour)[] value)
+    {
+        var row = Next(ref used, value.Length);
+        var left = row.GetChild<Label>(0);
+        left.Text = label;
+        left.LabelSettings = LabelLook;
+        left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.GetChild<Control>(1).Visible = true;
+        for (int i = 0; i < value.Length; i++)
+        {
+            var piece = row.GetChild<Label>(2 + i);
+            piece.Visible = true;
+            piece.Text = value[i].Text;
+            piece.LabelSettings.FontColor = value[i].Colour;
+        }
+    }
+
+    // A small dim line across the card: a quirk under the heading, or an aside under the row before it.
+    void Note(ref int used, string text)
+    {
+        var row = Next(ref used, 0);
+        var left = row.GetChild<Label>(0);
+        left.Text = text;
+        left.LabelSettings = NoteLook;
+        row.GetChild<Control>(1).Visible = false;
+    }
+
+    // The gap between two groups of rows.
+    void Gap(ref int used)
+    {
+        var row = Next(ref used, 0);
+        row.GetChild<Label>(0).Visible = false;
+        row.GetChild<Control>(1).Visible = false;
+        row.CustomMinimumSize = new Vector2(0, GroupGap);
+    }
+
+    // The next row, made if there isn't one yet, with room for this many value pieces (the rest hidden).
+    HBoxContainer Next(ref int used, int pieces)
     {
         if (used == rows.Count)
         {
-            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            row.AddThemeConstantOverride("separation", 0);
-            column.AddChild(row);
-            rows.Add(row);
+            var made = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            made.AddThemeConstantOverride("separation", 0);
+            made.AddChild(new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = LabelLook });
+            made.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(ColumnGap, 0) });
+            column.AddChild(made);
+            rows.Add(made);
         }
-        var into = rows[used++];
-        into.Visible = true;
-        while (into.GetChildCount() < pieces.Length)
-            into.AddChild(new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontBody() });
-        for (int i = 0; i < into.GetChildCount(); i++)
-        {
-            var label = into.GetChild<Label>(i);
-            label.Visible = i < pieces.Length;
-            if (i >= pieces.Length) continue;
-            label.Text = pieces[i].Text;
-            label.LabelSettings.FontColor = pieces[i].Colour;
-            label.CustomMinimumSize = pieces[i].Text.Length == 0 ? new Vector2(0, 6) : Vector2.Zero;
-        }
+        var row = rows[used++];
+        row.Visible = true;
+        row.CustomMinimumSize = Vector2.Zero;
+        row.GetChild<Label>(0).Visible = true;
+        while (row.GetChildCount() < 2 + pieces)
+            row.AddChild(new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontBody() });
+        for (int i = 2; i < row.GetChildCount(); i++) row.GetChild<Label>(i).Visible = false;
+        return row;
     }
 
     // Shows at once: a new part, the garden, a prune.
     public void RefreshNow() => refreshTimer = 0;
 
-    static string Of(int cap) => cap == int.MaxValue ? "" : $" / {cap}";
+    static string Of(int cap) => cap == int.MaxValue ? "" : $" / {UiStyle.Num(cap)}";
 
     // The values' colours (Jeremy, Oct 29). Power: white when full, towards yellow above it (all yellow at 125%),
     // towards red below it (all red at 50% and under).
@@ -330,11 +396,9 @@ public partial class UndoPill : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        var style = UiStyle.Pill();
-        style.ContentMarginLeft = style.ContentMarginRight = 12;
-        style.ContentMarginTop = style.ContentMarginBottom = 4;
-        AddThemeStyleboxOverride("panel", style);
-        text = new Label { LabelSettings = UiStyle.FontBody(), MouseFilter = MouseFilterEnum.Ignore };
+        // A chip (ui-style.md 3.4), in Text.
+        AddThemeStyleboxOverride("panel", UiStyle.Chip());
+        text = new Label { LabelSettings = UiStyle.FontSmallStrong(UiStyle.Text), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(text);
         TooltipText = "Put the last pruned branch back (Ctrl+Z)";
         MouseEntered += () => Modulate = UiStyle.HoverModulate;
@@ -355,7 +419,7 @@ public partial class UndoPill : PanelContainer
         if ((refreshTimer -= delta) > 0) return;
         refreshTimer = 0.25;
         Visible = Tuning.UndoPruneOn && garden.CanUndoPrune;
-        if (Visible) text.Text = $"Undo prune  {Math.Ceiling(garden.UndoSecondsLeft):0} s";
+        if (Visible) text.Text = $"Undo prune  {UiStyle.Num(Math.Ceiling(garden.UndoSecondsLeft))}s";
     }
 
     public void RefreshNow() => refreshTimer = 0;
