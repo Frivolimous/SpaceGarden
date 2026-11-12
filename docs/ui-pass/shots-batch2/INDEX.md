@@ -3,7 +3,8 @@
 After Batch 2 of `../../ui-style.md` (glance surfaces: two-column card rows, "Links full", the core menu's chip label,
 naming and numbers, the armed prune chip, the evolution menu, drawn icons and window controls), taken Nov 12 with the
 same flags as `../shots/INDEX.md` on test profiles (copies of `uipass-base.json` and `uipass-mature-base.json`, run
-with `--away=0`; fresh gardens on a new profile), never the real save. `_grey` is `#808080`, `_dark` is `#1B1F26`.
+with `--away=0`; fresh gardens on a new profile), never the real save. Re-taken after a headless `--import` (the
+first set fell back to Open Sans: this worktree had never imported the Inter files). `_grey` is `#808080`, `_dark` is `#1B1F26`.
 
 | File | Flags |
 |---|---|

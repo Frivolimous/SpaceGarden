@@ -74,9 +74,13 @@ public static class UiStyle
 
     static FontVariation Variation(string path, int glyphSpacing)
     {
+        // (A font that won't load, as in a fresh checkout never imported, falls back to Godot's default: said once, loudly.)
+        var loaded = ResourceLoader.Exists(path) ? GD.Load<Font>(path) : null;
+        if (loaded == null)
+            GD.PushError($"UiStyle: {path} did not load (not imported? run Godot with --import once); using the fallback font");
         var font = new FontVariation
         {
-            BaseFont = ResourceLoader.Exists(path) ? GD.Load<Font>(path) : ThemeDB.FallbackFont,
+            BaseFont = loaded ?? ThemeDB.FallbackFont,
             OpentypeFeatures = new Godot.Collections.Dictionary { { TextServerManager.GetPrimaryInterface().NameToTag("tnum"), 1 } },
         };
         font.SetSpacing(TextServer.SpacingType.Glyph, glyphSpacing);
