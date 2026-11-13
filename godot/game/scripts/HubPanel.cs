@@ -82,6 +82,9 @@ public partial class HubPanel : FloatingWindow
             grid.AddThemeConstantOverride("h_separation", ColumnGap);
             grid.AddThemeConstantOverride("v_separation", RowGap);
             foreach (var path in paths) grid.AddChild(Row(path));
+            // (A lone last row keeps to its column: an empty one beside it.)
+            if (paths.Count % 2 == 1)
+                grid.AddChild(new Control { CustomMinimumSize = new Vector2(RowWidth, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
             sections.AddChild(grid);
         }
         Section("Parts", s => !s.IsWild && s.Kind != NodeKind.Hub);
@@ -306,7 +309,8 @@ public partial class LevelPips : Control
     {
         for (int i = 1; i <= path.MaxLevel; i++)
         {
-            var c = new Vector2((Milestone - Pip) / 2 + Pip / 2 + (Pip + Gap) * (i - 1), Size.Y / 2);
+            // (Set against the right, beside the button, so a short path's pips don't leave a hole there.)
+            var c = new Vector2(Size.X - (Milestone - Pip) / 2 - Pip / 2 - (Pip + Gap) * (path.MaxLevel - i), Size.Y / 2);
             float radius = (path.MilestoneAt(i) != null ? Milestone : Pip) / 2;
             if (i <= level) DrawCircle(c, radius, ink, true, -1, true);
             else DrawArc(c, radius - Ring / 2, 0, Mathf.Tau, 20, UiStyle.TextFaint, Ring, true);

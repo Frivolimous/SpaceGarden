@@ -396,8 +396,11 @@ public static class UiStyle
         // Scrollbars (3.7): 4 px wide, a pale grabber, no track.
         foreach (var bar in new[] { "VScrollBar", "HScrollBar" })
         {
-            theme.SetStylebox("scroll", bar, new StyleBoxEmpty());
-            theme.SetStylebox("scroll_focus", bar, new StyleBoxEmpty());
+            // (The bar is as wide as its track's margins make it: the grabber's own don't count.)
+            float half = ScrollWidth / 2f;
+            StyleBoxEmpty Track() => new() { ContentMarginLeft = half, ContentMarginRight = half, ContentMarginTop = half, ContentMarginBottom = half };
+            theme.SetStylebox("scroll", bar, Track());
+            theme.SetStylebox("scroll_focus", bar, Track());
             theme.SetStylebox("grabber", bar, Grabber(ScrollGrab));
             theme.SetStylebox("grabber_highlight", bar, Grabber(ScrollGrabHover));
             theme.SetStylebox("grabber_pressed", bar, Grabber(ScrollGrabHover));

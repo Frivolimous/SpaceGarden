@@ -75,7 +75,9 @@ public partial class Almanac : FloatingWindow
 
         // The resize grip, on the window's bottom right corner.
         var grip = new AlmanacGrip();
-        grip.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, LayoutPresetMode.Minsize, 2);
+        grip.AnchorLeft = grip.AnchorRight = grip.AnchorTop = grip.AnchorBottom = 1;
+        grip.OffsetLeft = grip.OffsetTop = -(AlmanacGrip.Side + GripInset);
+        grip.OffsetRight = grip.OffsetBottom = -GripInset;
         grip.GuiInput += e =>
         {
             if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
@@ -86,6 +88,7 @@ public partial class Almanac : FloatingWindow
     }
 
     // The page's measures (ui-style.md 3.10).
+    const int GripInset = 3;
     const int ScrollEdge = 4, PageTop = 8, EntryGap = 4, HeadingAbove = 16, HeadingBelow = 4, TimeWidth = 40, TimeGap = 10, CardGap = 8;
 
     // A heading on a page ("DAY 4", "PARTS"): a section label with HeadingAbove over it (but the page's first, which
@@ -326,7 +329,7 @@ public partial class Almanac : FloatingWindow
         {
             Text = when,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ShrinkEnd,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
             MouseFilter = MouseFilterEnum.Pass,
             LabelSettings = UiStyle.FontSmall(UiStyle.TextFaint),
         });
@@ -351,9 +354,11 @@ public partial class Almanac : FloatingWindow
 // The corner grip: three short diagonal strokes.
 public partial class AlmanacGrip : Control
 {
+    public const int Side = 14;
+
     public AlmanacGrip()
     {
-        CustomMinimumSize = new Vector2(14, 14);
+        CustomMinimumSize = new Vector2(Side, Side);
         MouseFilter = MouseFilterEnum.Stop;
         MouseDefaultCursorShape = CursorShape.Fdiagsize;
     }
