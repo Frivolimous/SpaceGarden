@@ -23,7 +23,7 @@ A `--screenshot` run now ignores the visibility check (a full-screen app on the 
 | `evolution-choice_{grey,dark}` | fresh, `--notutorial --seedling --seedfill=200 --tap=seedling` | The card 8 px below the lowest disc |
 | `away-note_{grey,dark}` | mid, `--awaynote=8` | The ✕ after "8h 0m" |
 | `almanac-journal_{grey,dark}` | mature, `--almanac` | 12 px times and 11 px day labels |
-| `new-garden_{grey,dark}` | mid, `--newgarden` (new dev flag) | The New garden question in the overlay |
+| `new-garden_{grey,dark}` | mid, `--newgarden` (new dev flag) | The New garden question in the overlay, its answer Neutral (not red) |
 | `coremenu-research_{grey,dark}` | mid, `--coremenu=research` | The 22 px chip |
 | `prune-question_grey` | mid, `--askprune` | The Armed chip at 22 px |
 | `garden-ambient_{grey,dark}` | mid, `--ambient` | Ambient renders after the ease change (the test profile's Ambient size is 100%, and the opacity is the window's, so neither shows here) |

@@ -335,7 +335,7 @@ public static class UiStyle
     // ==== BUTTONS (3.6) ==== \\
 
     // The one button set. Progress is a Primary that can't be bought yet: see Progress() and DrawProgress().
-    public enum ButtonKind { Primary, PrimarySmall, Quiet, ToggleOn, Armed }
+    public enum ButtonKind { Primary, PrimarySmall, Quiet, ToggleOn, Armed, Neutral }
 
     public const int PrimaryHeight = 28, PrimaryMinWidth = 96, PrimarySmallHeight = 22, QuietHeight = 24;
     public const float HoverLift = 0.12f, PressLift = 0.24f; // a filled button's fill, lerped this far to white
@@ -390,6 +390,11 @@ public static class UiStyle
                 var on = ButtonBox(Accent with { A = ArmedTint }, Accent with { A = 0.50f }, 10);
                 ButtonLook(button, false, 10, on, on, on, Accent, Accent);
                 button.CustomMinimumSize = new Vector2(width, QuietHeight);
+                break;
+            case ButtonKind.Neutral: // a question's answer (3.14): firmer than Quiet, without a colour of its own
+                ButtonLook(button, false, 12, ButtonBox(HoverFill, Edge, 12), ButtonBox(PressFill, Edge, 12),
+                    ButtonBox(PressFill.Lerp(Colors.White, 0.06f), Edge, 12), Text, Text);
+                button.CustomMinimumSize = new Vector2(width, PrimaryHeight);
                 break;
             case ButtonKind.Armed:
                 var armed = ButtonBox(Danger with { A = ArmedTint }, Danger, 10);
