@@ -251,9 +251,10 @@ public partial class Card : PanelContainer
         // While seedlings grow: their power against their stores, summed (Jeremy, Oct 31).
         if (stats.Seedlings > 0) Row(ref used, "Seedling", UiStyle.Num(stats.SeedlingPower, stats.SeedlingStore));
         // Now (they follow the fills). Power gen's colour weighs what the garden makes against what it costs.
-        // One row, the drain in brackets (ui-style.md 3.2): the state colour on the power gen alone.
-        Row(ref used, "Gen (drain)", (PerSecond(stats.Production * speed), GenInk(stats.Production, stats.Upkeep)),
-            ($" ({PerSecond(stats.Upkeep * speed)})", Ink));
+        // One row, the two rates weighed against each other joined by a colon (ui-style.md 3.2: brackets mark an
+        // aside, as on the parts' "sends" rows): the state colour on the power gen alone.
+        Row(ref used, "Gen : drain", (PerSecond(stats.Production * speed), GenInk(stats.Production, stats.Upkeep)),
+            ($" : {PerSecond(stats.Upkeep * speed)}", Ink));
         // The balance to spend, in the genes' purple; then the cheapest next upgrade, its cost in purple (the whole
         // value green once the balance covers it), and when the balance will (or that it does: waiting in Expansions).
         if (stats.Cheapest is { } next)

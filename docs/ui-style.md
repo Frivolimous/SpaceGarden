@@ -265,14 +265,14 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
   Minimum card width 184; the gap between label and value is at least 16.
 - A value's bracketed note moves to its own full-width line under the row in `FontSmall` `TextDim`, without the
   brackets: "Drain 1/s" then "sends 36/s".
-- **Joined rows** (Jeremy, Nov 12, for conciseness; brackets since batch 5). Two related rates share one row, the
-  second in brackets, with the unit on both numbers:
-  - Garden card: `Gen (drain) | 91/s (130/s)`.
+- **Joined rows** (Jeremy, Nov 12, for conciseness; reworked in batch 5). Two related rates share one row, with the
+  unit on both numbers. **A colon joins two rates weighed against each other; brackets mark an aside:**
+  - Garden card: `Gen : drain | 23/s : 22/s` (lower-case "drain", a space each side of the colon).
   - Part cards, when the aside is a plain "sends N/s": `Gen (sends) | 24/s (43/s)` (generators, core) and
     `Drain (sends) | 1.5/s (29/s)` (stems and other parts that pass power on).
   - A rate shown on its own row keeps the label "Power gen".
   - Any other aside (the Pulsar's "sends 50% of its max power at 150%") stays on its own small line as above.
-  - A state colour applies to the first number only (the 91, not the 130).
+  - A state colour applies to the first number only (the gen: red below the drain, yellow above it).
   - Groves and labs share one row too: `Groves, labs | 2, 12`.
 - Only the value takes a state colour, always as a step:
   - **Power:** the first number is `Danger` below `UiStyle.LowFraction` (0.25, Jeremy's to tune) of max, `Accent`

@@ -12,7 +12,7 @@ A `--screenshot` run now ignores the visibility check (a full-screen app on the 
 | `card-core_{grey,dark}` | mature, `--inspect=core` | `Gen (sends) \| 23/s (42/s)` |
 | `card-lab_{grey,dark}` | mid, `--inspect` | `Reaching the core \| ~88%`; Links row on parts that can have 2+ |
 | `card-wild_{grey,dark}` | mid, `--inspect=wild` | The Pulsar: Power over max in `Accent`, the burst aside on its own line |
-| `garden-card-info_{grey,dark}` | mid, `--inspect=garden` | `Gen (drain)`, purple Genes, Next in `Room` (affordable), `Groves, labs \| 3, 8` |
+| `garden-card-info_{grey,dark}` | mid, `--inspect=garden` | `Gen : drain`, purple Genes, Next in `Room` (affordable), `Groves, labs \| 3, 8` |
 | `tap-stem-full_{grey,dark}` | mid, `--tap=full` | `Drain (sends) \| 1.5/s (36/s)`, Links 3 / 3 in `Text` |
 | `tap-forming_{grey,dark}` | mid, `--tap=forming` | Links `2` in `Room` (below cap) |
 | `research-affordable_{grey,dark}` | mid, `--research --genes=200000` | Tinted glyph interiors; the Core Buy near-white |
