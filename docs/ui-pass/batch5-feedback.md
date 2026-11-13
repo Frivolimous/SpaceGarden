@@ -21,8 +21,10 @@ by 2 px in height where needed (chips 20 → 22). Tooltips use `FontSmall`, so t
 
 ## Cards (`Card.cs`)
 
-1. **[layout] Joined rate rows use brackets, with the unit on both numbers.** Replaces the " / " form in 3.2.
-   - Garden: `Gen (drain) | 91/s (130/s)`
+1. **[layout] Joined rate rows carry the unit on both numbers; a colon joins two rates weighed against each other,
+   brackets mark an aside.** Replaces the " / " form in 3.2.
+   - Garden: `Gen : drain | 23/s : 22/s` (Jeremy, Nov 13, after the first build: a colon, not brackets; lower-case
+     "drain", a space each side of the colon)
    - Generators and the core: `Gen (sends) | 24/s (43/s)`
    - Stems and other parts that pass power on: `Drain (sends) | 1.5/s (29/s)`
    - A state colour applies to the first number only. A rate shown on its own row keeps the label "Power gen".
@@ -79,7 +81,9 @@ tutorial's current step dot is yellow.
 16. **[behaviour] Active ↔ Ambient is gradual.** Opacity and size ease together over `MotionMode` (0.5 s, sine
     in-out), in both directions, scaling around the core so it stays put on screen. Runs once and stops. First find
     out why the switch is instant today although the inventory lists `Widget.FadeSeconds = 0.3`, and say whether a
-    batch broke it. This is the one place the garden itself scales; add it to 2.7 as the exception.
+    batch broke it. This is the one place the garden itself scales; add it to 2.7 as the exception. (Changed after
+    the first build, Jeremy, Nov 13: it scales around the screen corner nearest the core, as a Size change does, so
+    the garden keeps its relative distance from that corner; it does not stay put.)
 
 ## Menus, notes and dialogs
 
@@ -96,6 +100,8 @@ tutorial's current step dot is yellow.
     8 px apart: **Cancel** (Quiet) then **Start a new garden** (pill, 28 high, `Danger @ 0.16` fill, 1 px `Danger`
     border, `Danger` text). Escape and Cancel close it; it takes clicks while open like any window. Fades as
     windows do. List any other native dialog still in the game (CSV export and the like) without changing it.
+    (Changed after the first build, Jeremy, Nov 13: the red answer was too jarring; it is a neutral grey pill, 28
+    high, `HoverFill` fill, 1 px `Edge`, `Text`: the Neutral button in 3.6.)
 
 ## Done looks like
 

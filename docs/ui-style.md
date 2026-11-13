@@ -235,10 +235,10 @@ Rules:
 - **Opacity only.** Nothing slides or scales. Cards and toolbars are anchored to swaying parts, and a second motion
   on top of the sway reads as jitter.
 - **The one exception: Active ↔ Ambient.** The garden itself eases its opacity and its size together over
-  `MotionMode`, sine in-out, in both directions, scaling round the core so the core stays put on the screen. It runs
-  once and stops. (Before batch 5 the size jumped at once, round the screen corner nearest the core, and only the
-  opacity faded, linearly over 0.3 s, so the switch read as instant.) Into and out of Minimised, unseen, it is set at
-  once.
+  `MotionMode`, sine in-out, in both directions, scaling round the screen corner nearest the core (as a change of
+  Size does), so the garden glides to its place at a relative distance from that corner (Jeremy, Nov 13: not round
+  the core). It runs once and stops. (Before batch 5 the size jumped there at once and only the opacity faded,
+  linearly over 0.3 s, so the switch read as instant.) Into and out of Minimised, unseen, it is set at once.
 - Appear with `Tween.TransitionType.Cubic` / `EaseOut`, leave with `Cubic` / `EaseIn`.
 - Hover grounds appear at once and fade out over `MotionFast`.
 - **A loop exists only while something waits on the player**, and every loop uses `MotionBreath` so the screen never
@@ -286,14 +286,14 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
   Minimum card width 184; the gap between label and value is at least 16.
 - A value's bracketed note moves to its own full-width line under the row in `FontSmall` `TextDim`, without the
   brackets: "Drain 1/s" then "sends 36/s".
-- **Joined rows** (Jeremy, Nov 12, for conciseness; brackets since batch 5). Two related rates share one row, the
-  second in brackets, with the unit on both numbers:
-  - Garden card: `Gen (drain) | 91/s (130/s)`.
+- **Joined rows** (Jeremy, Nov 12, for conciseness; reworked in batch 5). Two related rates share one row, with the
+  unit on both numbers. **A colon joins two rates weighed against each other; brackets mark an aside:**
+  - Garden card: `Gen : drain | 23/s : 22/s` (lower-case "drain", a space each side of the colon).
   - Part cards, when the aside is a plain "sends N/s": `Gen (sends) | 24/s (43/s)` (generators, core) and
     `Drain (sends) | 1.5/s (29/s)` (stems and other parts that pass power on).
   - A rate shown on its own row keeps the label "Power gen".
   - Any other aside (the Pulsar's "sends 50% of its max power at 150%") stays on its own small line as above.
-  - A state colour applies to the first number only (the 91, not the 130).
+  - A state colour applies to the first number only (the gen: red below the drain, yellow above it).
   - Groves and labs share one row too: `Groves, labs | 2, 12`.
 - Only the value takes a state colour, always as a step:
   - **Power:** the first number is `Danger` below `UiStyle.LowFraction` (0.25, Jeremy's to tune) of max, `Accent`
@@ -342,7 +342,8 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 | Progress | Same box as the button it replaces; `Track` ground, fill `ink @ 0.35` from the left, 1 px `EdgeSoft`, `FontSmallStrong` `TextDim` | "300 more" |
 | Quiet | Pill, 24 high, 10 px side padding, 1 px `Edge`, no fill, `FontSmallStrong` `TextDim`; hover `Text` and `HoverFill` | Reset levels, build-bar switches when off |
 | Toggle on | Quiet with `Accent` text, `Accent @ 0.16` fill, `Accent @ 0.50` border | Build-bar switches when on |
-| Armed | The States table | Reset levels and delete after the first tap; at 28 high, the answer to a question (3.14) |
+| Armed | The States table | Reset levels and delete after the first tap |
+| Neutral | Pill, 28 high, 12 px side padding, `HoverFill` fill, 1 px `Edge`, `FontSmallStrong` `Text`; hover `PressFill` | The answer to a question (3.14) |
 
 ### 3.7 Floating window
 - `Panel()` with zero content margin; the header and body carry their own padding.
@@ -473,8 +474,8 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
 ### 3.14 Questions (New garden)
 - A question the player must answer before something that can't be undone is a `Panel()` in the overlay, never a
   native dialog with an OS title bar: 320 wide, centred on the screen; title in `FontTitle` `Accent`; body in
-  `FontBody`; a right-aligned button row, 8 px apart: **Cancel** (Quiet) then the answer (the Armed look at 28 high:
-  `Danger @ 0.16` fill, 1 px `Danger` border, `Danger` text). Escape and Cancel close it; while open it takes clicks
+  `FontBody`; a right-aligned button row, 8 px apart: **Cancel** (Quiet) then the answer (Neutral, 3.6: Jeremy found
+  the red Armed look too jarring, Nov 13). Escape and Cancel close it; while open it takes clicks
   like any window; it fades in and out as the windows do. `ConfirmPanel` in `FloatingWindow.cs`.
 - The one today: "New garden" / "Start a new garden? This one can't be brought back." / **Start a new garden**.
   Asked while the garden is minimised, the garden comes back first so the question can show.

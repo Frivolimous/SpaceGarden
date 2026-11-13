@@ -439,8 +439,8 @@ public partial class WindowControl : Control
 }
 
 // A question in the garden's own look (ui-style.md 3.14), in place of a native dialog with an OS title bar: a Panel()
-// 320 wide, centred on the screen, a title, a line of body, then Cancel (Quiet) and the answer (the Armed look, 28
-// high), right-aligned, 8 px apart. Cancel, Escape or the answer close it; it fades in and out as the windows do.
+// 320 wide, centred on the screen, a title, a line of body, then Cancel (Quiet) and the answer (Neutral, 28 high: a
+// red one was too jarring, Jeremy, Nov 13), right-aligned, 8 px apart. Cancel, Escape or the answer close it; it fades in and out as the windows do.
 public partial class ConfirmPanel : PanelContainer
 {
     public event Action? Confirmed;
@@ -491,8 +491,7 @@ public partial class ConfirmPanel : PanelContainer
         var cancel = Button("Cancel", UiStyle.ButtonKind.Quiet);
         cancel.Pressed += Close;
         buttons.AddChild(cancel);
-        var yes = Button(answer, UiStyle.ButtonKind.Armed);
-        yes.CustomMinimumSize = new Vector2(0, UiStyle.PrimaryHeight);
+        var yes = Button(answer, UiStyle.ButtonKind.Neutral);
         yes.Pressed += () =>
         {
             Close();

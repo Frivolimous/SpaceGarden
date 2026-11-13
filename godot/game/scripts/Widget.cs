@@ -52,8 +52,9 @@ public partial class Widget : Node
     // How long the window takes to fade in, at launch and back from the tray.
     const float FadeSeconds = UiStyle.MotionSlow;
 
-    // Active (0) to Ambient (1): the opacity and the size ease together over MotionMode, sine in-out, round the core so
-    // it stays put on the screen (ui-style.md 2.7: the one place the garden itself scales). It runs once and stops.
+    // Active (0) to Ambient (1): the opacity and the size ease together over MotionMode, sine in-out, round the screen
+    // corner nearest the core as a change of Size does, so the garden keeps its place relative to that corner
+    // (ui-style.md 2.7: the one place the garden itself scales). It runs once and stops.
     float modeBlend;
     float ModeEase => (1 - Mathf.Cos(Mathf.Pi * modeBlend)) / 2;
 
@@ -213,14 +214,12 @@ public partial class Widget : Node
 
     // Changes the scale (by change) round the screen corner nearest the core (Jeremy, Nov 9): that corner stays put and
     // every distance from it grows or shrinks by the change, the core's, the parts' and the tools' alike; grown, what
-    // ends up off the screen is pulled back onto it (Garden.Rescale). A change of display mode scales round the core
-    // instead, so the core stays where it is.
-    void Rescale(Action change, bool aroundCore = false)
+    // ends up off the screen is pulled back onto it (Garden.Rescale). A change of display mode eases the same way.
+    void Rescale(Action change)
     {
         float before = Scale;
         var screen = (Vector2)GetWindow().Size;
-        var core = ToSim(GardenView.V(Garden.Core.Position) * before);
-        var corner = aroundCore ? core : Garden.NearestCorner(core, ToSim(screen));
+        var corner = Garden.NearestCorner(ToSim(GardenView.V(Garden.Core.Position) * before), ToSim(screen));
         change();
         ApplyTransform(); // (the new borders first, for the pull back inside)
         Garden.Rescale(corner, before, Scale);
@@ -531,7 +530,7 @@ public partial class Widget : Node
         Mode = mode;
         // (Ambient has a size of its own. Between Active and Ambient it eases in StepMode; into or out of Minimised,
         // unseen, it's set at once.)
-        if (mode == DisplayMode.Minimised || fromTray) Rescale(() => modeBlend = mode == DisplayMode.Ambient ? 1 : 0, aroundCore: true);
+        if (mode == DisplayMode.Minimised || fromTray) Rescale(() => modeBlend = mode == DisplayMode.Ambient ? 1 : 0);
         if (idling) OS.LowProcessorUsageModeSleepUsec = 1_000_000 / IdleRate; // (and an idle rate)
         almanac.SetAway(mode != DisplayMode.Active); // only the core takes clicks outside Active
         research.SetAway(mode != DisplayMode.Active);
@@ -736,14 +735,15 @@ public partial class Widget : Node
 
     // ==== EVERY FRAME ==== \\
 
-    // Eases the display mode's size (and with it the opacity) a step toward Active or Ambient, round the core; whether
+    // Eases the display mode's size (and with it the opacity) a step toward Active or Ambient, round the nearest screen
+    // corner; whether
     // it is still on its way. (A long frame, the first after an idle sleep, counts as a short one, so the ease shows.)
     bool StepMode(double delta)
     {
         float target = Mode == DisplayMode.Ambient ? 1 : 0;
         if (modeBlend == target) return false;
         float step = (float)Math.Min(delta, 1 / 30.0) / UiStyle.MotionMode;
-        Rescale(() => modeBlend = Mathf.MoveToward(modeBlend, target, step), aroundCore: true);
+        Rescale(() => modeBlend = Mathf.MoveToward(modeBlend, target, step));
         return true;
     }
 
@@ -1147,7 +1147,7 @@ public partial class Widget : Node
         if (Value("ambient") != null)
         {
             SetMode(DisplayMode.Ambient);
-            Rescale(() => modeBlend = 1, aroundCore: true); // already eased
+            Rescale(() => modeBlend = 1); // already eased
             opacity = AmbientOpacity;
             devCoreHover = Value("corehover") != null;
         }
