@@ -355,6 +355,10 @@ for the core menu's slot label, the prune confirm, and any future label that sit
   the divider, as wide as the label. Unselected `TextDim`; hover `Text`.
 - **Scrollbar:** 4 px wide, grabber `#FFFFFF @ 0.18` (0.30 on hover), radius 2, no track, 4 px from the edge.
 - **Resize grip:** the three diagonal lines, `TextFaint`, 1.6 px.
+- **Height cap:** a window is at most the usable screen's height less 24 (12 px clear above and below), and is kept
+  12 px from the top and bottom and 4 px from the sides however it is opened or dragged, so its header is never off
+  the screen. The Hub's sections scroll under the cap (3.9); the Almanac's page already scrolls and its size is held
+  to the cap; Expansions has no page to scroll and is short (about 410 px at 130%).
 
 ### 3.8 Expansions
 - Header note: balance in `Gene` `FontSmallStrong` ("200,000 genes"), rate in `TextDim` ("1.1/s"), 6 px apart, no
@@ -374,6 +378,9 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 - Under the header: a 6 px progress bar across the full width (`Track` ground, no border, Hub-ink fill, pill ends), then
   one line in `FontSmall` `TextDim`: "0 / 3,000 genes to the next point · 0.2/s · 3h 22m".
 - Section labels in `FontLabel`: PARTS, WILDFLOWERS, HUB, each with 12 px above and 6 px below.
+- Under the height cap (3.7) the sections scroll between the pool line and the footer, with the 4 px scrollbar and a
+  4 px gap to the rows; the header, the pool and Reset levels stay put. While everything fits there is no bar and
+  nothing moves.
 - Each section is a two-column grid of rows (columns 8 px apart, filled left to right, top to bottom). The window is
   two columns wide as today; sections stack and never run side by side.
 - Row: `Raised(ink)`, 8 / 6 padding. The white kinds' rows (Amplifier, Resistor, Buffer, Comet Bloom, Moonflower)

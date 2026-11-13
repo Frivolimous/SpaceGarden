@@ -236,14 +236,23 @@ public partial class FloatingWindow : PanelContainer
 
     // Every frame: follows the pointer while its header is held (polled, as the widget polls the pointer: no events
     // arrive while clicks fall through), and keeps it on the screen at this size (or the screen's, if smaller).
+    // (It keeps 4 px from the screen's sides and ScreenGap from its top and bottom, so a window never runs off it, its
+    // header always on the screen even when dragged.)
     protected void Place(Vector2 pointer, Vector2 screen, Vector2 size)
     {
         if (!Input.IsMouseButtonPressed(MouseButton.Left)) LetGo();
         if (grab is { } offset) Position = pointer - offset;
-        var room = (screen - new Vector2(8, 8)).Max(CustomMinimumSize);
+        var room = (screen - new Vector2(8, 2 * ScreenGap)).Max(CustomMinimumSize);
         Size = size.Min(room);
-        Position = Position.Clamp(new Vector2(4, 4), (screen - Size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
+        var edge = new Vector2(4, ScreenGap);
+        Position = Position.Clamp(edge, (screen - Size - edge).Max(edge));
     }
+
+    // The least room kept clear above and below a window: its height is at most the screen's less twice this.
+    public const float ScreenGap = 12;
+
+    // The most a window can be high on a screen this size.
+    public static float MaxHeight(Vector2 screen) => screen.Y - 2 * ScreenGap;
 }
 
 // A small button that asks before it acts (Jeremy, Nov 3: "delete -> confirm delete"): Quiet at rest (ui-style.md

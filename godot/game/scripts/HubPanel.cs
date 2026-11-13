@@ -58,6 +58,8 @@ public partial class HubPanel : FloatingWindow
         NextPointEta(garden, growthSpeed) is { } eta ? $" (in {eta})" : "";
 
     readonly List<PathRow> rows = new();
+    VBoxContainer sections = null!;
+    ScrollContainer scroll = null!;
     Label poolText = null!;
     PoolBar poolBar = null!;
     double refreshTimer;
@@ -79,10 +81,20 @@ public partial class HubPanel : FloatingWindow
         pool.AddChild(poolText = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontSmall(Dim) });
         Column.AddChild(pool);
 
-        // The sections, stacked: Parts, Wildflowers, Hub (the paths keep their order within each).
-        var sections = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        // The sections, stacked: Parts, Wildflowers, Hub (the paths keep their order within each). They scroll, with
+        // the Almanac's thin bar, when the window would be higher than the screen allows (see Fit); the header, the
+        // pool and the footer stay put.
+        sections = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         sections.AddThemeConstantOverride("separation", 0);
-        Column.AddChild(sections);
+        scroll = new ScrollContainer
+        {
+            MouseFilter = MouseFilterEnum.Pass,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        scroll.AddChild(sections);
+        Column.AddChild(scroll);
         void Section(string title, Func<NodeSpec, bool> which)
         {
             var paths = Hubs.Paths.Where(p => which(NodeSpecs.All[p.Kind])).ToList();
@@ -110,6 +122,20 @@ public partial class HubPanel : FloatingWindow
         var foot = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
         foot.AddChild(respec);
         Column.AddChild(footer = UiStyle.Padded(foot, 0, UiStyle.Space1, 0, 0));
+        scroll.CustomMinimumSize = sections.GetCombinedMinimumSize(); // (until Fit)
+    }
+
+    // Its height for a screen this size: all of its sections while they fit (no bar), else as high as the screen
+    // allows (FloatingWindow.MaxHeight), the sections scrolling, the window as much wider as the bar and a gap need so
+    // the bar never sits on the rows.
+    public void Fit(Vector2 screen)
+    {
+        var content = sections.GetCombinedMinimumSize();
+        float others = GetCombinedMinimumSize().Y - scroll.CustomMinimumSize.Y;
+        float high = Mathf.Min(content.Y, Mathf.Max(UiStyle.Px(120), MaxHeight(screen) - others));
+        float wide = content.X + (high < content.Y ? UiStyle.ScrollWidth + UiStyle.Space1 : 0);
+        var size = new Vector2(wide, high);
+        if (scroll.CustomMinimumSize != size) scroll.CustomMinimumSize = size;
     }
 
     // A kind's path: its glyph, name and what its levels give, its pips, and the button for the next level.
@@ -195,6 +221,7 @@ public partial class HubPanel : FloatingWindow
     // times a second.
     public void Update(Garden garden, double growthSpeed, Vector2 pointer, Vector2 screen, double delta)
     {
+        Fit(screen);
         Place(pointer, screen, GetCombinedMinimumSize());
         if (!IsOpen || !Visible || (refreshTimer -= delta) > 0) return;
         refreshTimer = RefreshSeconds;

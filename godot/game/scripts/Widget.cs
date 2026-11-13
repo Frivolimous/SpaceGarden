@@ -701,6 +701,10 @@ public partial class Widget : Node
         var usable = DisplayServer.ScreenGetUsableRect();
         if (usable == new Rect2I(DisplayServer.ScreenGetPosition(), DisplayServer.ScreenGetSize()))
             usable.Size -= new Vector2I(0, 1);
+        // Dev aid (--screenheight=N): a shorter screen, the overlay only N px high from the work area's top (a small
+        // laptop's), to see the windows fit it.
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--screenheight=")) is { } high)
+            usable.Size = new Vector2I(usable.Size.X, Math.Min(usable.Size.Y, int.Parse(high["--screenheight=".Length..])));
         window.Position = usable.Position;
         window.Size = usable.Size;
         ApplyTransform();
@@ -1287,6 +1291,7 @@ public partial class Widget : Node
     // (or the Hub is pruned): the first time beside the plant, like the Research panel, then wherever it was left.
     void OpenHubPanel()
     {
+        hubPanel.Fit(GetViewport().GetVisibleRect().Size / Dpi); // (as high as the screen allows)
         var size = hubPanel.GetCombinedMinimumSize();
         var (anchor, onLeft) = Beside(size, top: size.Y / 2);
         hubPanel.Open(anchor - new Vector2(onLeft ? size.X : 0, 0));

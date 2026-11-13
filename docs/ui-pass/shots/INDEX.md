@@ -49,7 +49,8 @@ seedling); **mature** is a copy of an ~85 h playtest garden (Nov 3); **fresh** i
 Added after the pass (ui-style.md 2.1.1). `--textsize=PERCENT` (100, 115 or 130) starts at that Text size, over the
 saved one; any flag above combines with it (`--textsize=130 --hubpanel`). `--retext=N,PERCENT` changes it at physics
 tick N, as the Settings menu does, to see the live restyle (use `--frames` past N). Shots at 115% and 130% are in
-`../shots-textsize/`.
+`../shots-textsize/`. `--screenheight=N` makes the overlay only N px high (a small laptop's screen, such as 768), to
+see the windows' height cap and the Hub's scrolling sections.
 
 ## Not captured
 - **Undo prune pill:** switched off in the build (`Tuning.UndoPruneOn = false`), so it can't appear.
