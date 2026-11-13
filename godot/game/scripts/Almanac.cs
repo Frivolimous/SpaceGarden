@@ -77,7 +77,8 @@ public partial class Almanac : FloatingWindow
         };
         Column.AddChild(scroll);
         var pages = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var padded = UiStyle.Padded(pages, 0, PageTop, BodyPad - ScrollEdge - UiStyle.ScrollWidth, 0);
+        // (The page ends 8 px short of the bar, as the Hub's rows do.)
+        var padded = UiStyle.Padded(pages, 0, PageTop, UiStyle.Px(8), 0);
         padded.MouseFilter = MouseFilterEnum.Pass;
         padded.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(padded);

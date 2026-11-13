@@ -353,7 +353,7 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 - A full-width `EdgeSoft` divider under the header. Windows with tabs put the tab row above this divider instead.
 - **Tabs:** `FontBodyStrong`, 10 px side padding, 30 high, no box. Selected: `Text` with a 2 px `Accent` line on
   the divider, as wide as the label. Unselected `TextDim`; hover `Text`.
-- **Scrollbar:** 4 px wide, grabber `#FFFFFF @ 0.18` (0.30 on hover), radius 2, no track, 4 px from the edge.
+- **Scrollbar:** 4 px wide, grabber `#FFFFFF @ 0.18` (0.30 on hover), radius 2, no track, 4 px from the edge; what scrolls beside it (the Almanac's page, the Hub's rows) ends 8 px short of it.
 - **Resize grip:** the three diagonal lines, `TextFaint`, 1.6 px.
 - **Height cap:** a window is at most the usable screen's height less 24 (12 px clear above and below), and is kept
   12 px from the top and bottom and 4 px from the sides however it is opened or dragged, so its header is never off
@@ -378,8 +378,8 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 - Under the header: a 6 px progress bar across the full width (`Track` ground, no border, Hub-ink fill, pill ends), then
   one line in `FontSmall` `TextDim`: "0 / 3,000 genes to the next point · 0.2/s · 3h 22m".
 - Section labels in `FontLabel`: PARTS, WILDFLOWERS, HUB, each with 12 px above and 6 px below.
-- Under the height cap (3.7) the sections scroll between the pool line and the footer, with the 4 px scrollbar and a
-  4 px gap to the rows; the header, the pool and Reset levels stay put. While everything fits there is no bar and
+- Under the height cap (3.7) the sections scroll between the pool line and the footer, with the 4 px scrollbar and an
+  8 px gap to the rows (at the text size); the header, the pool and Reset levels stay put. While everything fits there is no bar and
   nothing moves.
 - Each section is a two-column grid of rows (columns 8 px apart, filled left to right, top to bottom). The window is
   two columns wide as today; sections stack and never run side by side.

@@ -59,6 +59,10 @@ public partial class HubPanel : FloatingWindow
 
     readonly List<PathRow> rows = new();
     VBoxContainer sections = null!;
+    MarginContainer rowsBox = null!;
+
+    // Between the rows and the scrollbar while it shows.
+    static int BarGap => UiStyle.Px(8);
     ScrollContainer scroll = null!;
     Label poolText = null!;
     PoolBar poolBar = null!;
@@ -93,7 +97,11 @@ public partial class HubPanel : FloatingWindow
             VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        scroll.AddChild(sections);
+        // (The rows end BarGap short of the bar while it shows: see Fit.)
+        rowsBox = UiStyle.Padded(sections, 0, 0, 0, 0);
+        rowsBox.MouseFilter = MouseFilterEnum.Pass;
+        rowsBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(rowsBox);
         Column.AddChild(scroll);
         void Section(string title, Func<NodeSpec, bool> which)
         {
@@ -133,7 +141,10 @@ public partial class HubPanel : FloatingWindow
         var content = sections.GetCombinedMinimumSize();
         float others = GetCombinedMinimumSize().Y - scroll.CustomMinimumSize.Y;
         float high = Mathf.Min(content.Y, Mathf.Max(UiStyle.Px(120), MaxHeight(screen) - others));
-        float wide = content.X + (high < content.Y ? UiStyle.ScrollWidth + UiStyle.Space1 : 0);
+        bool scrolls = high < content.Y;
+        int gap = scrolls ? BarGap : 0;
+        if (rowsBox.GetThemeConstant("margin_right") != gap) rowsBox.AddThemeConstantOverride("margin_right", gap);
+        float wide = content.X + (scrolls ? UiStyle.ScrollWidth + gap : 0);
         var size = new Vector2(wide, high);
         if (scroll.CustomMinimumSize != size) scroll.CustomMinimumSize = size;
     }
