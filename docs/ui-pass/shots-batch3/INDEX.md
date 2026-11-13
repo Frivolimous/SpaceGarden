@@ -17,11 +17,10 @@ real save, after a headless `--import`. Godot was run with `--disable-vsync` so 
 | `almanac-evolutions_{grey,dark}` | mature, `--almanac=evolutions` |
 | `fresh-tutorial_{grey,dark}` | fresh (the Continue button only: the tutorial's layout is Batch 4) |
 
-`research-mixed-hint`: the (i)'s hint is now the native themed tooltip, which lives in its own OS window and so can't
-be in a screenshot of the viewport. With `--research=hint` the panel draws a stand-in in the tooltip's own style
-under the (i); the real one appears at the pointer after the tooltip delay.
+`research-mixed-hint`: the (i)'s hint is drawn by the panel in the tooltip's look, so that it shows the moment the
+pointer is on the (i) (Jeremy, Nov 13); `--research=hint` shows it as if the pointer were there.
 
 Not captured (they need the pointer): hover grounds (tabs, Quiet buttons, the scrollbar grabber), the Armed look of
-"Reset levels" and of an evolution's bin, the bin turning `Danger` under the pointer, the real Expansions tooltip, the
+"Reset levels" and of an evolution's bin, the bin turning `Danger` under the pointer, the
 Expansions panel minimised (three small Buys or Progress pills), a Buy's "in 3h 22m" under the pointer, and the Hub
 rows' tooltips.

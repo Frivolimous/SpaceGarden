@@ -26,10 +26,13 @@ public partial class ResearchPanel : FloatingWindow
     readonly Dictionary<Track, TrackCard> cards = new();
     readonly Label rate;
 
-    // Dev aid (--research=hint): a card whose (i) hint shows as if the pointer rested on it, for a screenshot. (The
-    // real one is the native tooltip, which a screenshot of the viewport can't hold: this stands in, in its look.)
+    // The (i)'s hint: in the tooltip's look (ui-style.md 3.11), but drawn by the panel so it shows the moment the
+    // pointer is on the (i) (Jeremy, Nov 13: a native tooltip waits half a second).
+    PanelContainer? hint;
+    Label? hintText;
+    InfoMark? hinted;
+    // Dev aid (--research=hint): a card whose hint shows as if the pointer were on its (i), for a screenshot.
     public Track? Hinting;
-    PanelContainer? devHint;
     double refreshTimer;
 
     public ResearchPanel() : base("Expansions", "Close Expansions")
@@ -133,6 +136,8 @@ public partial class ResearchPanel : FloatingWindow
         heading.AddThemeConstantOverride("separation", 4);
         heading.AddChild(UiStyle.SectionLabel(Text(title, UiStyle.FontLabel()), ink));
         var info = new InfoMark { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        info.MouseEntered += () => hinted = info;
+        info.MouseExited += () => { if (hinted == info) hinted = null; };
         heading.AddChild(info);
         page.AddChild(heading);
         page.AddChild(UiStyle.Gap(8));
@@ -203,19 +208,36 @@ public partial class ResearchPanel : FloatingWindow
         foreach (var (t, frame) in beckons) frame.Visible = t == track;
     }
 
-    // Dev aid: the hinted card's tooltip, as a stand-in under its (i).
-    void ShowDevHint(InfoMark mark)
+    // The hint of the (i) under the pointer (or the dev aid's), under it and kept on the screen; none otherwise.
+    void PlaceHint(Vector2 screen)
     {
-        if (devHint == null)
+        var mark = !IsOpen || !Visible || Minimised ? null : hinted ?? (Hinting is { } dev ? cards[dev].Info : null);
+        if (mark == null || mark.Hint == "")
         {
-            devHint = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-            devHint.AddThemeStyleboxOverride("panel", GetThemeStylebox("panel", "TooltipPanel"));
-            devHint.AddChild(UiStyle.Tooltip(mark.Hint));
-            Overlay.AddChild(devHint);
+            if (hint != null) hint.Visible = false;
+            return;
         }
-        var size = devHint.GetCombinedMinimumSize();
-        devHint.Size = size;
-        devHint.GlobalPosition = mark.GlobalPosition + new Vector2(mark.Size.X / 2 - size.X / 2, mark.Size.Y + 6);
+        if (hint == null)
+        {
+            hint = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            hint.AddThemeStyleboxOverride("panel", GetThemeStylebox("panel", "TooltipPanel"));
+            hint.AddChild(hintText = (Label)UiStyle.Tooltip(""));
+            hintText.AutowrapMode = TextServer.AutowrapMode.Off;
+            Overlay.AddChild(hint);
+        }
+        if (hintText!.Text != mark.Hint)
+        {
+            // (Wrapped at the tooltips' width, as UiStyle.Tooltip does.)
+            bool wide = UiStyle.Medium.GetStringSize(mark.Hint, HorizontalAlignment.Left, -1, UiStyle.SizeSmall).X > UiStyle.TooltipWidth;
+            hintText.AutowrapMode = wide ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+            hintText.CustomMinimumSize = new Vector2(wide ? UiStyle.TooltipWidth : 0, 0);
+            hintText.Text = mark.Hint;
+        }
+        hint.Visible = true;
+        var size = hint.GetCombinedMinimumSize();
+        hint.Size = size;
+        var at = mark.GlobalPosition + new Vector2(mark.Size.X / 2 - size.X / 2, mark.Size.Y + 6);
+        hint.GlobalPosition = at.Clamp(new Vector2(4, 4), (screen - size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
     }
 
     // Every frame: follows the pointer while its header is held, keeps it on the screen, breathes the glow of the
@@ -223,8 +245,8 @@ public partial class ResearchPanel : FloatingWindow
     public void Update(Garden garden, double growthSpeed, Vector2 pointer, Vector2 screen, double delta)
     {
         Place(pointer, screen, GetCombinedMinimumSize());
+        PlaceHint(screen);
         if (!IsOpen || !Visible) return;
-        if (Hinting is { } dev && !Minimised && cards[dev].Info.Hint != "") ShowDevHint(cards[dev].Info);
         // An affordable card: a firmer border and a glow breathing with every other looping cue (ui-style.md 3.8).
         float breath = UiStyle.Breath();
         foreach (var card in cards.Values)
@@ -402,27 +424,20 @@ public partial class BuyFill : Control
         UiStyle.DrawProgress(this, new Rect2(Vector2.Zero, Size), progress, ink with { A = UiStyle.ProgressFill }, edged: true);
 }
 
-// A small (i) in a ring: under the pointer, its Hint (what the track's next upgrade gives) as the themed tooltip
-// (ui-style.md 3.8, 3.11).
+// A small (i) in a ring: under the pointer, the panel shows its Hint (what the track's next upgrade gives) at once,
+// in the tooltip's look (ui-style.md 3.8, 3.11).
 public partial class InfoMark : Control
 {
-    public string Hint
-    {
-        get => TooltipText;
-        set { if (TooltipText != value) TooltipText = value; }
-    }
+    public string Hint = "";
 
     public InfoMark()
     {
         CustomMinimumSize = new Vector2(16, 16);
-        MouseFilter = MouseFilterEnum.Stop; // for its tooltip
+        MouseFilter = MouseFilterEnum.Stop; // for its hint
         MouseDefaultCursorShape = CursorShape.Help;
         MouseEntered += QueueRedraw;
         MouseExited += QueueRedraw;
     }
-
-    // Its tooltip wraps.
-    public override GodotObject _MakeCustomTooltip(string forText) => UiStyle.Tooltip(forText);
 
     public override void _Draw()
     {
