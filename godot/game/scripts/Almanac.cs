@@ -14,27 +14,44 @@ namespace SpaceGarden;
 public partial class Almanac : FloatingWindow
 {
     const double RefreshSeconds = 1;
-    public const float Width = 420, Height = 520; // as it first opens
-    static readonly Vector2 MinSize = new(300, 240);
+    // As it first opens, and its least size (at the text size).
+    public static float Width => UiStyle.Px(420);
+    public static float Height => UiStyle.Px(520);
+    static Vector2 MinSize => new(UiStyle.Px(300), UiStyle.Px(240));
 
     static readonly Color GeneInk = UiStyle.Gene;
     // A wild flower discovered: the accent, in the Journal and the away note.
     public static readonly Color DiscoveryInk = UiStyle.Accent;
     static readonly Color EvolutionInk = UiStyle.KindInk(NodeKind.Seedling); // a seedling's green
 
-    readonly VBoxContainer list, codex, evolutions;
-    readonly ScrollContainer scroll;
-    readonly Button journalTab, codexTab, evolutionsTab;
+    VBoxContainer list = null!, codex = null!, evolutions = null!;
+    ScrollContainer scroll = null!;
+    Button journalTab = null!, codexTab = null!, evolutionsTab = null!;
+    Page page;
     Tracking? shownFor; // whose journal it shows (a new garden has a new one), and how much of it
     int shownEntries, shownKinds = -1;
     double refreshTimer;
     (Vector2 Pointer, Vector2 Size)? resize; // while the grip is held: where the pointer and the size started
     Vector2 size = new(Width, Height);
+    float sizeScale = UiStyle.Scale; // the text size its size was set at
 
     // Being moved or resized: it takes the pointer even off its edge.
     public override bool Dragging => base.Dragging || resize != null;
 
-    public Almanac() : base("Almanac", "Close the Almanac")
+    public Almanac() : base("Almanac", "Close the Almanac") { }
+
+    // Built again at a new text size: as large for its text as it was, on the page it was showing, its lists made again.
+    protected override void Restyled()
+    {
+        size = (size * UiStyle.Scale / sizeScale).Round().Max(MinSize);
+        sizeScale = UiStyle.Scale;
+        shownFor = null;
+        codexFor = null;
+        evolutionsShown = null;
+        ShowPage(page);
+    }
+
+    protected override void BuildPage()
     {
         CustomMinimumSize = MinSize;
 
@@ -89,8 +106,15 @@ public partial class Almanac : FloatingWindow
     }
 
     // The page's measures (ui-style.md 3.10).
-    const int GripInset = 2;
-    const int ScrollEdge = 4, PageTop = 8, EntryGap = 4, HeadingAbove = 16, HeadingBelow = 4, TimeWidth = 40, TimeGap = 10, CardGap = 8;
+    static int GripInset => UiStyle.Px(2);
+    static int ScrollEdge => UiStyle.Px(4);
+    static int PageTop => UiStyle.Px(8);
+    static int EntryGap => UiStyle.Px(4);
+    static int HeadingAbove => UiStyle.Px(16);
+    static int HeadingBelow => UiStyle.Px(4);
+    static int TimeWidth => UiStyle.Px(40);
+    static int TimeGap => UiStyle.Px(10);
+    static int CardGap => UiStyle.Px(8);
 
     // A heading on a page ("DAY 4", "PARTS"): a section label with HeadingAbove over it (but the page's first, which
     // has the page's top) and HeadingBelow under. gap: what its column already puts between its children.
@@ -107,6 +131,7 @@ public partial class Almanac : FloatingWindow
     // Shows a page, its tab chosen.
     public void ShowPage(Page page)
     {
+        this.page = page;
         list.Visible = page == Page.Journal;
         codex.Visible = page == Page.Codex;
         evolutions.Visible = page == Page.Evolutions;
@@ -146,7 +171,10 @@ public partial class Almanac : FloatingWindow
     public void Update(Garden garden, Vector2 pointer, Vector2 screen, double delta)
     {
         if (resize is var (from, start) && Input.IsMouseButtonPressed(MouseButton.Left))
+        {
             size = (start + pointer - from).Max(MinSize);
+            sizeScale = UiStyle.Scale;
+        }
         Place(pointer, screen, size);
 
         if (!IsOpen || (refreshTimer -= delta) > 0) return;
@@ -301,10 +329,10 @@ public partial class Almanac : FloatingWindow
         };
         card.AddThemeStyleboxOverride("panel", UiStyle.Raised());
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        column.AddThemeConstantOverride("separation", 4);
+        column.AddThemeConstantOverride("separation", UiStyle.Px(4));
         card.AddChild(column);
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        top.AddThemeConstantOverride("separation", 8);
+        top.AddThemeConstantOverride("separation", UiStyle.Px(8));
         top.AddChild(new ShapeIcon(shape, ink));
         top.AddChild(new Label
         {
@@ -355,7 +383,7 @@ public partial class Almanac : FloatingWindow
 // The corner grip: three short diagonal strokes.
 public partial class AlmanacGrip : Control
 {
-    public const int Side = 14;
+    public static int Side => UiStyle.Px(14);
 
     public AlmanacGrip()
     {
@@ -367,6 +395,7 @@ public partial class AlmanacGrip : Control
     public override void _Draw()
     {
         var ink = UiStyle.TextFaint;
+        UiStyle.ScaleAround(this, Vector2.Zero); // (drawn in its 14 px units)
         for (int i = 1; i <= 3; i++)
             DrawLine(new Vector2(14 - i * 4, 13), new Vector2(13, 14 - i * 4), ink, ToolButton.Stroke, true);
     }
@@ -382,13 +411,14 @@ public partial class ShapeIcon : Control
     {
         this.shape = shape;
         this.hue = hue;
-        CustomMinimumSize = new Vector2(16, 16);
+        CustomMinimumSize = new Vector2(UiStyle.Px(16), UiStyle.Px(16));
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
         MouseFilter = MouseFilterEnum.Pass;
     }
 
     public override void _Draw()
     {
+        UiStyle.ScaleAround(this, Size / 2);
         ToolButton.DrawShape(this, Size / 2, shape, 8, UiStyle.GlyphShade);
         ToolButton.DrawShape(this, Size / 2, shape, 7, hue);
     }

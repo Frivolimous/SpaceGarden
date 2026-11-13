@@ -22,7 +22,8 @@ namespace SpaceGarden;
 // --hubpoints=N to give it N points to spend, --hubbuy=KIND[,KIND] to buy levels with them, --alerts=off to turn
 // off the alerts (see GardenView.Alerts; --alertgap=SECONDS of pause between a waiting part's rings, 1.2 by default), plus Screenshot's
 // options and the widget's (--inspect[=core|garden], --coremenu[=SLOT], --almanac, --research, --hubpanel, --newgarden, --ambient, --corehover: see
-// Widget.DevFlags). --screenshot runs never touch the real save.
+// Widget.DevFlags), and --textsize=PERCENT (100, 115 or 130) for the Text size setting, over the saved one.
+// --screenshot runs never touch the real save.
 //
 // While nobody can see the garden (screen locked, display off, a full-screen app on its monitor: see Visibility) it
 // stops and hides: no drawing, no physics, and the widget wakes only a few times a second. Growth isn't lost: on coming back,
@@ -93,6 +94,10 @@ public partial class Main : Node2D
         }
         else Garden = Garden.New(layout, seed);
 
+        // The text size first, so the widget's surfaces are built at it.
+        float textScale = args.TryGetValue("textsize", out var ts) ? float.Parse(ts, System.Globalization.CultureInfo.InvariantCulture) / 100
+            : save?.TextScale ?? 1;
+        UiStyle.SetScale(textScale);
         widget = new Widget(this) { Name = "Widget" };
         AddChild(widget);
         widget.CoverScreen(args.TryGetValue("scale", out var sc) ? float.Parse(sc) : save?.PlantScale ?? 0.75f);
@@ -446,9 +451,9 @@ public partial class Main : Node2D
         // Then a ✕ as on the windows: the note fades out at once (Jeremy, Nov 13). The rest of the note lets every
         // click through, to the garden or the desktop under it.
         var close = new WindowControl(WindowGlyph.Close) { TooltipText = "Dismiss", SizeFlagsVertical = Control.SizeFlags.ShrinkBegin };
-        heading.AddChild(UiStyle.Padded(close, UiStyle.Space1, -3, -6, 0)); // (into the panel's padding: centred on the title)
+        heading.AddChild(UiStyle.Padded(close, UiStyle.Space1, UiStyle.Px(-3), UiStyle.Px(-6), 0)); // (into the panel's padding: centred on the title)
         column.AddChild(heading);
-        column.AddChild(UiStyle.Gap(6 - 2 * LineGap)); // (6 px under the title)
+        column.AddChild(UiStyle.Gap(UiStyle.Px(6) - 2 * LineGap)); // (6 px under the title)
         // A line a fact, without its full stop; what is left to the Almanac goes last, smaller.
         Label Line(string text, LabelSettings settings) => new()
         {
@@ -465,7 +470,7 @@ public partial class Main : Node2D
             // A wildflower discovered is picked out.
             else column.AddChild(Line(note.Lines[i], UiStyle.FontBody(note.Highlighted.Contains(i) ? UiStyle.Accent : UiStyle.Text)));
         }
-        if (more != null) column.AddChild(UiStyle.Padded(Line(more, UiStyle.FontSmall()), 0, 4 - LineGap, 0, 0)); // (4 px above it)
+        if (more != null) column.AddChild(UiStyle.Padded(Line(more, UiStyle.FontSmall()), 0, UiStyle.Px(4) - LineGap, 0, 0)); // (4 px above it)
         layer.AddChild(panel);
         AddChild(layer);
 
@@ -497,8 +502,8 @@ public partial class Main : Node2D
     // A hidden spell shorter than this (growth seconds) gets no note: a glance away from the screen isn't time away.
     const double AwayNoteSeconds = 5 * 60;
     const double AwayNoteShowSeconds = 15;
-    const float AwayNoteWidth = 360; // its lines wrap at this
-    const int LineGap = 2; // between its lines
+    static float AwayNoteWidth => UiStyle.Px(360); // its lines wrap at this (at the text size)
+    static int LineGap => UiStyle.Px(2); // between its lines
 
     int toastsShowing;
 
@@ -537,7 +542,7 @@ public partial class Main : Node2D
     }
 
     void Save() => SaveFile.Write(new SaveData(SaveFile.Version, Garden.ToSave(), Time.GetUnixTimeFromSystem(), widget.PlantScale, widget.IdleFps,
-        widget.AmbientOpacity, widget.AmbientScale, widget.AmbientIdleFps));
+        widget.AmbientOpacity, widget.AmbientScale, widget.AmbientIdleFps, UiStyle.Scale));
 
     public void SaveAndQuit()
     {

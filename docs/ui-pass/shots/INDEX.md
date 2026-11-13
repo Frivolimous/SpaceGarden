@@ -44,6 +44,13 @@ seedling); **mature** is a copy of an ~85 h playtest garden (Nov 3); **fresh** i
 | `fresh-tutorial_{grey,dark}` | Tutorial panel, first step | fresh |
 | `bloom-burst_dark` | A seedling's bloom burst (top right) | mid, `--choose=0 --bloom` |
 
+## Text size
+
+Added after the pass (ui-style.md 2.1.1). `--textsize=PERCENT` (100, 115 or 130) starts at that Text size, over the
+saved one; any flag above combines with it (`--textsize=130 --hubpanel`). `--retext=N,PERCENT` changes it at physics
+tick N, as the Settings menu does, to see the live restyle (use `--frames` past N). Shots at 115% and 130% are in
+`../shots-textsize/`.
+
 ## Not captured
 - **Undo prune pill:** switched off in the build (`Tuning.UndoPruneOn = false`), so it can't appear.
 - **Settings menu:** a native `PopupMenu` in its own OS window, outside the viewport the screenshot saves; no dev

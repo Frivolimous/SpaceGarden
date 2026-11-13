@@ -52,13 +52,33 @@ public partial class Toolbar : PanelContainer
 
     readonly Dictionary<Tool, ToolButton> buttons = new();
     // In place of the bud buttons when every link of the part is taken: "Links full", before the remaining tools.
-    readonly MarginContainer full;
+    MarginContainer full = null!;
     Tween? fade;
 
     public Toolbar()
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
+        Build();
+    }
+
+    // At a new text size: built again, as it was (its buttons, what's armed).
+    public void Restyle()
+    {
+        foreach (var child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+        buttons.Clear();
+        Build();
+        SetArmed(armed);
+        Refresh();
+        Size = Vector2.Zero;
+    }
+
+    void Build()
+    {
         AddThemeStyleboxOverride("panel", UiStyle.Pill());
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         row.AddThemeConstantOverride("separation", 0);
@@ -163,8 +183,11 @@ public partial class Toolbar : PanelContainer
     }
 
     // The prune's question waiting for its second tap: the scissors in Danger meanwhile (or none).
+    Tool? armed;
+
     public void SetArmed(Tool? tool)
     {
+        armed = tool;
         foreach (var (t, button) in buttons) button.Armed = t == tool;
     }
 
@@ -205,17 +228,20 @@ public partial class ToolButton : Control
     public readonly bool Disc;
     public bool Hover { get; private set; }
 
+    // (At 100%: a button's size and its drawing take the text size, its icon drawn round its middle by UiStyle.ScaleAround.)
     public const float DiscRadius = 18; // one disc size with the evolution menu's (ui-style.md 3.5)
     public const float Size32 = 32; // the hit area (2.2); icons draw in its middle 20 × 20
     public const float HoverRadius = 15;
     public const float Stroke = 1.6f; // every icon's line (2.6)
+    public static float HitSize => UiStyle.Px(Size32);
     const float FormingPulseSeconds = UiStyle.MotionBreath;
 
     public ToolButton(Tool tool, bool disc = false)
     {
         Tool = tool;
         Disc = disc;
-        CustomMinimumSize = disc ? new Vector2(DiscRadius * 2 + 2, DiscRadius * 2 + 2) : new Vector2(Size32, Size32);
+        float side = disc ? UiStyle.Px(DiscRadius * 2 + 2) : HitSize;
+        CustomMinimumSize = new Vector2(side, side);
         MouseFilter = MouseFilterEnum.Stop;
         MouseEntered += () => { Hover = true; QueueRedraw(); };
         MouseExited += () => { Hover = false; QueueRedraw(); };
@@ -262,6 +288,7 @@ public partial class ToolButton : Control
     public override void _Draw()
     {
         var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
         if (Disc)
         {
             UiStyle.DrawDisc(this, c, DiscRadius, Hover ? UiStyle.TextFaint : UiStyle.Edge);
@@ -361,8 +388,12 @@ public partial class ToolButton : Control
                 ShapingLook.DrawIcon(this, tool, c, Enabled ? ShapingLook.Tint : UiStyle.TextFaint);
                 // How many more can be placed: on a small sunken disc at the button's bottom-right corner.
                 if (Badge != null)
+                {
+                    UiStyle.ResetScale(this); // (the count is sized already)
                     UiStyle.DrawCount(this, Size - new Vector2(UiStyle.CountDisc, UiStyle.CountDisc), UiStyle.CountDisc, Badge,
                         Enabled ? UiStyle.Text : UiStyle.TextFaint);
+                    UiStyle.ScaleAround(this, c);
+                }
                 break;
             case Tool.Prune: // scissors
                 DrawArc(c + new Vector2(-3.5f, 4.5f), 2.6f, 0, Mathf.Tau, 16, ink, w, true);
@@ -396,9 +427,9 @@ public partial class ShapingBar : PanelContainer
     readonly Dictionary<HeatView, Button> heatButtons = new();
 
     readonly Dictionary<ShapingKind, ToolButton> buttons = new();
-    readonly MoveHandle handle;
-    readonly Control handleDivider;
-    readonly ToolButton done;
+    MoveHandle handle = null!;
+    Control handleDivider = null!;
+    ToolButton done = null!;
     Tween? fade;
     bool showing;
 
@@ -406,6 +437,28 @@ public partial class ShapingBar : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
+        Build();
+    }
+
+    // At a new text size: built again, as it was (the view switched on).
+    public void Restyle()
+    {
+        var on = heatButtons.FirstOrDefault(b => b.Value.ButtonPressed).Key;
+        foreach (var child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+        buttons.Clear();
+        heatButtons.Clear();
+        Build();
+        if (heatButtons.TryGetValue(on, out var pressed)) pressed.SetPressedNoSignal(true);
+        DressViews();
+        Size = Vector2.Zero;
+    }
+
+    void Build()
+    {
         AddThemeStyleboxOverride("panel", UiStyle.BuildBar());
         // One row (ui-style.md 3.13): the Move garden handle, the tools, the two views' switches, Done; a divider
         // between each group.
@@ -529,7 +582,7 @@ public partial class MoveHandle : Control
 
     public MoveHandle()
     {
-        CustomMinimumSize = new Vector2(ToolButton.Size32, ToolButton.Size32);
+        CustomMinimumSize = new Vector2(ToolButton.HitSize, ToolButton.HitSize);
         MouseFilter = MouseFilterEnum.Stop;
         MouseDefaultCursorShape = CursorShape.Move;
         MouseEntered += QueueRedraw;
@@ -545,6 +598,7 @@ public partial class MoveHandle : Control
     public override void _Draw()
     {
         var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
         bool hovered = GetGlobalRect().HasPoint(GetGlobalMousePosition());
         var ink = hovered ? UiStyle.Text : UiStyle.TextDim;
         if (hovered) DrawCircle(c, ToolButton.HoverRadius, UiStyle.HoverFill);
@@ -569,8 +623,8 @@ public partial class BeckonFrame : Control
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
         SetAnchorsPreset(LayoutPreset.FullRect);
-        OffsetLeft = OffsetTop = -4;
-        OffsetRight = OffsetBottom = 4;
+        OffsetLeft = OffsetTop = -UiStyle.Px(4);
+        OffsetRight = OffsetBottom = UiStyle.Px(4);
     }
 
     public override void _Process(double delta)

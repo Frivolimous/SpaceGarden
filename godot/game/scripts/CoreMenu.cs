@@ -23,8 +23,8 @@ public partial class CoreMenu : Control
     const float MaxStep = 36; // degrees between neighbouring slots, at most
 
     readonly List<ToolButton> buttons = new();
-    readonly PanelContainer chip;
-    readonly Label label;
+    PanelContainer chip = null!;
+    Label label = null!;
     Tween? fade;
 
     public bool IsOpen { get; private set; }
@@ -39,6 +39,23 @@ public partial class CoreMenu : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
+        Build();
+    }
+
+    // At a new text size: its discs and chip made again (the widget lights, dots and beckons them every frame).
+    public void Restyle()
+    {
+        foreach (var child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+        buttons.Clear();
+        Build();
+    }
+
+    void Build()
+    {
         foreach (var (tool, _) in Slots)
         {
             var button = new ToolButton(tool, disc: true);
@@ -117,12 +134,14 @@ public partial class CoreMenu : Control
     {
         int n = buttons.Count;
         float step = n > 1 ? Mathf.Min(MaxStep, Spread / (n - 1)) : 0;
-        float slot = ToolButton.DiscRadius;
+        // (At the text size: the discs, and the ring round the core, grow with it; the core's own size is the plant's.)
+        float s = UiStyle.Scale;
+        float slot = ToolButton.DiscRadius * s, old = OldSlot * s;
         // Far enough out that neighbouring slots don't touch: the ring the 16 px discs had, out by the 2 px they grew
         // (ui-style.md change 9: the same angles).
-        float ring = Mathf.Max(coreRadius + Gap + OldSlot, n > 1 ? (OldSlot + 3) / Mathf.Sin(Mathf.DegToRad(step) / 2) : 0)
-            + (slot - OldSlot);
-        Above = core.Y + ring + slot + 24 > viewport.Y;
+        float ring = Mathf.Max(coreRadius + Gap * s + old, n > 1 ? (old + 3 * s) / Mathf.Sin(Mathf.DegToRad(step) / 2) : 0)
+            + (slot - old);
+        Above = core.Y + ring + slot + 24 * s > viewport.Y;
         float sign = Above ? -1 : 1;
         for (int i = 0; i < n; i++)
         {

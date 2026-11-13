@@ -15,8 +15,8 @@ public partial class EvolutionMenu : Control
     const float Step = 44; // degrees between neighbouring slots
 
     readonly List<EvolutionButton> buttons = new();
-    readonly PanelContainer card;
-    readonly Label name, does, becomes;
+    PanelContainer card = null!;
+    Label name = null!, does = null!, becomes = null!;
     Tween? fade;
 
     public bool IsOpen { get; private set; }
@@ -30,6 +30,22 @@ public partial class EvolutionMenu : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
+        Build();
+    }
+
+    // At a new text size: its card made again, and its slots too if it's open.
+    public void Restyle(Garden garden)
+    {
+        foreach (var b in buttons) b.QueueFree();
+        buttons.Clear();
+        RemoveChild(card);
+        card.QueueFree();
+        Build();
+        if (IsOpen && Seedling != null) Open(garden, Seedling);
+    }
+
+    void Build()
+    {
         var style = UiStyle.Panel(); // (ui-style.md 3.5)
         card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         card.AddThemeStyleboxOverride("panel", style);
@@ -89,10 +105,12 @@ public partial class EvolutionMenu : Control
     public void Follow(Vector2 at, float radius, Vector2 viewport)
     {
         int n = buttons.Count;
-        float slot = EvolutionButton.Radius;
-        float ring = Mathf.Max(radius + Gap + slot, n > 1 ? (slot + 3) / Mathf.Sin(Mathf.DegToRad(Step) / 2) : 0);
+        // (At the text size: the discs and their spacing grow with it; the seedling's own size is the plant's.)
+        float s = UiStyle.Scale;
+        float slot = EvolutionButton.Radius * s, apart = 8 * s;
+        float ring = Mathf.Max(radius + Gap * s + slot, n > 1 ? (slot + 3 * s) / Mathf.Sin(Mathf.DegToRad(Step) / 2) : 0);
         // Below if the slots and the card beyond them fit there.
-        bool above = Above = at.Y + ring + slot + 8 + card.GetCombinedMinimumSize().Y + 8 > viewport.Y;
+        bool above = Above = at.Y + ring + slot + apart + card.GetCombinedMinimumSize().Y + apart > viewport.Y;
         float sign = above ? -1 : 1;
         for (int i = 0; i < n; i++)
         {
@@ -118,8 +136,8 @@ public partial class EvolutionMenu : Control
         // Beyond the ring, on the far side from the seedling, under the hovered disc but clear of them all: its edge 8
         // px beyond the farthest disc (the middle one, on a ring of three).
         var centre = hovered.Position + hovered.Size / 2;
-        float far = above ? buttons.Min(b => b.Position.Y + b.Size.Y / 2) - slot - 8 - cardSize.Y
-            : buttons.Max(b => b.Position.Y + b.Size.Y / 2) + slot + 8;
+        float far = above ? buttons.Min(b => b.Position.Y + b.Size.Y / 2) - slot - apart - cardSize.Y
+            : buttons.Max(b => b.Position.Y + b.Size.Y / 2) + slot + apart;
         var place = new Vector2(centre.X - cardSize.X / 2, far);
         card.Position = place.Clamp(new Vector2(4, 4), viewport - cardSize - new Vector2(4, 4));
         card.Size = cardSize;
@@ -140,7 +158,7 @@ public partial class EvolutionButton : Control
     {
         Kind = kind;
         Level = level;
-        CustomMinimumSize = new Vector2(Radius * 2 + 2, Radius * 2 + 2);
+        CustomMinimumSize = new Vector2(UiStyle.Px(Radius * 2 + 2), UiStyle.Px(Radius * 2 + 2));
         MouseFilter = MouseFilterEnum.Stop;
         MouseEntered += () => { Hover = true; QueueRedraw(); };
         MouseExited += () => { Hover = false; QueueRedraw(); };
@@ -156,14 +174,16 @@ public partial class EvolutionButton : Control
     public override void _Draw()
     {
         var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
         var spec = Evolutions.All[Kind];
         var hue = GardenView.Rgb(spec.Rgb);
         // Its kind's border, ink @ 0.60 (ui-style.md 3.5); full under the pointer.
         UiStyle.DrawDisc(this, c, Radius, UiStyle.KindInk(hue) with { A = Hover ? 1 : 0.60f }, Hover ? ToolButton.Stroke : 1);
         ToolButton.DrawShape(this, c, NodeSpecs.All[spec.Becomes].Shape, 9, hue);
         // A repeat's level, small in the corner.
+        UiStyle.ResetScale(this); // (sized already)
         if (Level > 1)
-            DrawString(UiStyle.SemiBold, c + new Vector2(7, 15), Level == 2 ? "II" : Level == 3 ? "III" : $"{Level}",
+            DrawString(UiStyle.SemiBold, c + new Vector2(7, 15) * UiStyle.Scale, Level == 2 ? "II" : Level == 3 ? "III" : $"{Level}",
                 HorizontalAlignment.Left, -1, UiStyle.SizeLabel, UiStyle.TextDim);
     }
 }

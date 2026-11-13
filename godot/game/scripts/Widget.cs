@@ -83,7 +83,7 @@ public partial class Widget : Node
     enum MenuId
     {
         AlwaysOnTop, Speed1, Speed60, Speed3600, Reset, Quit, FruitBorrows, Export, Size0 = 100, Idle0 = 200,
-        AmbientOpacity0 = 300, AmbientScale0 = 400, AmbientIdle0 = 500,
+        AmbientOpacity0 = 300, AmbientScale0 = 400, AmbientIdle0 = 500, TextSize0 = 600,
     }
 
     public int IdleFps
@@ -121,12 +121,15 @@ public partial class Widget : Node
     // a gold ring breathing around a part, a bud button, a menu slot or a shaping tool, or a frame around a card's
     // Forming line or Research's Buy. What the step holds back is greyed (see Garden.TutorialAllows).
     readonly PanelContainer tutorialPanel = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move, Visible = false };
-    readonly Label tutorialTitle = new() { LabelSettings = UiStyle.FontTitle(UiStyle.Text), MouseFilter = Control.MouseFilterEnum.Ignore };
-    readonly RichTextLabel tutorialText = TutorialRich(UiStyle.SizeBody);
-    readonly TutorialMark tutorialMark = new();
-    readonly Button tutorialContinue = new() { Text = "Continue", FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
-    readonly TutorialDots tutorialDots = new();
-    const float TutorialWidth = 260, TutorialFlashSeconds = 1.2f, TutorialGap = 8;
+    // (Its insides are made in BuildTutorial, again at a new text size.)
+    Label tutorialTitle = null!;
+    RichTextLabel tutorialText = null!;
+    TutorialMark tutorialMark = null!;
+    Button tutorialContinue = null!;
+    TutorialDots tutorialDots = null!;
+    const float TutorialFlashSeconds = 1.2f;
+    static float TutorialWidth => UiStyle.Px(260);
+    static float TutorialGap => UiStyle.Px(8);
     float tutorialFlash;
     float infoHeight = 150; // the info panel's last height, so the tutorial keeps clear of it while it's closed
     Vector2? tutorialGrab, tutorialAt; // held: where on the panel the pointer took it; and where it is
@@ -255,9 +258,7 @@ public partial class Widget : Node
         cards.AddChild(gardenCard);
         cards.AddChild(infoDivider);
         cards.AddChild(partCard);
-        var infoStyle = UiStyle.Panel();
-        infoStyle.ContentMarginLeft = infoStyle.ContentMarginRight = infoStyle.ContentMarginTop = infoStyle.ContentMarginBottom = 0;
-        info.AddThemeStyleboxOverride("panel", infoStyle);
+        StyleInfo();
         info.TooltipText = "";
         info.AddChild(cards);
         info.Visible = false;
@@ -328,6 +329,10 @@ public partial class Widget : Node
 
         menu.AddSeparator("SIZE");
         for (int i = 0; i < Sizes.Length; i++) menu.AddRadioCheckItem($"{Sizes[i] * 100:0}%", (int)MenuId.Size0 + i);
+        // The UI's text and chrome, not the plant (ui-style.md 2.1.1).
+        menu.AddSeparator("TEXT SIZE");
+        for (int i = 0; i < UiStyle.Scales.Length; i++)
+            menu.AddRadioCheckItem($"{UiStyle.Scales[i] * 100:0}%{(i == 0 ? " (default)" : "")}", (int)MenuId.TextSize0 + i);
         menu.AddSeparator("IDLE FRAME RATE");
         for (int i = 0; i < IdleRates.Length; i++)
             menu.AddRadioCheckItem($"{IdleRates[i]} fps{(IdleRates[i] == 30 ? " (default)" : "")}", (int)MenuId.Idle0 + i);
@@ -374,12 +379,60 @@ public partial class Widget : Node
             main.NewGarden();
         };
         toolbarLayer.AddChild(confirmNew); // (last: over the windows)
-        // The question waiting for a second tap: a chip in the Armed look (ui-style.md 3.3).
+        askPill.AddChild(askText);
+        StyleAsk();
+        toolbarLayer.AddChild(askPill);
+        tutorialPanel.GuiInput += e =>
+        {
+            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
+            tutorialGrab = press.Position;
+            tutorialPanel.AcceptEvent();
+        };
+        BuildTutorial();
+        toolbarLayer.AddChild(tutorialPanel);
+
+        tray.Icon = TrayIcon();
+        tray.Tooltip = $"Space Garden: click to show or hide, right-click for settings. {Hotkey.Name} to wake the garden.";
+        tray.Pressed += (button, position) =>
+        {
+            if (button == (long)MouseButton.Left) SetMode(Mode == DisplayMode.Minimised ? DisplayMode.Active : DisplayMode.Minimised);
+            else if (button == (long)MouseButton.Right) OpenSettings(position);
+        };
+        AddChild(tray);
+        Hotkey.Register();
+        ClickThrough.Opacity(opacity);
+        ClickThrough.Set(false); // (layered at once, so the window is see-through until it fades in)
+    }
+
+    // The cards' shared panel: no padding of its own (each card has its own).
+    void StyleInfo()
+    {
+        var infoStyle = UiStyle.Panel();
+        infoStyle.ContentMarginLeft = infoStyle.ContentMarginRight = infoStyle.ContentMarginTop = infoStyle.ContentMarginBottom = 0;
+        info.AddThemeStyleboxOverride("panel", infoStyle);
+    }
+
+    // The question waiting for a second tap: a chip in the Armed look (ui-style.md 3.3).
+    void StyleAsk()
+    {
         askPill.AddThemeStyleboxOverride("panel", UiStyle.ArmedChip());
         askText.LabelSettings = UiStyle.FontSmallStrong(UiStyle.Danger);
-        askPill.AddChild(askText);
-        toolbarLayer.AddChild(askPill);
-        // The tutorial's panel (ui-style.md 3.12).
+        askPill.Size = Vector2.Zero;
+    }
+
+    // The tutorial's panel (ui-style.md 3.12), its insides made anew (and again at a new text size).
+    void BuildTutorial()
+    {
+        foreach (var child in tutorialPanel.GetChildren())
+        {
+            tutorialPanel.RemoveChild(child);
+            child.QueueFree();
+        }
+        tutorialTitle = new() { LabelSettings = UiStyle.FontTitle(UiStyle.Text), MouseFilter = Control.MouseFilterEnum.Ignore };
+        tutorialText = TutorialRich(UiStyle.SizeBody);
+        tutorialMark = new();
+        tutorialContinue = new() { Text = "Continue", FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+        tutorialDots = new();
         var tutorialStyle = UiStyle.Panel();
         tutorialStyle.BorderColor = UiStyle.Accent with { A = 0.50f }; // the one coloured edge: it asks for attention
         tutorialPanel.AddThemeStyleboxOverride("panel", tutorialStyle);
@@ -396,7 +449,7 @@ public partial class Widget : Node
         var tutorialWords = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         tutorialWords.AddThemeConstantOverride("separation", UiStyle.Space1);
         var titleRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        titleRow.AddThemeConstantOverride("separation", 6);
+        titleRow.AddThemeConstantOverride("separation", UiStyle.Px(6));
         titleRow.AddChild(tutorialTitle);
         titleRow.AddChild(tutorialMark);
         tutorialWords.AddChild(titleRow);
@@ -411,25 +464,43 @@ public partial class Widget : Node
         };
         tutorialColumn.AddChild(tutorialContinue);
         tutorialPanel.AddChild(tutorialColumn);
-        tutorialPanel.GuiInput += e =>
-        {
-            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
-            tutorialGrab = press.Position;
-            tutorialPanel.AcceptEvent();
-        };
-        toolbarLayer.AddChild(tutorialPanel);
+        tutorialPanel.Size = Vector2.Zero;
+        shownStep = null; // (its words are set again)
+    }
 
-        tray.Icon = TrayIcon();
-        tray.Tooltip = $"Space Garden: click to show or hide, right-click for settings. {Hotkey.Name} to wake the garden.";
-        tray.Pressed += (button, position) =>
+    // The Text size setting (ui-style.md 2.1.1): the theme takes it at once (UiStyle.SetScale), and every surface built
+    // by hand here is built again at it, where it was and showing what it showed. Notes already showing keep their
+    // size until they fade.
+    public float TextScale
+    {
+        get => UiStyle.Scale;
+        set
         {
-            if (button == (long)MouseButton.Left) SetMode(Mode == DisplayMode.Minimised ? DisplayMode.Active : DisplayMode.Minimised);
-            else if (button == (long)MouseButton.Right) OpenSettings(position);
-        };
-        AddChild(tray);
-        Hotkey.Register();
-        ClickThrough.Opacity(opacity);
-        ClickThrough.Set(false); // (layered at once, so the window is see-through until it fades in)
+            if (UiStyle.SetScale(value)) Restyle();
+            CheckMenu();
+        }
+    }
+
+    void Restyle()
+    {
+        toolbar.Restyle();
+        shapingBar.Restyle();
+        barAt = null; // (set down again over the backdrop)
+        partCard.Restyle();
+        gardenCard.Restyle();
+        StyleInfo();
+        info.Size = Vector2.Zero;
+        almanac.Restyle();
+        research.Restyle();
+        hubPanel.Restyle();
+        coreMenu.Restyle();
+        evolutionMenu.Restyle(Garden);
+        undo.Restyle();
+        StyleAsk();
+        BuildTutorial();
+        confirmNew.Restyle();
+        if (confirmNew.IsOpen) confirmNew.Open(GetViewport().GetVisibleRect().Size / Dpi);
+        foreach (var popup in new[] { menu, ambientMenu, devMenu }) popup.ResetSize(); // (the theme changed under it)
     }
 
     public override void _ExitTree() => Hotkey.Unregister();
@@ -1419,7 +1490,7 @@ public partial class Widget : Node
         label.AddThemeFontSizeOverride("normal_font_size", size);
         label.AddThemeFontSizeOverride("bold_font_size", size);
         label.AddThemeColorOverride("default_color", UiStyle.Text);
-        label.AddThemeConstantOverride("line_separation", 2);
+        label.AddThemeConstantOverride("line_separation", UiStyle.Px(2));
         return label;
     }
 
@@ -1602,6 +1673,9 @@ public partial class Widget : Node
             case MenuId.Quit: main.SaveAndQuit(); break;
             case MenuId.FruitBorrows: fruitBorrowsPush = !fruitBorrowsPush; break;
             case MenuId.Export: main.ExportTracking(null); break;
+            case >= MenuId.TextSize0:
+                TextScale = UiStyle.Scales[(int)id - (int)MenuId.TextSize0];
+                break;
             case >= MenuId.AmbientIdle0:
                 SetAmbient(AmbientOpacity, AmbientScale, IdleRates[(int)id - (int)MenuId.AmbientIdle0]);
                 break;
@@ -1625,6 +1699,7 @@ public partial class Widget : Node
         Check(devMenu, MenuId.Speed3600, main.GrowthSpeed == 3600);
         Check(devMenu, MenuId.FruitBorrows, fruitBorrowsPush);
         for (int i = 0; i < Sizes.Length; i++) Check(menu, MenuId.Size0 + i, Mathf.IsEqualApprox(Sizes[i], plantScale));
+        for (int i = 0; i < UiStyle.Scales.Length; i++) Check(menu, MenuId.TextSize0 + i, Mathf.IsEqualApprox(UiStyle.Scales[i], UiStyle.Scale));
         for (int i = 0; i < IdleRates.Length; i++) Check(menu, MenuId.Idle0 + i, IdleRates[i] == idleFps);
         for (int i = 0; i < AmbientOpacities.Length; i++)
             Check(ambientMenu, MenuId.AmbientOpacity0 + i, Mathf.IsEqualApprox(AmbientOpacities[i], AmbientOpacity));
@@ -1655,7 +1730,9 @@ public partial class Widget : Node
 // The tutorial's header dots (ui-style.md 3.12): one a step, 5 px, the current one in the accent, the rest faint.
 public partial class TutorialDots : Control
 {
-    const float Dot = 5, Gap = 4;
+    // (At the text size.)
+    static float Dot => 5 * UiStyle.Scale;
+    static float Gap => 4 * UiStyle.Scale;
     int done, count;
 
     public TutorialDots()
@@ -1690,7 +1767,7 @@ public partial class TutorialMark : Control
     public TutorialMark()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        CustomMinimumSize = new Vector2(18, 18);
+        CustomMinimumSize = new Vector2(UiStyle.Px(18), UiStyle.Px(18));
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
     }
 
@@ -1705,6 +1782,7 @@ public partial class TutorialMark : Control
     public override void _Draw()
     {
         var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
         if (step is TutorialStep.Pot or TutorialStep.Tools)
         {
             ShapingLook.DrawIcon(this, Tool.Pot, c, UiStyle.Text);

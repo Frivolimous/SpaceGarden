@@ -18,15 +18,15 @@ public partial class Card : PanelContainer
     static readonly Color QuirkInk = UiStyle.TextDim;
     static readonly Color HubInk = UiStyle.KindInk(NodeKind.Hub);
 
-    // The label column, and a note across the card (a quirk, an aside); shared, as their colour never changes.
-    static readonly LabelSettings LabelLook = UiStyle.FontBody(UiStyle.TextDim);
-    static readonly LabelSettings NoteLook = UiStyle.FontSmall(UiStyle.TextDim);
-    const float MinWidth = 184; // the card's least width (3.2)
-    const int ColumnGap = UiStyle.Space4; // the least room between a label and its value
-    const int GroupGap = UiStyle.Space2; // between groups of rows
+    // The label column, and a note across the card (a quirk, an aside); shared by its rows, as their colour never
+    // changes (made again at a new text size).
+    LabelSettings LabelLook = null!, NoteLook = null!;
+    static float MinWidth => UiStyle.Px(184); // the card's least width (3.2)
+    static int ColumnGap => UiStyle.Space4; // the least room between a label and its value
+    static int GroupGap => UiStyle.Space2; // between groups of rows
 
-    readonly Label heading;
-    readonly VBoxContainer column;
+    Label heading = null!;
+    VBoxContainer column = null!;
     // Each row: [0] the label (or a note across the card), [1] the gap, [2..] the value's pieces.
     readonly List<HBoxContainer> rows = new();
     double refreshTimer;
@@ -41,6 +41,31 @@ public partial class Card : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
+        Build();
+    }
+
+    bool inline;
+
+    // At a new text size: built again, its lines shown again at once.
+    public void Restyle()
+    {
+        formingFrame.GetParent()?.RemoveChild(formingFrame); // (it lives on a row's label)
+        foreach (var child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+        rows.Clear();
+        Build();
+        if (inline) Inline();
+        Size = Vector2.Zero; // (shrinks to fit)
+        refreshTimer = 0;
+    }
+
+    void Build()
+    {
+        LabelLook = UiStyle.FontBody(UiStyle.TextDim);
+        NoteLook = UiStyle.FontSmall(UiStyle.TextDim);
         CustomMinimumSize = new Vector2(MinWidth, 0);
         AddThemeStyleboxOverride("panel", UiStyle.Panel());
         column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -53,7 +78,10 @@ public partial class Card : PanelContainer
         };
         // The heading, with the buff mark after it while the part is buffed, and the buff's time left beside it.
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        top.AddThemeConstantOverride("separation", 6);
+        top.AddThemeConstantOverride("separation", UiStyle.Px(6));
+        bool wasBuffed = buffed?.Visible ?? false, wasMoonlit = moonlit?.Visible ?? false;
+        buffed = new BuffMark { Visible = wasBuffed };
+        moonlit = new BuffMark(NodeKind.Moonflower) { Visible = wasMoonlit, TooltipText = "Moonlit: a Moonflower nearby" };
         top.AddChild(heading);
         top.AddChild(buffed);
         buffTime = new Label
@@ -67,20 +95,22 @@ public partial class Card : PanelContainer
         column.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, UiStyle.Space1) });
     }
 
-    readonly Label buffTime;
+    Label buffTime = null!;
 
     // A small glow fruit beside the heading while a buff blob's boost is running on the part (a Buffer's or a glow's).
-    readonly BuffMark buffed = new() { Visible = false };
+    BuffMark buffed = null!;
     // And the Moonflower's rose while one nearby boosts this wild flower (Jeremy, Nov 3).
-    readonly BuffMark moonlit = new(NodeKind.Moonflower) { Visible = false, TooltipText = "Moonlit: a Moonflower nearby" };
+    BuffMark moonlit = null!;
 
     // Inside the shared info panel (Jeremy, Nov 3: the part's and the garden's cards in one panel): no frame of its
     // own, the panel's is round both.
     public void Inline()
     {
+        inline = true;
+        int x = UiStyle.Px(12), y = UiStyle.Px(10);
         AddThemeStyleboxOverride("panel", new StyleBoxEmpty
         {
-            ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 10, ContentMarginBottom = 10,
+            ContentMarginLeft = x, ContentMarginRight = x, ContentMarginTop = y, ContentMarginBottom = y,
         });
     }
 
@@ -400,14 +430,14 @@ public partial class BuffMark : Control
     {
         this.kind = kind;
         MouseFilter = MouseFilterEnum.Ignore;
-        CustomMinimumSize = new Vector2(14, 14);
+        CustomMinimumSize = new Vector2(UiStyle.Px(14), UiStyle.Px(14));
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
     }
 
     public override void _Draw()
     {
         var spec = NodeSpecs.All[kind];
-        ToolButton.DrawShape(this, Size / 2, spec.Shape, 6, GardenView.Rgb(spec.Rgb));
+        ToolButton.DrawShape(this, Size / 2, spec.Shape, 6 * UiStyle.Scale, GardenView.Rgb(spec.Rgb));
     }
 }
 
@@ -423,9 +453,8 @@ public partial class UndoPill : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        // A chip (ui-style.md 3.4), in Text.
-        AddThemeStyleboxOverride("panel", UiStyle.Chip());
-        text = new Label { LabelSettings = UiStyle.FontSmallStrong(UiStyle.Text), MouseFilter = MouseFilterEnum.Ignore };
+        text = new Label { MouseFilter = MouseFilterEnum.Ignore };
+        Restyle();
         AddChild(text);
         TooltipText = "Put the last pruned branch back (Ctrl+Z)";
         MouseEntered += () => Modulate = UiStyle.HoverModulate;
@@ -439,7 +468,7 @@ public partial class UndoPill : PanelContainer
     }
 
     // Whether the pointer is on it (in its layer's units).
-    public bool Catches(Vector2 point) => Visible && GetGlobalRect().Grow(4).HasPoint(point);
+    public bool Catches(Vector2 point) => Visible && GetGlobalRect().Grow(UiStyle.Px(4)).HasPoint(point);
 
     public void Update(Garden garden, double delta)
     {
@@ -450,4 +479,12 @@ public partial class UndoPill : PanelContainer
     }
 
     public void RefreshNow() => refreshTimer = 0;
+
+    // A chip (ui-style.md 3.4), in Text; again at a new text size.
+    public void Restyle()
+    {
+        AddThemeStyleboxOverride("panel", UiStyle.Chip());
+        text.LabelSettings = UiStyle.FontSmallStrong(UiStyle.Text);
+        Size = Vector2.Zero;
+    }
 }

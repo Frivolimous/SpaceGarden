@@ -14,9 +14,10 @@ public partial class FloatingWindow : PanelContainer
     protected static readonly Color Tint = UiStyle.Accent;
 
     // Its page, under the header; and the note beside its title.
-    protected readonly VBoxContainer Column;
-    protected readonly Label Note;
-    readonly HBoxContainer Bar;
+    protected VBoxContainer Column = null!;
+    protected Label Note = null!;
+    HBoxContainer Bar = null!;
+    readonly string title, closeTip;
     Tween? fade;
     Vector2? grab; // while the header is held: where on the window the pointer took it
     bool away;
@@ -31,9 +32,36 @@ public partial class FloatingWindow : PanelContainer
 
     public FloatingWindow(string title, string closeTip)
     {
+        this.title = title;
+        this.closeTip = closeTip;
         MouseFilter = MouseFilterEnum.Stop; // a click on it stays on it, and the wheel scrolls it
         Theme = UiStyle.Theme; // (its scrollbar and tooltips: a CanvasLayer keeps the root's theme from it)
         Visible = false;
+        Build();
+    }
+
+    // At a new text size: the chrome and the page built again, where it was; what it showed comes back (Restyled).
+    public void Restyle()
+    {
+        LetGo();
+        foreach (var child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+        Build();
+        Restyled();
+        Size = Vector2.Zero; // (shrinks to fit)
+    }
+
+    // The page's own, under the header (a subclass's: built here, and again at a new text size).
+    protected virtual void BuildPage() { }
+
+    // Just built again at a new text size: a chance to show again what it showed.
+    protected virtual void Restyled() { }
+
+    void Build()
+    {
         // (ui-style.md 3.7: the panel has no margin of its own; the header and the body carry theirs.)
         var style = UiStyle.Panel();
         style.ContentMarginLeft = style.ContentMarginRight = style.ContentMarginTop = style.ContentMarginBottom = 0;
@@ -91,18 +119,25 @@ public partial class FloatingWindow : PanelContainer
 
         Overlay = new Control { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(Overlay);
+        BuildPage();
     }
 
-    // The window's measures (ui-style.md 2.2, 3.7).
-    public const int HeaderHeight = 36, HeaderLeft = 12, HeaderRight = 6, BodyPad = 12, BodyGap = 8;
-    const int TitleGap = 10, NoteGap = 6, ControlsGap = 8;
+    // The window's measures (ui-style.md 2.2, 3.7), at the text size.
+    public static int HeaderHeight => UiStyle.Px(36);
+    public static int HeaderLeft => UiStyle.Px(12);
+    public static int HeaderRight => UiStyle.Px(6);
+    public static int BodyPad => UiStyle.Px(12);
+    public static int BodyGap => UiStyle.Px(8);
+    static int TitleGap => UiStyle.Px(10);
+    static int NoteGap => UiStyle.Px(6);
+    static int ControlsGap => UiStyle.Px(8);
 
-    readonly VBoxContainer frame;
-    readonly HBoxContainer notes;
-    readonly ColorRect divider;
-    readonly MarginContainer body;
+    VBoxContainer frame = null!;
+    HBoxContainer notes = null!;
+    ColorRect divider = null!;
+    MarginContainer body = null!;
     // Over the whole window, outside its layout: for what sits on a corner (the Almanac's grip).
-    protected readonly Control Overlay;
+    protected Control Overlay = null!;
 
     static Label NoteLabel(LabelSettings settings) => new()
     {
@@ -219,7 +254,7 @@ public partial class ConfirmButton : Button
     public event Action? Confirmed;
 
     const double ConfirmSeconds = 3;
-    const float BinSize = 24;
+    static float BinSize => UiStyle.Px(24);
 
     readonly string label, confirm;
     double armed;
@@ -277,6 +312,7 @@ public partial class ConfirmButton : Button
     {
         if (label != "" || armed > 0) return;
         var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
         var ink = IsHovered() ? UiStyle.Danger : UiStyle.TextFaint;
         DrawLine(c + new Vector2(-5.5f, -4), c + new Vector2(5.5f, -4), ink, 1.4f, true);
         DrawLine(c + new Vector2(-1.5f, -5.5f), c + new Vector2(1.5f, -5.5f), ink, 1.4f, true);
@@ -290,7 +326,9 @@ public partial class ConfirmButton : Button
 // the page showing, TextDim otherwise; under the pointer, Text on a HoverFill ground.
 public partial class WindowTab : Button
 {
-    public const int Height = 30, Pad = 10, Line = 2;
+    public static int Height => UiStyle.Px(30);
+    public static int Pad => UiStyle.Px(10);
+    public static int Line => UiStyle.Px(2);
 
     public WindowTab(string name, ButtonGroup group)
     {
@@ -332,7 +370,7 @@ public partial class WindowControl : Control
 {
     public event Action? Pressed;
 
-    const float Size24 = 24, HoverRadius = 12, Half = 5; // half of the 10 px strokes
+    const float Size24 = 24, HoverRadius = 12, Half = 5; // half of the 10 px strokes (at 100%: drawn at the text size)
 
     WindowGlyph glyph;
     bool hover;
@@ -346,7 +384,7 @@ public partial class WindowControl : Control
     public WindowControl(WindowGlyph glyph)
     {
         this.glyph = glyph;
-        CustomMinimumSize = new Vector2(Size24, Size24);
+        CustomMinimumSize = new Vector2(UiStyle.Px(Size24), UiStyle.Px(Size24));
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
         MouseFilter = MouseFilterEnum.Stop;
         MouseDefaultCursorShape = CursorShape.PointingHand;
@@ -366,6 +404,7 @@ public partial class WindowControl : Control
     public override void _Draw()
     {
         var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
         if (hover) DrawCircle(c, HoverRadius, UiStyle.HoverFill);
         var ink = hover ? UiStyle.Text : UiStyle.TextDim;
         const float w = ToolButton.Stroke;
@@ -406,16 +445,35 @@ public partial class ConfirmPanel : PanelContainer
 {
     public event Action? Confirmed;
 
-    public const float Width = 320;
+    public static float Width => UiStyle.Px(320);
 
     public bool IsOpen { get; private set; }
     Tween? fade;
+    readonly string title, body, answer;
 
     public ConfirmPanel(string title, string body, string answer)
     {
+        (this.title, this.body, this.answer) = (title, body, answer);
         MouseFilter = MouseFilterEnum.Stop; // takes clicks while open, like any window
         Theme = UiStyle.Theme;
         Visible = false;
+        Build();
+    }
+
+    // At a new text size: built again (the widget centres it again, if open).
+    public void Restyle()
+    {
+        foreach (var child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+        Build();
+        Size = Vector2.Zero;
+    }
+
+    void Build()
+    {
         AddThemeStyleboxOverride("panel", UiStyle.Panel());
         CustomMinimumSize = new Vector2(Width, 0);
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -425,7 +483,7 @@ public partial class ConfirmPanel : PanelContainer
         column.AddChild(new Label
         {
             Text = body, MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontBody(),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(Width - 24, 0),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(Width - UiStyle.Px(24), 0),
         });
         var buttons = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
         buttons.AddThemeConstantOverride("separation", UiStyle.Space2);

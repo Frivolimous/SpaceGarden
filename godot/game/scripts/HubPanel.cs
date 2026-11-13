@@ -15,12 +15,19 @@ public partial class HubPanel : FloatingWindow
     public event Action<NodeKind>? BuyPressed;
     // Respec (Jeremy, Nov 3): every path back to 0, the points refunded but a level's worth (Garden.RespecHub).
     public event Action? RespecPressed;
-    readonly ConfirmButton respec;
-    readonly Control footer;
+    ConfirmButton respec = null!;
+    Control footer = null!;
 
     const double RefreshSeconds = 0.25;
-    const float RowWidth = 320, BuyWidth = 44;
-    const int ColumnGap = 8, RowGap = 4, RowPadX = 8, RowPadY = 6, LabelAbove = 12, LabelBelow = 6;
+    // (At the text size.)
+    static float RowWidth => UiStyle.Px(320);
+    static float BuyWidth => UiStyle.Px(44);
+    static int ColumnGap => UiStyle.Px(8);
+    static int RowGap => UiStyle.Px(4);
+    static int RowPadX => UiStyle.Px(8);
+    static int RowPadY => UiStyle.Px(6);
+    static int LabelAbove => UiStyle.Px(12);
+    static int LabelBelow => UiStyle.Px(6);
 
     public static readonly Color HueInk = UiStyle.KindInk(NodeKind.Hub);
 
@@ -51,18 +58,23 @@ public partial class HubPanel : FloatingWindow
         NextPointEta(garden, growthSpeed) is { } eta ? $" (in {eta})" : "";
 
     readonly List<PathRow> rows = new();
-    readonly Label poolText;
-    readonly PoolBar poolBar;
+    Label poolText = null!;
+    PoolBar poolBar = null!;
     double refreshTimer;
 
-    public HubPanel() : base("Hub", "Close the Hub")
+    public HubPanel() : base("Hub", "Close the Hub") { }
+
+    protected override void Restyled() => refreshTimer = 0;
+
+    protected override void BuildPage()
     {
+        rows.Clear();
         Note.LabelSettings = UiStyle.FontSmallStrong(HueInk);
         Note.HorizontalAlignment = HorizontalAlignment.Right;
 
         // The pool: how far it is to the next point, as a bar and a line under it.
         var pool = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        pool.AddThemeConstantOverride("separation", 6);
+        pool.AddThemeConstantOverride("separation", UiStyle.Px(6));
         pool.AddChild(poolBar = new PoolBar());
         pool.AddChild(poolText = new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontSmall(Dim) });
         Column.AddChild(pool);
@@ -114,7 +126,7 @@ public partial class HubPanel : FloatingWindow
         };
         row.AddThemeStyleboxOverride("panel", style);
         var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        line.AddThemeConstantOverride("separation", 8);
+        line.AddThemeConstantOverride("separation", UiStyle.Px(8));
         row.AddChild(line);
 
         var glyph = new PathGlyph(spec.Shape, ink);
@@ -168,7 +180,7 @@ public partial class HubPanel : FloatingWindow
     }
 
     // An undiscovered kind's row: no box, only its padding at the sides.
-    static readonly StyleBoxEmpty Bare = new() { ContentMarginLeft = RowPadX, ContentMarginRight = RowPadX };
+    static StyleBoxEmpty Bare => new() { ContentMarginLeft = RowPadX, ContentMarginRight = RowPadX };
 
     // A discovered row's height (its name over one line of detail, in its padding). An undiscovered row's slot is as
     // high, its one line in the middle, so a section's grid keeps an even rhythm whichever rows are known.
@@ -259,7 +271,7 @@ public partial class PathGlyph : Control
     {
         this.shape = shape;
         this.ink = ink;
-        CustomMinimumSize = new Vector2(18, 18);
+        CustomMinimumSize = new Vector2(UiStyle.Px(18), UiStyle.Px(18));
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
         MouseFilter = MouseFilterEnum.Ignore;
     }
@@ -267,10 +279,12 @@ public partial class PathGlyph : Control
     public override void _Draw()
     {
         var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
         if (!known)
         {
             var faint = UiStyle.TextFaint;
             DrawArc(c, 6.5f, 0, Mathf.Tau, 28, faint, ToolButton.Stroke, true);
+            UiStyle.ResetScale(this); // (the ? is sized already)
             var font = UiStyle.SemiBold;
             var extent = font.GetStringSize("?", HorizontalAlignment.Left, -1, UiStyle.SizeLabel);
             DrawString(font, c + new Vector2(-extent.X / 2, font.GetAscent(UiStyle.SizeLabel) - extent.Y / 2), "?",
@@ -286,7 +300,11 @@ public partial class PathGlyph : Control
 // rest a faint ring; a milestone's pip is larger (8 px).
 public partial class LevelPips : Control
 {
-    const float Pip = 6, Milestone = 8, Gap = 4, Ring = 1.5f;
+    // (At the text size.)
+    static float Pip => 6 * UiStyle.Scale;
+    static float Milestone => 8 * UiStyle.Scale;
+    static float Gap => 4 * UiStyle.Scale;
+    static float Ring => 1.5f * UiStyle.Scale;
     readonly HubPath path;
     readonly Color ink;
     int level = -1;
@@ -307,7 +325,7 @@ public partial class LevelPips : Control
         this.path = path;
         this.ink = ink;
         // (Every row's alike: room for the longest path, with a milestone's extra at each end.)
-        CustomMinimumSize = new Vector2((Pip + Gap) * Hubs.Paths.Max(p => p.MaxLevel) - Gap + (Milestone - Pip), 12);
+        CustomMinimumSize = new Vector2(UiStyle.Px((6 + 4) * Hubs.Paths.Max(p => p.MaxLevel) - 4 + (8 - 6)), UiStyle.Px(12));
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -343,7 +361,7 @@ public partial class PoolBar : Control
 
     public PoolBar()
     {
-        CustomMinimumSize = new Vector2(120, 6);
+        CustomMinimumSize = new Vector2(UiStyle.Px(120), UiStyle.Px(6));
         MouseFilter = MouseFilterEnum.Ignore;
     }
 

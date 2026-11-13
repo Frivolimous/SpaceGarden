@@ -68,6 +68,27 @@ Rules:
 - Sentence case everywhere except `FontLabel`. No full stops on labels, buttons or single-line notes.
 - No text outlines or text shadows anywhere.
 
+#### 2.1.1 Text size (a setting)
+For players who find 12 px small: Settings has a **TEXT SIZE** group after SIZE, with 100% (default), 115% and 130%,
+saved with the other settings (`SaveData.TextScale`). SIZE scales the garden; TEXT SIZE scales the UI and never the
+plant.
+
+- One factor, `UiStyle.Scale`, multiplies everything that makes the UI readable: the type tokens, spacing tokens,
+  radii, content margins, shadows and glows, icon drawing areas and their strokes, button, chip, pill and bar heights,
+  fixed widths (the card's least width, the Expansions cards, the Hub's rows, the tutorial's, the away note's and the
+  tooltips' wrap widths, the New garden question, the Almanac's first and least size) and the Settings menu's marks.
+  Every size is written at 100% and goes through `UiStyle.Px`, which rounds to whole pixels; at 100% nothing changes.
+- Icons are drawn in their 100% units round their middle (`UiStyle.ScaleAround`), so their shapes and 1.6 px strokes
+  grow together; text drawn inside one is drawn after `ResetScale`, at its own (already scaled) size.
+- Not scaled: the plant and its parts, where the link badges sit (their text and patch grow), the selection, hover and
+  alert rings, the beckon ring on a part, and Build mode's backdrop. Gaps measured from the plant (the toolbar's
+  16 px above its part) and the 4 px kept from the screen's edges stay as they are.
+- Sizes at each step: 16 / 13 / 12 / 11 → 18 / 15 / 14 / 13 at 115% → 21 / 17 / 16 / 14 at 130%.
+- It applies at once: the theme is rebuilt in place, and the card, toolbar, core and evolution menus, build bar,
+  windows (keeping where they are, the Almanac its page and its size for its text), tutorial, prune question, Undo
+  pill and New garden question are built again. Notes already showing (the away note, tool-gained notes) keep their
+  size until they fade; the next ones take the new one.
+
 ### 2.2 Spacing
 
 A 4 px grid. `Space1` 4, `Space2` 8, `Space3` 12, `Space4` 16, `Space6` 24. `Hair` 2 is allowed only inside pills
@@ -383,7 +404,7 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 ### 3.11 Settings menu and tooltips
 Both are native popups today in Godot's default theme. They stay native (right-click opens Settings at the pointer,
 which is the right behaviour for a desktop widget) and take their look from **one `Theme` built in code**,
-`UiStyle.BuildTheme()`, assigned to the root window (`GetTree().Root.Theme`) at start-up. The same theme sets the
+`UiStyle.Theme` (filled by `UiStyle.Fill`, and filled again in place at a new text size: 2.1.1), assigned to the root window (`GetTree().Root.Theme`) at start-up. The same theme sets the
 default font to Inter Medium 13, so any control nobody styled by hand is already in the family.
 
 `PopupMenu` (`menu`, `ambientMenu`, `devMenu` in `Widget.cs`):

@@ -64,9 +64,51 @@ public static class UiStyle
     // The tutorial panel's brief brightening when a step changes (flash 0 to its length).
     public static Color Flash(float flash) => new(1 + flash * 0.4f, 1 + flash * 0.4f, 1 + flash * 0.2f);
 
+    // ==== TEXT SIZE (2.1.1) ==== \\
+
+    // The Text size setting: one factor on everything that makes the UI readable (the type, spacing, radii, icons,
+    // control heights, fixed widths, the menu's marks), never on the plant. Every size below is written at 100% and
+    // goes through Px, so at 100% nothing changes.
+    public static readonly float[] Scales = [1f, 1.15f, 1.3f];
+    public static float Scale { get; private set; } = 1;
+
+    // A size at the text size, in whole pixels.
+    public static int Px(float size) => Mathf.RoundToInt(size * Scale);
+
+    // Sets the text size (one of Scales) and rebuilds the theme in place, so everything themed takes it at once; the
+    // surfaces built by hand are restyled by their owners (Widget.SetTextScale). Whether it changed.
+    public static bool SetScale(float scale)
+    {
+        if (!Scales.Any(s => Mathf.IsEqualApprox(s, scale)) || Mathf.IsEqualApprox(scale, Scale)) return false;
+        Scale = scale;
+        if (theme != null)
+        {
+            theme.Clear();
+            Fill(theme);
+        }
+        ThemeTooltips(ThemeDB.GetDefaultTheme());
+        ThemeDB.FallbackFontSize = SizeBody;
+        return true;
+    }
+
+    // Draws what follows round c at the text size: an icon drawn in its 100% units, its strokes and all. (Nothing at
+    // 100%.) ResetScale before drawing text, which is sized already.
+    public static void ScaleAround(CanvasItem on, Vector2 c)
+    {
+        if (Scale != 1) on.DrawSetTransform(c * (1 - Scale), 0, new Vector2(Scale, Scale));
+    }
+
+    public static void ResetScale(CanvasItem on)
+    {
+        if (Scale != 1) on.DrawSetTransform(Vector2.Zero);
+    }
+
     // ==== TYPE (2.1) ==== \\
 
-    public const int SizeTitle = 16, SizeBody = 13, SizeSmall = 12, SizeLabel = 11;
+    public static int SizeTitle => Px(16);
+    public static int SizeBody => Px(13);
+    public static int SizeSmall => Px(12);
+    public static int SizeLabel => Px(11);
 
     static FontVariation? medium, semiBold;
 
@@ -93,7 +135,7 @@ public static class UiStyle
 
     static LabelSettings Settings(Font font, int size, int lineSpacing, Color colour) => new()
     {
-        Font = font, FontSize = size, LineSpacing = lineSpacing, FontColor = colour,
+        Font = font, FontSize = size, LineSpacing = Px(lineSpacing), FontColor = colour,
     };
 
     // Window titles, card headings, the away note's and the tutorial step's title.
@@ -126,8 +168,15 @@ public static class UiStyle
 
     // ==== SPACING AND RADII (2.2, 2.4) ==== \\
 
-    public const int Hair = 2, Space1 = 4, Space2 = 8, Space3 = 12, Space4 = 16, Space6 = 24;
-    public const int RadiusPanel = 12, RadiusInner = 8, RadiusPopup = 6;
+    public static int Hair => Px(2);
+    public static int Space1 => Px(4);
+    public static int Space2 => Px(8);
+    public static int Space3 => Px(12);
+    public static int Space4 => Px(16);
+    public static int Space6 => Px(24);
+    public static int RadiusPanel => Px(12);
+    public static int RadiusInner => Px(8);
+    public static int RadiusPopup => Px(6);
     public const int RadiusPill = 999; // half the height: a StyleBoxFlat scales radii down to fit its box
 
     // ==== MOTION (2.7) ==== \\
@@ -180,13 +229,14 @@ public static class UiStyle
 
     // ==== BOXES (3.1, 3.4) ==== \\
 
+    // (Margins at 100%: they go through Px here.)
     static StyleBoxFlat Box(Color fill, Color border, int radius, int marginX, int marginY)
     {
         var box = new StyleBoxFlat { BgColor = fill, BorderColor = border, AntiAliasing = true };
         box.SetBorderWidthAll(1);
         box.SetCornerRadiusAll(radius);
-        box.ContentMarginLeft = box.ContentMarginRight = marginX;
-        box.ContentMarginTop = box.ContentMarginBottom = marginY;
+        box.ContentMarginLeft = box.ContentMarginRight = Px(marginX);
+        box.ContentMarginTop = box.ContentMarginBottom = Px(marginY);
         return box;
     }
 
@@ -195,7 +245,7 @@ public static class UiStyle
     {
         var box = Box(Surface, Edge, RadiusPanel, 12, 10);
         box.ShadowColor = ShadowColour;
-        box.ShadowSize = ShadowSize;
+        box.ShadowSize = Px(ShadowSize);
         box.ShadowOffset = ShadowOffset;
         return box;
     }
@@ -205,8 +255,8 @@ public static class UiStyle
     {
         var box = Panel();
         box.SetCornerRadiusAll(RadiusPill);
-        box.ContentMarginLeft = box.ContentMarginRight = 4;
-        box.ContentMarginTop = box.ContentMarginBottom = 2;
+        box.ContentMarginLeft = box.ContentMarginRight = Px(4);
+        box.ContentMarginTop = box.ContentMarginBottom = Px(2);
         return box;
     }
 
@@ -220,7 +270,7 @@ public static class UiStyle
     {
         var box = Box(Surface, Edge, RadiusPill, 8, 3);
         box.ShadowColor = DiscShadow;
-        box.ShadowSize = 2;
+        box.ShadowSize = Px(2);
         return box;
     }
 
@@ -235,7 +285,7 @@ public static class UiStyle
     }
 
     public const float ArmedTint = 0.16f; // the Armed fill: Danger at this share
-    public const int ChipGap = 6; // between a chip and what it labels (the prune confirm, the core menu's slot name)
+    public static int ChipGap => Px(6); // between a chip and what it labels (the prune confirm, the core menu's slot name)
 
     // A round disc's ground (the core menu's and evolution menu's slots): its shadow, the surface and its edge.
     public static void DrawDisc(CanvasItem on, Vector2 c, float radius, Color? edge = null, float edgeWidth = 1)
@@ -248,7 +298,7 @@ public static class UiStyle
     // A count on its small sunken disc (3.13): a tool's count on the build bar. In the SemiBold at the label's size,
     // without the label's letter spacing (figures, set tight to fit the disc); a count too wide for the disc makes it
     // a pill.
-    public const float CountDisc = 7;
+    public static float CountDisc => Px(7);
 
     public static void DrawCount(CanvasItem on, Vector2 c, float radius, string text, Color ink, float discAlpha = 1, float alpha = 1)
     {
@@ -271,7 +321,9 @@ public static class UiStyle
     // A part's links in build mode (3.13): the count on a soft SurfaceSunken patch rather than a solid disc, so the
     // part shows round it. Free and part-used counts on a larger, firmer patch; full ones (finished) on a smaller,
     // fainter one, so the part's outline stays visible and finished parts recede. A wide count stretches the patch.
-    public const float LinksPatch = 11, LinksPatchAlpha = 0.75f, LinksPatchFull = 9, LinksPatchFullAlpha = 0.5f;
+    public static float LinksPatch => Px(11);
+    public static float LinksPatchFull => Px(9);
+    public const float LinksPatchAlpha = 0.75f, LinksPatchFullAlpha = 0.5f;
 
     static ImageTexture? softPatch;
 
@@ -296,7 +348,7 @@ public static class UiStyle
         var font = SemiBold;
         float radius = full ? LinksPatchFull : LinksPatch;
         float width = font.GetStringSize(text, HorizontalAlignment.Left, -1, SizeLabel).X;
-        float half = Mathf.Max(radius, width / 2 + 4);
+        float half = Mathf.Max(radius, width / 2 + Px(4));
         on.DrawTextureRect(SoftPatch(), new Rect2(c - new Vector2(half, radius), new Vector2(half, radius) * 2), false,
             Colors.White with { A = (full ? LinksPatchFullAlpha : LinksPatchAlpha) * alpha });
         var origin = c + new Vector2(-width / 2, (font.GetAscent(SizeLabel) - font.GetDescent(SizeLabel)) / 2);
@@ -308,19 +360,19 @@ public static class UiStyle
     {
         var line = new ColorRect
         {
-            Color = EdgeSoft, CustomMinimumSize = new Vector2(1, 20), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            Color = EdgeSoft, CustomMinimumSize = new Vector2(1, Px(20)), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         return Padded(line, Space1, 0, Space1, 0);
     }
 
     // The build bar (3.13): a Pill 40 high around its 32 px buttons.
-    public const int BuildBarHeight = 40;
+    public static int BuildBarHeight => Px(40);
 
     public static StyleBoxFlat BuildBar()
     {
         var box = Pill();
-        box.ContentMarginTop = box.ContentMarginBottom = (BuildBarHeight - 32) / 2;
+        box.ContentMarginTop = box.ContentMarginBottom = (BuildBarHeight - Px(32)) / 2;
         return box;
     }
 
@@ -328,7 +380,7 @@ public static class UiStyle
     public static StyleBoxFlat NotePanel()
     {
         var box = Panel();
-        box.ContentMarginTop = box.ContentMarginBottom = 6;
+        box.ContentMarginTop = box.ContentMarginBottom = Px(6);
         return box;
     }
 
@@ -337,7 +389,10 @@ public static class UiStyle
     // The one button set. Progress is a Primary that can't be bought yet: see Progress() and DrawProgress().
     public enum ButtonKind { Primary, PrimarySmall, Quiet, ToggleOn, Armed }
 
-    public const int PrimaryHeight = 28, PrimaryMinWidth = 96, PrimarySmallHeight = 22, QuietHeight = 24;
+    public static int PrimaryHeight => Px(28);
+    public static int PrimaryMinWidth => Px(96);
+    public static int PrimarySmallHeight => Px(22);
+    public static int QuietHeight => Px(24);
     public const float HoverLift = 0.12f, PressLift = 0.24f; // a filled button's fill, lerped this far to white
 
     static StyleBoxFlat ButtonBox(Color fill, Color border, int marginX)
@@ -451,7 +506,7 @@ public static class UiStyle
         Mathf.RoundToInt(big.GetAscent(bigSize) - small.GetAscent(smallSize));
 
     // Something affordable (3.8): a soft glow in its ink, breathing between these alphas, and a firmer border.
-    public const int GlowSize = 8;
+    public static int GlowSize => Px(8);
     public const float GlowLow = 0.10f, GlowHigh = 0.22f, BorderShort = 0.35f, BorderAffordable = 0.60f;
 
     // ==== THEME (3.11) ==== \\
@@ -459,19 +514,20 @@ public static class UiStyle
     // The one Theme: Inter for anything nobody styled by hand, and the native popups (Settings menu, tooltips).
     static Theme? theme;
     // (Shared: the root has it, and each floating window too, since a CanvasLayer keeps the root's from its controls.)
-    public static Theme Theme => theme ??= BuildTheme();
+    public static Theme Theme => theme ??= Fill(new Theme());
 
-    static Theme BuildTheme()
+    static Theme Fill(Theme theme)
     {
-        var theme = new Theme { DefaultFont = Medium, DefaultFontSize = SizeBody };
+        theme.DefaultFont = Medium;
+        theme.DefaultFontSize = SizeBody;
 
         const string Menu = "PopupMenu";
         var panel = Box(SurfaceOpaque, Edge, RadiusPopup, 6, 6);
         theme.SetStylebox("panel", Menu, panel);
         var hover = new StyleBoxFlat { BgColor = HoverFill, AntiAliasing = true };
-        hover.SetCornerRadiusAll(4);
+        hover.SetCornerRadiusAll(Px(4));
         theme.SetStylebox("hover", Menu, hover);
-        theme.SetStylebox("separator", Menu, new StyleBoxLine { Color = EdgeSoft, Thickness = 1, GrowBegin = -6, GrowEnd = -6 });
+        theme.SetStylebox("separator", Menu, new StyleBoxLine { Color = EdgeSoft, Thickness = 1, GrowBegin = -Px(6), GrowEnd = -Px(6) });
         theme.SetStylebox("labeled_separator_left", Menu, new StyleBoxLine { Color = EdgeSoft, Thickness = 1 });
         theme.SetStylebox("labeled_separator_right", Menu, new StyleBoxLine { Color = EdgeSoft, Thickness = 1 });
         theme.SetFont("font", Menu, Medium);
@@ -483,10 +539,10 @@ public static class UiStyle
         theme.SetColor("font_hover_color", Menu, Text);
         theme.SetColor("font_disabled_color", Menu, TextFaint);
         theme.SetColor("font_accelerator_color", Menu, TextFaint);
-        theme.SetConstant("v_separation", Menu, 6);
-        theme.SetConstant("h_separation", Menu, 8);
-        theme.SetConstant("item_start_padding", Menu, 10);
-        theme.SetConstant("item_end_padding", Menu, 12);
+        theme.SetConstant("v_separation", Menu, Px(6));
+        theme.SetConstant("h_separation", Menu, Px(8));
+        theme.SetConstant("item_start_padding", Menu, Px(10));
+        theme.SetConstant("item_end_padding", Menu, Px(12));
         theme.SetIcon("radio_checked", Menu, Icon(RadioChecked));
         theme.SetIcon("radio_unchecked", Menu, Icon(RadioUnchecked));
         theme.SetIcon("checked", Menu, Icon(Checked));
@@ -512,7 +568,7 @@ public static class UiStyle
         return theme;
     }
 
-    public const int ScrollWidth = 4;
+    public static int ScrollWidth => Px(4);
     public static readonly Color ScrollGrab = new(1, 1, 1, 0.18f), ScrollGrabHover = new(1, 1, 1, 0.30f);
 
     static StyleBoxFlat Grabber(Color colour)
@@ -534,7 +590,7 @@ public static class UiStyle
         onto.SetColor("font_shadow_color", "TooltipLabel", Colors.Transparent);
     }
 
-    public const float TooltipWidth = 260; // tooltip text wraps at this
+    public static float TooltipWidth => Px(260); // tooltip text wraps at this
 
     // A tooltip for a control that makes its own (ToolButton, a window's controls, the Hub's rows): its text wrapped at
     // TooltipWidth, or none at all for empty or blank text. (Godot asks a control that makes its own tooltip even when
@@ -554,7 +610,8 @@ public static class UiStyle
         return label;
     }
 
-    // The menu's 16 px marks, drawn once into images: each a coverage function sampled 4 × 4 per pixel.
+    // The menu's 16 px marks (at the text size), drawn into images: each a coverage function in its 16 px units,
+    // sampled 4 × 4 per pixel.
     const int IconSize = 16;
     const float Stroke = 1.6f;
     static readonly Vector2 Mid = new(IconSize / 2f, IconSize / 2f);
@@ -587,15 +644,17 @@ public static class UiStyle
 
     static ImageTexture Icon(Func<Vector2, (float Distance, Color Colour)[]> shape)
     {
-        var image = Image.CreateEmpty(IconSize, IconSize, false, Image.Format.Rgba8);
-        for (int y = 0; y < IconSize; y++)
-            for (int x = 0; x < IconSize; x++)
+        int side = Px(IconSize);
+        float unit = IconSize / (float)side; // (16 px units a pixel)
+        var image = Image.CreateEmpty(side, side, false, Image.Format.Rgba8);
+        for (int y = 0; y < side; y++)
+            for (int x = 0; x < side; x++)
             {
                 var pixel = new Color(0, 0, 0, 0);
                 for (int sy = 0; sy < 4; sy++)
                     for (int sx = 0; sx < 4; sx++)
                     {
-                        var at = new Vector2(x + (sx + 0.5f) / 4, y + (sy + 0.5f) / 4);
+                        var at = new Vector2(x + (sx + 0.5f) / 4, y + (sy + 0.5f) / 4) * unit;
                         foreach (var (distance, colour) in shape(at))
                             if (distance <= 0) pixel = Blend(pixel, colour, 1 / 16f);
                     }

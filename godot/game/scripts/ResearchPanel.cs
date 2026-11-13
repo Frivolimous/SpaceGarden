@@ -13,8 +13,8 @@ public partial class ResearchPanel : FloatingWindow
     public event Action<Track>? BuyPressed;
 
     const double RefreshSeconds = 0.25;
-    const float CardWidth = 148;
-    const int CardGap = UiStyle.Space2;
+    static float CardWidth => UiStyle.Px(148);
+    static int CardGap => UiStyle.Space2;
 
     sealed record TrackCard(Color Ink, StyleBoxFlat Style, TrackGlyph Glyph, InfoMark Info, Label Name, Control Cost,
         Label Price, Control BuyRow, BuyFill Fill, Button Buy)
@@ -24,7 +24,7 @@ public partial class ResearchPanel : FloatingWindow
     }
 
     readonly Dictionary<Track, TrackCard> cards = new();
-    readonly Label rate;
+    Label rate = null!;
 
     // The (i)'s hint: in the tooltip's look (ui-style.md 3.11), but drawn by the panel so it shows the moment the
     // pointer is on the (i) (Jeremy, Nov 13: a native tooltip waits half a second).
@@ -35,8 +35,23 @@ public partial class ResearchPanel : FloatingWindow
     public Track? Hinting;
     double refreshTimer;
 
-    public ResearchPanel() : base("Expansions", "Close Expansions")
+    public ResearchPanel() : base("Expansions", "Close Expansions") { }
+
+    protected override void Restyled()
     {
+        SetMinimised(Minimised);
+        refreshTimer = 0;
+    }
+
+    protected override void BuildPage()
+    {
+        cards.Clear();
+        smallBuys.Clear();
+        beckons.Clear();
+        hint = null; // (it lived on the overlay)
+        hintText = null;
+        hinted = null;
+        smallHovered = null;
         // The balance in the genes' purple, then the rate, dim.
         Note.LabelSettings = UiStyle.FontSmallStrong(UiStyle.Gene);
         Note.HorizontalAlignment = HorizontalAlignment.Right;
@@ -69,9 +84,9 @@ public partial class ResearchPanel : FloatingWindow
         minimise.Pressed += () => SetMinimised(!Minimised);
     }
 
-    readonly HBoxContainer full;
-    readonly HBoxContainer compact;
-    readonly WindowControl minimise;
+    HBoxContainer full = null!;
+    HBoxContainer compact = null!;
+    WindowControl minimise = null!;
     readonly Dictionary<Track, (Button Buy, BuyFill Fill)> smallBuys = new();
     Track? smallHovered;
 
@@ -130,29 +145,29 @@ public partial class ResearchPanel : FloatingWindow
 
         var glyph = new TrackGlyph(track, ink) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         page.AddChild(glyph);
-        page.AddChild(UiStyle.Gap(8));
+        page.AddChild(UiStyle.Gap(UiStyle.Px(8)));
         // The title, and beside it an (i) whose tooltip says what the next upgrade gives.
         var heading = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-        heading.AddThemeConstantOverride("separation", 4);
+        heading.AddThemeConstantOverride("separation", UiStyle.Px(4));
         heading.AddChild(UiStyle.SectionLabel(Text(title, UiStyle.FontLabel()), ink));
         var info = new InfoMark { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         info.MouseEntered += () => hinted = info;
         info.MouseExited += () => { if (hinted == info) hinted = null; };
         heading.AddChild(info);
         page.AddChild(heading);
-        page.AddChild(UiStyle.Gap(8));
+        page.AddChild(UiStyle.Gap(UiStyle.Px(8)));
         page.AddChild(UiStyle.Divider());
-        page.AddChild(UiStyle.Gap(10));
+        page.AddChild(UiStyle.Gap(UiStyle.Px(10)));
         var name = Text("", UiStyle.FontTitle(UiStyle.Text));
         page.AddChild(name);
 
         // The cost: a gene, then how many.
         var cost = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-        cost.AddThemeConstantOverride("separation", 5);
+        cost.AddThemeConstantOverride("separation", UiStyle.Px(5));
         cost.AddChild(new GeneDot { SizeFlagsVertical = SizeFlags.ShrinkCenter });
         var price = Text("", UiStyle.FontBody(UiStyle.Gene));
         cost.AddChild(price);
-        var costRow = UiStyle.Padded(cost, 0, 4, 0, 0);
+        var costRow = UiStyle.Padded(cost, 0, UiStyle.Px(4), 0, 0);
         page.AddChild(costRow);
 
         // Buy, over a fill that grows left to right as the balance nears the cost (seen while it falls short).
@@ -174,7 +189,7 @@ public partial class ResearchPanel : FloatingWindow
         var beckon = new BeckonFrame();
         buyRow.AddChild(beckon);
         beckons[track] = beckon;
-        var buyBox = UiStyle.Padded(buyRow, 0, 12, 0, 0);
+        var buyBox = UiStyle.Padded(buyRow, 0, UiStyle.Px(12), 0, 0);
         page.AddChild(buyBox);
 
         var made = new TrackCard(ink, style, glyph, info, name, costRow, price, buyBox, fill, buy);
@@ -237,7 +252,7 @@ public partial class ResearchPanel : FloatingWindow
         hint.Visible = true;
         var size = hint.GetCombinedMinimumSize();
         hint.Size = size;
-        var at = mark.GlobalPosition + new Vector2(mark.Size.X / 2 - size.X / 2, mark.Size.Y + 6);
+        var at = mark.GlobalPosition + new Vector2(mark.Size.X / 2 - size.X / 2, mark.Size.Y + UiStyle.Px(6));
         hint.GlobalPosition = at.Clamp(new Vector2(4, 4), (screen - size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
     }
 
@@ -334,13 +349,14 @@ public partial class TrackGlyph : Control
     {
         this.track = track;
         this.hue = hue;
-        CustomMinimumSize = new Vector2(52, 46);
+        CustomMinimumSize = new Vector2(UiStyle.Px(52), UiStyle.Px(46));
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
     public override void _Draw()
     {
         var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
         // The halo: a few soft rings, brighter as it glows.
         for (int i = 4; i >= 1; i--)
             DrawCircle(c, 12 + i * 4, hue with { A = (0.025f + 0.05f * glow) * (5 - i) / 4 });
@@ -383,13 +399,14 @@ public partial class GeneDot : Control
 {
     public GeneDot()
     {
-        CustomMinimumSize = new Vector2(10, 10);
+        CustomMinimumSize = new Vector2(UiStyle.Px(10), UiStyle.Px(10));
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
     public override void _Draw()
     {
         var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
         DrawCircle(c, 5, UiStyle.Gene with { A = 0.35f });
         DrawCircle(c, 3.2f, UiStyle.Gene);
         DrawCircle(c, 1.3f, UiStyle.Text);
@@ -433,7 +450,7 @@ public partial class InfoMark : Control
 
     public InfoMark()
     {
-        CustomMinimumSize = new Vector2(16, 16);
+        CustomMinimumSize = new Vector2(UiStyle.Px(16), UiStyle.Px(16));
         MouseFilter = MouseFilterEnum.Stop; // for its hint
         MouseDefaultCursorShape = CursorShape.Help;
         MouseEntered += QueueRedraw;
@@ -443,6 +460,7 @@ public partial class InfoMark : Control
     public override void _Draw()
     {
         var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
         bool hovered = GetGlobalRect().HasPoint(GetGlobalMousePosition());
         // A 6.5 px ring with a stem and a dot, at the icons' 1.6 px (ui-style.md 2.6); TextDim, Text under the pointer.
         var ink = hovered ? UiStyle.Text : UiStyle.TextDim;
