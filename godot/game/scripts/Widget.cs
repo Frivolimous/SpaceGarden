@@ -120,7 +120,8 @@ public partial class Widget : Node
     // a gold ring breathing around a part, a bud button, a menu slot or a shaping tool, or a frame around a card's
     // Forming line or Research's Buy. What the step holds back is greyed (see Garden.TutorialAllows).
     readonly PanelContainer tutorialPanel = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move, Visible = false };
-    readonly RichTextLabel tutorialTitle = TutorialRich(UiStyle.SizeTitle), tutorialText = TutorialRich(UiStyle.SizeBody);
+    readonly Label tutorialTitle = new() { LabelSettings = UiStyle.FontTitle(UiStyle.Text), MouseFilter = Control.MouseFilterEnum.Ignore };
+    readonly RichTextLabel tutorialText = TutorialRich(UiStyle.SizeBody);
     readonly TutorialMark tutorialMark = new();
     readonly Button tutorialContinue = new() { Text = "Continue", FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
     readonly TutorialDots tutorialDots = new();
@@ -376,31 +377,29 @@ public partial class Widget : Node
         askText.LabelSettings = UiStyle.FontSmallStrong(UiStyle.Danger);
         askPill.AddChild(askText);
         toolbarLayer.AddChild(askPill);
+        // The tutorial's panel (ui-style.md 3.12).
         var tutorialStyle = UiStyle.Panel();
         tutorialStyle.BorderColor = UiStyle.Accent with { A = 0.50f }; // the one coloured edge: it asks for attention
-        tutorialStyle.ContentMarginTop = 6;
-        tutorialStyle.ContentMarginBottom = 9;
         tutorialPanel.AddThemeStyleboxOverride("panel", tutorialStyle);
         var tutorialColumn = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        tutorialColumn.AddThemeConstantOverride("separation", 5);
+        tutorialColumn.AddThemeConstantOverride("separation", UiStyle.Space2);
         var tutorialHeader = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        tutorialHeader.AddChild(new Label
+        tutorialHeader.AddChild(UiStyle.SectionLabel(new Label
         {
             Text = "Getting started", MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            LabelSettings = UiStyle.FontSmall(UiStyle.Accent),
-        });
+        }, UiStyle.Accent));
         tutorialHeader.AddChild(tutorialDots);
         tutorialColumn.AddChild(tutorialHeader);
-        tutorialColumn.AddChild(new ColorRect { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore });
+        tutorialColumn.AddChild(UiStyle.Divider());
+        var tutorialWords = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        tutorialWords.AddThemeConstantOverride("separation", UiStyle.Space1);
         var titleRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         titleRow.AddThemeConstantOverride("separation", 6);
         titleRow.AddChild(tutorialTitle);
         titleRow.AddChild(tutorialMark);
-        tutorialTitle.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
-        tutorialTitle.CustomMinimumSize = Vector2.Zero;
-        tutorialTitle.AutowrapMode = TextServer.AutowrapMode.Off;
-        tutorialColumn.AddChild(titleRow);
-        tutorialColumn.AddChild(tutorialText);
+        tutorialWords.AddChild(titleRow);
+        tutorialWords.AddChild(tutorialText);
+        tutorialColumn.AddChild(tutorialWords);
         UiStyle.Style(tutorialContinue, UiStyle.ButtonKind.Primary); // (ui-style.md 3.6: the Accent Primary)
         tutorialContinue.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         tutorialContinue.Pressed += () =>
@@ -760,6 +759,8 @@ public partial class Widget : Node
         }
         if (movingTool != null) MoveTool();
         PlaceUndo(delta);
+        // (The Hub's own card gives way to its panel while that is open.)
+        partCard.Covered = hubPanel.IsOpen && partCard.Part is { IsHub: true };
         partCard.Update(Garden, main.GrowthSpeed, delta);
         gardenCard.Update(Garden, main.GrowthSpeed, delta);
         almanac.Update(Garden, pointer / Dpi, viewport, delta);
@@ -893,8 +894,8 @@ public partial class Widget : Node
     // side fixed (only pushed back onto the screen past an edge).
     void PlaceCard()
     {
-        info.Visible = partCard.Visible || gardenCard.Visible;
-        infoDivider.Visible = partCard.Visible && gardenCard.Visible;
+        info.Visible = (partCard.Visible && !partCard.Covered) || gardenCard.Visible; // (a covered card takes its box with it at once)
+        infoDivider.Visible = partCard.Visible && !partCard.Covered && gardenCard.Visible;
         if (!Input.IsMouseButtonPressed(MouseButton.Left)) infoGrab = null;
         if (!info.Visible)
         {
@@ -1368,7 +1369,7 @@ public partial class Widget : Node
         Beckon(shown ? step : null);
         if (!shown) return;
         var s = step!.Value;
-        tutorialTitle.Text = $"[b]{Tutorial.Title(s)}[/b]";
+        tutorialTitle.Text = Tutorial.Title(s);
         tutorialText.Text = Tutorial.Text(s)
             .Replace("{Growth}", $"[color=#{NodeSpecs.All[NodeKind.Grove].Rgb:X6}]●[/color]")
             .Replace("{Genes}", $"[color=#{NodeSpecs.All[NodeKind.Lab].Rgb:X6}]●[/color]");
@@ -1626,9 +1627,10 @@ public partial class Widget : Node
     static Num.Vector2 ToSim(Vector2 v) => new(v.X, v.Y);
 }
 
-// The tutorial's header dots: one a step, filled once done, the current one ringed in gold.
+// The tutorial's header dots (ui-style.md 3.12): one a step, 5 px, the current one in the accent, the rest faint.
 public partial class TutorialDots : Control
 {
+    const float Dot = 5, Gap = 4;
     int done, count;
 
     public TutorialDots()
@@ -1641,7 +1643,7 @@ public partial class TutorialDots : Control
     {
         if (done == this.done && count == this.count) return;
         (this.done, this.count) = (done, count);
-        CustomMinimumSize = new Vector2(count * 11, 10);
+        CustomMinimumSize = new Vector2(count * (Dot + Gap) - Gap, Dot);
         QueueRedraw();
     }
 
@@ -1649,10 +1651,8 @@ public partial class TutorialDots : Control
     {
         for (int i = 0; i < count; i++)
         {
-            var c = new Vector2(5 + i * 11, Size.Y / 2);
-            if (i < done) DrawCircle(c, 3, UiStyle.Accent);
-            else if (i == done) DrawArc(c, 3.2f, 0, Mathf.Tau, 16, UiStyle.Accent, 1.4f, true);
-            else DrawCircle(c, 2.2f, UiStyle.TextFaint);
+            var c = new Vector2(Dot / 2 + i * (Dot + Gap), Size.Y / 2);
+            DrawCircle(c, Dot / 2, i == done ? UiStyle.Accent : UiStyle.TextFaint, true, -1, true);
         }
     }
 }

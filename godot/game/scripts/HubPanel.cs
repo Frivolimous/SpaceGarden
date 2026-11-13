@@ -8,7 +8,7 @@ namespace SpaceGarden;
 // (Hubs.Paths) under Parts, Wildflowers and Hub, each section a grid two rows wide: the kind's shape and name in its
 // ink, what its next level gives ("Next: +20% genes", or its milestone), its levels as pips (a milestone's larger),
 // and a button to buy the next, its cost in points. A kind the garden hasn't grown yet is a quiet "Not discovered"
-// line. Reset levels sits in a footer. Buying is the rules' (Garden.BuyHubLevel): the widget does it on BuyPressed.
+// line in a slot as high as a row. Reset levels sits in a footer. Buying is the rules' (Garden.BuyHubLevel): the widget does it on BuyPressed.
 // Its look: ui-style.md 3.9.
 public partial class HubPanel : FloatingWindow
 {
@@ -19,7 +19,7 @@ public partial class HubPanel : FloatingWindow
     readonly Control footer;
 
     const double RefreshSeconds = 0.25;
-    const float RowWidth = 320, UnknownHeight = 24, BuyWidth = 44;
+    const float RowWidth = 320, BuyWidth = 44;
     const int ColumnGap = 8, RowGap = 4, RowPadX = 8, RowPadY = 6, LabelAbove = 12, LabelBelow = 6;
 
     public static readonly Color HueInk = UiStyle.KindInk(NodeKind.Hub);
@@ -168,6 +168,10 @@ public partial class HubPanel : FloatingWindow
     // An undiscovered kind's row: no box, only its padding at the sides.
     static readonly StyleBoxEmpty Bare = new() { ContentMarginLeft = RowPadX, ContentMarginRight = RowPadX };
 
+    // A discovered row's height (its name over one line of detail, in its padding). An undiscovered row's slot is as
+    // high, its one line in the middle, so a section's grid keeps an even rhythm whichever rows are known.
+    static float RowHeight => RowPadY * 2 + Mathf.Ceil(UiStyle.SemiBold.GetHeight(UiStyle.SizeBody)) + Mathf.Ceil(UiStyle.Medium.GetHeight(UiStyle.SizeSmall));
+
     protected override void Opened() => refreshTimer = 0;
 
     // Shows at once: a level just bought.
@@ -199,7 +203,7 @@ public partial class HubPanel : FloatingWindow
                 row.Known = found;
                 row.Glyph.Known = found;
                 row.Row.AddThemeStyleboxOverride("panel", found ? row.Style : Bare);
-                row.Row.CustomMinimumSize = new Vector2(RowWidth, found ? 0 : UnknownHeight);
+                row.Row.CustomMinimumSize = new Vector2(RowWidth, found ? 0 : RowHeight);
                 row.Name.Text = NodeSpecs.All[kind].Name;
                 row.Name.Visible = row.Pips.Visible = row.Buy.Visible = found;
                 row.Detail.LabelSettings.FontColor = found ? Dim : UiStyle.TextFaint;
@@ -318,7 +322,8 @@ public partial class LevelPips : Control
     }
 }
 
-// The pool's progress to the next point: a 6 px bar across the window, a sunken track filled in the Hub's ink.
+// The pool's progress to the next point: a 6 px bar across the window, a sunken track (edged, so it shows while
+// empty) filled in the Hub's ink.
 public partial class PoolBar : Control
 {
     float progress;
@@ -340,5 +345,5 @@ public partial class PoolBar : Control
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
-    public override void _Draw() => UiStyle.DrawProgress(this, new Rect2(Vector2.Zero, Size), progress, HubPanel.HueInk, edged: false);
+    public override void _Draw() => UiStyle.DrawProgress(this, new Rect2(Vector2.Zero, Size), progress, HubPanel.HueInk, edged: true);
 }

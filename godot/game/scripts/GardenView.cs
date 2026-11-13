@@ -649,9 +649,9 @@ public partial class GardenView : Node2D
         if (Highlight != null && highlightRing > 0)
         {
             float r = Highlight.Spec.Radius * GrowIn(Highlight) + 4 + 2 * (1 - highlightRing);
-            // White on a soft dark edge, so it shows over a light window as well as a dark one.
+            // The text's own white on a soft dark edge, so it shows over a light window as well as a dark one.
             markLayer.DrawArc(At(Highlight), r, 0, Mathf.Tau, 40, new Color(0, 0, 0, 0.35f * highlightRing), 3.5f, true);
-            markLayer.DrawArc(At(Highlight), r, 0, Mathf.Tau, 40, new Color(1, 1, 1, 0.8f * highlightRing), 1.5f, true);
+            markLayer.DrawArc(At(Highlight), r, 0, Mathf.Tau, 40, UiStyle.Text with { A = highlightRing }, 1.5f, true);
         }
 
         if (Beckon != null && garden.Nodes.Contains(Beckon))
@@ -661,27 +661,22 @@ public partial class GardenView : Node2D
     }
 
     // In build mode, on each part that can have 2 or more links: its links used against the most it can have (a
-    // forming bud's counts, as it holds one), white with only its parent's (1/N), red when full (N/N), yellow between.
-    // Drawn at screen size, so the text stays crisp at any plant scale.
-    static readonly Color LinksFew = UiStyle.Text, LinksSome = UiStyle.Accent, LinksFull = UiStyle.Danger;
+    // forming bud's counts, as it holds one) on a small dark disc (ui-style.md 3.13), white with only its parent's
+    // (1/N), faint when full (N/N: finished, not wrong), the accent between. Drawn at screen size, so the count stays
+    // crisp at any plant scale.
+    static readonly Color LinksFew = UiStyle.Text, LinksSome = UiStyle.Accent, LinksFull = UiStyle.TextFaint;
 
     void DrawLinkCounts()
     {
-        var font = ThemeDB.FallbackFont;
         float k = GetViewport().GetCanvasTransform().X.Length(); // screen pixels per garden unit
-        int size = Mathf.Max(9, Mathf.RoundToInt(13 * k));
         float alpha = backdropAlpha;
         foreach (var node in garden.Nodes)
         {
             if (node.Spec.IsFruit || node.MaxLinks < 2) continue;
             int used = node.Links + (node.FormingBud ? 1 : 0);
             var colour = used >= node.MaxLinks ? LinksFull : used <= 1 ? LinksFew : LinksSome;
-            string text = $"{used}/{node.MaxLinks}";
-            var extent = font.GetStringSize(text, HorizontalAlignment.Left, -1, size);
             markLayer.DrawSetTransform(At(node), 0, new Vector2(1 / k, 1 / k));
-            var origin = new Vector2(-extent.X / 2, font.GetAscent(size) - extent.Y / 2);
-            markLayer.DrawStringOutline(font, origin, text, HorizontalAlignment.Left, -1, size, 4, new Color(0, 0, 0, 0.8f * alpha));
-            markLayer.DrawString(font, origin, text, HorizontalAlignment.Left, -1, size, colour with { A = alpha });
+            UiStyle.DrawCount(markLayer, Vector2.Zero, UiStyle.LinksDisc, $"{used}/{node.MaxLinks}", colour, UiStyle.LinksDiscAlpha, alpha);
         }
         markLayer.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
     }
@@ -769,9 +764,9 @@ public partial class GardenView : Node2D
     {
         if (garden.UpgradeAffordable) yield return (garden.Core, RippleTint);
         if (garden.HubLevelAffordable && garden.Nodes.FirstOrDefault(n => n.IsHub) is { } hub)
-            yield return (hub, ColourOf(hub.Spec).Lightened(0.3f));
+            yield return (hub, UiStyle.KindInk(NodeKind.Hub));
         foreach (var node in garden.Nodes)
-            if (node.Choosing) yield return (node, ColourOf(node.Spec).Lightened(0.3f));
+            if (node.Choosing) yield return (node, UiStyle.KindInk(NodeKind.Seedling));
     }
 
     void FollowAlerts(float dt)

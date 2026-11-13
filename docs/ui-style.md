@@ -327,8 +327,11 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 - Pips: 6 px circles 4 px apart; bought is filled with the ink, unbought a 1.5 px `TextFaint` ring. A milestone
   level is 8 px. (Check against `HubPanel.cs`: keep whatever the current pips encode, only redraw them at this
   size.)
-- **Undiscovered wildflowers keep one row each** (Jeremy, Nov 12), in their slot order, but quieter: no box, 24 px
-  high, the "?" glyph and "Not discovered" on one line in `FontSmall` `TextFaint`, no "???" name line.
+- **Undiscovered wildflowers keep one row each** (Jeremy, Nov 12), in their slot order, but quieter: no box, the
+  "?" glyph and "Not discovered" on one line in `FontSmall` `TextFaint`, no "???" name line. The slot is as high as
+  a discovered row with the line centred in it (Nov 13; it was 24 px), so the grid keeps an even rhythm.
+- The progress bar's track has a 1 px `EdgeSoft` border, so it shows while empty.
+- While the panel is open the Hub's own part card is hidden: it would sit behind the panel and show through.
 - "Reset levels" is a Quiet button in a footer row at the bottom right, 12 px above the bottom edge, out of the
   progress line.
 
@@ -396,6 +399,9 @@ Tooltips (theme types `TooltipPanel` and `TooltipLabel`): panel `SurfaceOpaque`,
 - **Links badges on parts:** the count ("3 / 3" stays "3/3" here, for width) in `FontLabel` on a `SurfaceSunken @
   0.85` disc of radius 9. Free links `Text`; some used `Accent`; full `TextFaint`. Full is a normal, finished state,
   so it stops being red.
+- As built (Nov 13): both counts use `FontLabel`'s size and weight without its letter spacing, since "3/3" with the
+  spacing is wider than the disc; a count too wide even so (a part of ten links) turns its disc into a pill of the
+  same height. `UiStyle.DrawCount` draws both.
 
 ## 4. Audit
 
@@ -572,7 +578,8 @@ What the player sees every time they look at the garden.
     `KindInk(hub)`, seedling ring `KindInk(seedling)`, selection ring `Text`. Shapes and timing unchanged.
 
 ### After the pass
-- Re-run the screenshot set into `docs/ui-pass/shots-after/` and compare the 20 key shots side by side.
-- Update `docs/ui-pass/current-style.md` or replace it with a pointer to this file, so there is one inventory.
+- Done Nov 13: the 20 key shots are in `docs/ui-pass/shots-after/` (see its `INDEX.md`), named as in
+  `docs/ui-pass/shots/` for a side-by-side.
+- Done Nov 13: `docs/ui-pass/current-style.md` is a pointer to this file, so there is one inventory.
 - A UI scale setting is still missing (the brief notes it). With every size in `UiStyle`, it becomes one multiplier;
   it is a feature, not part of this pass.

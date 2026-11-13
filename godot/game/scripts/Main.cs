@@ -410,7 +410,7 @@ public partial class Main : Node2D
         var gained = journal.Skip(journalShown).Where(e => e.Kind == JournalKind.Tool).Select(e => e.Text).ToList();
         journalShown = journal.Count;
         if (gained.Count == 0) return;
-        Toast($"{string.Join(". ", gained)}. Place {(gained.Count == 1 ? "it" : "them")} in tending mode.", UiStyle.Tool);
+        Toast($"{string.Join(". ", gained)}. Place {(gained.Count == 1 ? "it" : "them")} in tending mode", UiStyle.Tool);
     }
 
     // What changed in a catch-up (DESIGN.md, Step 4: While you were away), in a small panel above the plant where the
@@ -421,29 +421,46 @@ public partial class Main : Node2D
         journalShown = Garden.Tracking.Journal.Count;
         var layer = new CanvasLayer { Scale = new Vector2(widget.Dpi, widget.Dpi) };
         var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        var style = UiStyle.Panel();
-        style.ContentMarginTop = 6;
-        style.ContentMarginBottom = 8;
-        panel.AddThemeStyleboxOverride("panel", style);
+        panel.AddThemeStyleboxOverride("panel", UiStyle.Panel());
         var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", 1);
+        column.AddThemeConstantOverride("separation", LineGap);
         panel.AddChild(column);
-        column.AddChild(new Label
+        // The title, and how long it was on its line's right, on one baseline.
+        var heading = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        heading.AddChild(new Label
         {
-            Text = $"While you were away ({Card.Eta(note.Seconds / GrowthSpeed)})",
+            Text = "While you were away",
             MouseFilter = Control.MouseFilterEnum.Ignore,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             LabelSettings = UiStyle.FontTitle(),
         });
+        var duration = new Label
+        {
+            Text = Card.Eta(note.Seconds / GrowthSpeed),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkBegin,
+            LabelSettings = UiStyle.FontSmall(),
+        };
+        heading.AddChild(UiStyle.Padded(duration, 0, UiStyle.BaselineDrop(UiStyle.SemiBold, UiStyle.SizeTitle, UiStyle.Medium, UiStyle.SizeSmall), 0, 0));
+        column.AddChild(heading);
+        column.AddChild(UiStyle.Gap(6 - 2 * LineGap)); // (6 px under the title)
+        // A line a fact, without its full stop; what is left to the Almanac goes last, smaller.
+        Label Line(string text, LabelSettings settings) => new()
+        {
+            Text = text.TrimEnd('.'),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(AwayNoteWidth, 0),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            LabelSettings = settings,
+        };
+        string? more = null;
         for (int i = 0; i < note.Lines.Count; i++)
-            column.AddChild(new Label
-            {
-                Text = note.Lines[i],
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                CustomMinimumSize = new Vector2(AwayNoteWidth, 0),
-                MouseFilter = Control.MouseFilterEnum.Ignore,
-                // A wild flower discovered is picked out.
-                LabelSettings = UiStyle.FontBody(note.Highlighted.Contains(i) ? Almanac.DiscoveryInk : UiStyle.Text),
-            });
+        {
+            if (note.Lines[i].EndsWith("more in the Almanac.")) more = note.Lines[i];
+            // A wildflower discovered is picked out.
+            else column.AddChild(Line(note.Lines[i], UiStyle.FontBody(note.Highlighted.Contains(i) ? UiStyle.Accent : UiStyle.Text)));
+        }
+        if (more != null) column.AddChild(UiStyle.Padded(Line(more, UiStyle.FontSmall()), 0, 4 - LineGap, 0, 0)); // (4 px above it)
         layer.AddChild(panel);
         AddChild(layer);
 
@@ -463,7 +480,8 @@ public partial class Main : Node2D
     // A hidden spell shorter than this (growth seconds) gets no note: a glance away from the screen isn't time away.
     const double AwayNoteSeconds = 5 * 60;
     const double AwayNoteShowSeconds = 15;
-    const float AwayNoteWidth = 400; // its lines wrap at this
+    const float AwayNoteWidth = 360; // its lines wrap at this
+    const int LineGap = 2; // between its lines
 
     int toastsShowing;
 
@@ -471,29 +489,29 @@ public partial class Main : Node2D
     // near a screen edge is kept on the screen.
     void Toast(string text, Color? colour = null)
     {
-        const float width = 640;
-        var (min, _) = Garden.Bounds();
-        var above = GetViewport().GetCanvasTransform() * new Vector2(Garden.Core.Position.X, min.Y) / widget.Dpi
-            - new Vector2(0, 26 * toastsShowing++);
-        float screen = GetViewport().GetVisibleRect().Size.X / widget.Dpi;
-        float left = Math.Clamp(above.X - width / 2, 8, Math.Max(8, screen - width - 8));
         var layer = new CanvasLayer { Scale = new Vector2(widget.Dpi, widget.Dpi) };
-        var label = new Label
+        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        panel.AddThemeStyleboxOverride("panel", UiStyle.NotePanel());
+        panel.AddChild(new Label
         {
             Text = text,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Position = new Vector2(left, Math.Max(8, above.Y - 40)),
-            Size = new Vector2(width, 24),
             LabelSettings = UiStyle.FontBodyStrong(colour ?? UiStyle.Text),
             MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        // (Outlined until it becomes a small panel: ui-style.md change 20.)
-        label.LabelSettings.OutlineSize = 5;
-        label.LabelSettings.OutlineColor = UiStyle.TextOutline;
-        layer.AddChild(label);
+        });
+        layer.AddChild(panel);
         AddChild(layer);
+
+        // Centred above the plant, each note showing above the last, kept on the screen.
+        var size = panel.GetCombinedMinimumSize();
+        var (min, _) = Garden.Bounds();
+        var above = GetViewport().GetCanvasTransform() * new Vector2(Garden.Core.Position.X, min.Y) / widget.Dpi
+            - new Vector2(0, (size.Y + UiStyle.Space1) * toastsShowing++);
+        var screen = GetViewport().GetVisibleRect().Size / widget.Dpi;
+        panel.Position = new Vector2(above.X - size.X / 2, above.Y - size.Y - 16)
+            .Clamp(new Vector2(8, 8), (screen - size - new Vector2(8, 8)).Max(new Vector2(8, 8)));
+        panel.Size = size;
         var tween = CreateTween();
-        tween.TweenProperty(label, "modulate:a", 0.0, UiStyle.MotionNoteFade).SetDelay(6);
+        tween.TweenProperty(panel, "modulate:a", 0.0, UiStyle.MotionNoteFade).SetDelay(6);
         tween.TweenCallback(Callable.From(() =>
         {
             toastsShowing--;

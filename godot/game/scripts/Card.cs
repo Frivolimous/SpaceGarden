@@ -95,10 +95,7 @@ public partial class Card : PanelContainer
         ShowsGarden = garden;
         refreshTimer = 0;
         if (wasOpen) return;
-        if (!Visible) Modulate = Colors.Transparent;
-        Visible = true;
-        fade?.Kill();
-        fade = UiStyle.Fade(this, this, 1);
+        if (!covered) Appear(true);
     }
 
     public void Close()
@@ -106,9 +103,34 @@ public partial class Card : PanelContainer
         if (!IsOpen) return;
         Part = null;
         ShowsGarden = false;
+        if (!covered) Appear(false);
+    }
+
+    void Appear(bool show)
+    {
         fade?.Kill();
-        fade = UiStyle.Fade(this, this, 0);
-        fade.TweenCallback(Callable.From(() => Visible = false));
+        if (show)
+        {
+            if (!Visible) Modulate = Colors.Transparent;
+            Visible = true;
+        }
+        fade = UiStyle.Fade(this, this, show ? 1 : 0);
+        if (!show) fade.TweenCallback(Callable.From(() => Visible = false));
+    }
+
+    // Put out of sight while still open (the Hub's card while the Hub's panel is open: the panel says it all, and
+    // the card would show through it faintly from behind). It comes back when uncovered, if still open.
+    bool covered;
+
+    public bool Covered
+    {
+        get => covered;
+        set
+        {
+            if (value == covered) return;
+            covered = value;
+            if (IsOpen) Appear(!covered);
+        }
     }
 
     // A gold frame on the Forming line while it shows: the tutorial's beckon (Wait for the Grove, Wait for the Stem),

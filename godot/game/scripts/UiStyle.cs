@@ -43,9 +43,7 @@ public static class UiStyle
     // The Expansions Core track's hue (its "kind"), light grey; its ink is KindInk(CoreTrack).
     public static readonly Color CoreTrack = new(0xC7C7DEFF);
 
-    // Kept until the batch that removes them: the dark edge under the outlined text still floating on the wallpaper
-    // (core menu label, tool-gained note), and the soft dark edge under the tutorial's beckon rings.
-    public static readonly Color TextOutline = new(0, 0, 0, 0.7f);
+    // The soft dark edge under the tutorial's beckon rings.
     public static readonly Color BeckonShade = new(0, 0, 0, 0.3f);
     // The dark rim under a part glyph in rows and cards.
     public static readonly Color GlyphShade = new(0, 0, 0, 0.5f);
@@ -230,6 +228,58 @@ public static class UiStyle
         on.DrawCircle(c, radius + DiscShadowGrow, DiscShadow);
         on.DrawCircle(c, radius, Surface);
         on.DrawArc(c, radius, 0, Mathf.Tau, 40, edge ?? Edge, edgeWidth, true);
+    }
+
+    // A count on its small sunken disc (3.13): a tool's count on the build bar, a part's links in build mode. In the
+    // SemiBold at the label's size, without the label's letter spacing (figures, set tight to fit the disc); a count
+    // too wide for the disc (a part of ten links) makes it a pill.
+    public const float CountDisc = 7, LinksDisc = 9, LinksDiscAlpha = 0.85f;
+
+    public static void DrawCount(CanvasItem on, Vector2 c, float radius, string text, Color ink, float discAlpha = 1, float alpha = 1)
+    {
+        var font = SemiBold;
+        float width = font.GetStringSize(text, HorizontalAlignment.Left, -1, SizeLabel).X;
+        float half = Mathf.Max(0, Mathf.Ceil((width + 2 - radius * 2) / 2));
+        var ground = SurfaceSunken with { A = discAlpha * alpha };
+        if (half > 0)
+        {
+            var pill = new StyleBoxFlat { BgColor = ground, AntiAliasing = true };
+            pill.SetCornerRadiusAll(RadiusPill);
+            on.DrawStyleBox(pill, new Rect2(c - new Vector2(radius + half, radius), new Vector2(radius + half, radius) * 2));
+        }
+        else on.DrawCircle(c, radius, ground, true, -1, true);
+        // (Figures have no descenders: centred on their own height, not the line's.)
+        var origin = c + new Vector2(-width / 2, (font.GetAscent(SizeLabel) - font.GetDescent(SizeLabel)) / 2);
+        on.DrawString(font, origin, text, HorizontalAlignment.Left, -1, SizeLabel, ink with { A = ink.A * alpha });
+    }
+
+    // A vertical EdgeSoft divider in a pill's row (3.13): 20 high, 4 px either side.
+    public static Control PillDivider()
+    {
+        var line = new ColorRect
+        {
+            Color = EdgeSoft, CustomMinimumSize = new Vector2(1, 20), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        return Padded(line, Space1, 0, Space1, 0);
+    }
+
+    // The build bar (3.13): a Pill 40 high around its 32 px buttons.
+    public const int BuildBarHeight = 40;
+
+    public static StyleBoxFlat BuildBar()
+    {
+        var box = Pill();
+        box.ContentMarginTop = box.ContentMarginBottom = (BuildBarHeight - 32) / 2;
+        return box;
+    }
+
+    // A note's small panel (3.12, the tool-gained note): Panel() with padding 12 / 6.
+    public static StyleBoxFlat NotePanel()
+    {
+        var box = Panel();
+        box.ContentMarginTop = box.ContentMarginBottom = 6;
+        return box;
     }
 
     // ==== BUTTONS (3.6) ==== \\

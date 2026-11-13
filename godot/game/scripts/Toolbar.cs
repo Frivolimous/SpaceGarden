@@ -359,8 +359,9 @@ public partial class ToolButton : Control
                 break;
             case Tool.Pot or Tool.Trellis or Tool.Well or Tool.Sway:
                 ShapingLook.DrawIcon(this, tool, c, Enabled ? ShapingLook.Tint : UiStyle.TextFaint);
+                // How many more can be placed: on a small sunken disc at the button's bottom-right corner.
                 if (Badge != null)
-                    DrawString(UiStyle.SemiBold, c + new Vector2(6, 14), Badge, HorizontalAlignment.Left, -1, UiStyle.SizeLabel,
+                    UiStyle.DrawCount(this, Size - new Vector2(UiStyle.CountDisc, UiStyle.CountDisc), UiStyle.CountDisc, Badge,
                         Enabled ? UiStyle.Text : UiStyle.TextFaint);
                 break;
             case Tool.Prune: // scissors
@@ -379,14 +380,15 @@ public partial class ToolButton : Control
     }
 }
 
-// Build mode's bar (DESIGN.md, Shaping the garden): a pot, a trellis and a well to place, each with how many more the
-// caps allow (greyed, with the garden size that brings it, until then), and Done. Pressing a tool starts carrying a
-// new one off the bar: it follows the pointer until let go.
+// Build mode's bar (DESIGN.md, Shaping the garden; its look: ui-style.md 3.13): one row of the Move garden handle, a
+// pot, a trellis and a well to place, each with how many more the caps allow (greyed, with the garden size that brings
+// it, until then), the two views' switches, and Done. Pressing a tool starts carrying a new one off the bar: it
+// follows the pointer until let go.
 public partial class ShapingBar : PanelContainer
 {
     public event Action<ShapingKind>? Started;
     public event Action? Done;
-    // The special views (Jeremy, Nov 3), in a row under the tools: one at a time, or none.
+    // The special views (Jeremy, Nov 3), switches after the tools: one at a time, or none.
     public event Action<HeatView>? HeatPicked;
     // Move garden (Jeremy, Nov 3): a handle; dragging it moves the whole garden, tools and all.
     public event Action? MoveStarted;
@@ -395,6 +397,7 @@ public partial class ShapingBar : PanelContainer
 
     readonly Dictionary<ShapingKind, ToolButton> buttons = new();
     readonly MoveHandle handle;
+    readonly Control handleDivider;
     readonly ToolButton done;
     Tween? fade;
     bool showing;
@@ -403,47 +406,16 @@ public partial class ShapingBar : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        AddThemeStyleboxOverride("panel", UiStyle.Pill());
-        // The Move garden handle on the left, the full height of the bar; then the tools over the views.
-        var outer = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        outer.AddThemeConstantOverride("separation", 4);
-        AddChild(outer);
+        AddThemeStyleboxOverride("panel", UiStyle.BuildBar());
+        // One row (ui-style.md 3.13): the Move garden handle, the tools, the two views' switches, Done; a divider
+        // between each group.
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+        row.AddThemeConstantOverride("separation", 0);
+        AddChild(row);
         handle = new MoveHandle { TooltipText = "Drag to move the garden" };
         handle.Grabbed += () => MoveStarted?.Invoke();
-        outer.AddChild(handle);
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        column.AddThemeConstantOverride("separation", 2);
-        outer.AddChild(column);
-        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        row.AddThemeConstantOverride("separation", 2);
-        column.AddChild(row);
-        var views = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass, Alignment = BoxContainer.AlignmentMode.Center };
-        views.AddThemeConstantOverride("separation", 4);
-        column.AddChild(views);
-        foreach (var (view, text, tip) in new[]
-        {
-            (HeatView.Power, "Power", "Show each part's power on a heat map"),
-            (HeatView.Blobs, "Mote paths", "Show where gene, growth and buff motes have been going"),
-        })
-        {
-            var toggle = new Button
-            {
-                Text = text, TooltipText = tip, ToggleMode = true, Flat = true,
-                FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand,
-            };
-            UiStyle.ButtonFont(toggle, true, UiStyle.SizeSmall);
-            toggle.AddThemeColorOverride("font_color", UiStyle.TextDim);
-            toggle.AddThemeColorOverride("font_hover_color", UiStyle.Text);
-            toggle.AddThemeColorOverride("font_pressed_color", UiStyle.Accent);
-            toggle.AddThemeColorOverride("font_hover_pressed_color", UiStyle.Accent);
-            toggle.Toggled += on =>
-            {
-                foreach (var (other, button) in heatButtons) if (other != view) button.SetPressedNoSignal(false);
-                HeatPicked?.Invoke(on ? view : HeatView.None);
-            };
-            heatButtons[view] = toggle;
-            views.AddChild(toggle);
-        }
+        row.AddChild(handle);
+        row.AddChild(handleDivider = UiStyle.PillDivider());
 
         foreach (var (kind, tool) in new[] { (ShapingKind.Pot, Tool.Pot), (ShapingKind.Trellis, Tool.Trellis), (ShapingKind.Well, Tool.Well),
             (ShapingKind.Sway, Tool.Sway) })
@@ -453,9 +425,45 @@ public partial class ShapingBar : PanelContainer
             buttons[kind] = button;
             row.AddChild(button);
         }
+        row.AddChild(UiStyle.PillDivider());
+
+        var views = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+        views.AddThemeConstantOverride("separation", UiStyle.Space1);
+        row.AddChild(views);
+        foreach (var (view, text, tip) in new[]
+        {
+            (HeatView.Power, "Power", "Show each part's power on a heat map"),
+            (HeatView.Blobs, "Mote paths", "Show where gene, growth and buff motes have been going"),
+        })
+        {
+            var toggle = new Button
+            {
+                Text = text, TooltipText = tip, ToggleMode = true,
+                FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand,
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            };
+            UiStyle.Style(toggle, UiStyle.ButtonKind.Quiet);
+            toggle.Toggled += on =>
+            {
+                foreach (var (other, button) in heatButtons) if (other != view) button.SetPressedNoSignal(false);
+                DressViews();
+                HeatPicked?.Invoke(on ? view : HeatView.None);
+            };
+            heatButtons[view] = toggle;
+            views.AddChild(toggle);
+        }
+        row.AddChild(UiStyle.PillDivider());
+
         done = new ToolButton(Tool.Done) { TooltipText = "Done tending" };
         done.Pressed += () => Done?.Invoke();
         row.AddChild(done);
+    }
+
+    // Each view's switch in its look: Toggle-on while its view shows, Quiet otherwise.
+    void DressViews()
+    {
+        foreach (var button in heatButtons.Values)
+            UiStyle.Style(button, button.ButtonPressed ? UiStyle.ButtonKind.ToggleOn : UiStyle.ButtonKind.Quiet);
     }
 
     // The tutorial's beckon on a tool's button (or none).
@@ -469,7 +477,7 @@ public partial class ShapingBar : PanelContainer
     public void Refresh(Garden garden)
     {
         // (The tutorial's Tending Mode holds back every tool but the pot, and moving the garden.)
-        handle.Visible = garden.TutorialAllows(TutorialAction.MoveGarden);
+        handle.Visible = handleDivider.Visible = garden.TutorialAllows(TutorialAction.MoveGarden);
         foreach (var (kind, button) in buttons)
         {
             int cap = garden.Capacity.Of(kind), left = cap - garden.Shaping.Count(t => t.Kind == kind);
@@ -489,7 +497,11 @@ public partial class ShapingBar : PanelContainer
     {
         if (show == showing) return;
         showing = show;
-        if (!show) foreach (var button in heatButtons.Values) button.SetPressedNoSignal(false); // (they end with build mode)
+        if (!show)
+        {
+            foreach (var button in heatButtons.Values) button.SetPressedNoSignal(false); // (they end with build mode)
+            DressViews();
+        }
         fade?.Kill();
         if (show)
         {
@@ -509,7 +521,7 @@ public partial class ShapingBar : PanelContainer
     }
 }
 
-// Build mode's Move garden handle (Jeremy, Nov 3): four arrows from a centre, on the left of the shaping bar; a press
+// Build mode's Move garden handle (Jeremy, Nov 3): four arrows from a centre, first on the shaping bar; a press
 // on it starts moving the whole garden (the widget follows the pointer while it's held).
 public partial class MoveHandle : Control
 {
@@ -517,8 +529,7 @@ public partial class MoveHandle : Control
 
     public MoveHandle()
     {
-        CustomMinimumSize = new Vector2(30, 0);
-        SizeFlagsVertical = SizeFlags.ExpandFill;
+        CustomMinimumSize = new Vector2(ToolButton.Size32, ToolButton.Size32);
         MouseFilter = MouseFilterEnum.Stop;
         MouseDefaultCursorShape = CursorShape.Move;
         MouseEntered += QueueRedraw;
@@ -536,15 +547,15 @@ public partial class MoveHandle : Control
         var c = Size / 2;
         bool hovered = GetGlobalRect().HasPoint(GetGlobalMousePosition());
         var ink = hovered ? UiStyle.Text : UiStyle.TextDim;
-        if (hovered) DrawCircle(c, 13, UiStyle.HoverFill);
-        const float arm = 9, head = 3.2f;
+        if (hovered) DrawCircle(c, ToolButton.HoverRadius, UiStyle.HoverFill);
+        const float arm = 8.5f, head = 3; // (in the icons' 20 px area)
         foreach (var dir in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
         {
             var tip = c + dir * arm;
-            DrawLine(c, tip, ink, 1.6f, true);
+            DrawLine(c, tip, ink, ToolButton.Stroke, true);
             var side = new Vector2(-dir.Y, dir.X);
-            DrawLine(tip, tip - dir * head + side * head, ink, 1.6f, true);
-            DrawLine(tip, tip - dir * head - side * head, ink, 1.6f, true);
+            DrawLine(tip, tip - dir * head + side * head, ink, ToolButton.Stroke, true);
+            DrawLine(tip, tip - dir * head - side * head, ink, ToolButton.Stroke, true);
         }
     }
 }
