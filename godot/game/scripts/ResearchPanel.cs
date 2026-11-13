@@ -109,7 +109,7 @@ public partial class ResearchPanel : FloatingWindow
         holder.AddChild(buy);
         buy.MouseEntered += () => { smallHovered = track; refreshTimer = 0; };
         buy.MouseExited += () => { if (smallHovered == track) smallHovered = null; refreshTimer = 0; };
-        UiStyle.Style(buy, UiStyle.ButtonKind.PrimarySmall, ink);
+        UiStyle.Style(buy, UiStyle.ButtonKind.PrimarySmall, track == Track.Core ? UiStyle.Text : ink);
         UiStyle.Progress(buy, true, small: true);
         buy.Pressed += () => BuyPressed?.Invoke(track);
         smallBuys[track] = (buy, fill);
@@ -166,7 +166,8 @@ public partial class ResearchPanel : FloatingWindow
             FocusMode = FocusModeEnum.None,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
-        UiStyle.Style(buy, UiStyle.ButtonKind.Primary, ink);
+        // (The Core track's Buy is near-white Text, not its pale grey ink, which reads as disabled.)
+        UiStyle.Style(buy, UiStyle.ButtonKind.Primary, track == Track.Core ? UiStyle.Text : ink);
         buy.SetAnchorsPreset(LayoutPreset.FullRect);
         buy.Pressed += () => BuyPressed?.Invoke(track);
         buyRow.AddChild(buy);
@@ -221,7 +222,7 @@ public partial class ResearchPanel : FloatingWindow
         {
             hint = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
             hint.AddThemeStyleboxOverride("panel", GetThemeStylebox("panel", "TooltipPanel"));
-            hint.AddChild(hintText = (Label)UiStyle.Tooltip(""));
+            hint.AddChild(hintText = UiStyle.TooltipLabel(""));
             hintText.AutowrapMode = TextServer.AutowrapMode.Off;
             Overlay.AddChild(hint);
         }
@@ -278,7 +279,7 @@ public partial class ResearchPanel : FloatingWindow
             if (card.Short != !card.Affordable) UiStyle.Progress(card.Buy, (card.Short = !card.Affordable).Value);
             double lacking = next.Cost - garden.GeneBalance;
             card.Buy.Text = card.Affordable ? "Buy"
-                : !card.Hovered ? $"{UiStyle.Num(Math.Ceiling(lacking))} more"
+                : !card.Hovered ? $"{UiStyle.NumShort(Math.Ceiling(lacking))} more"
                 : perSecond > 0 ? $"in {SpaceGarden.Card.Eta(lacking / perSecond)}" : "no genes coming";
             card.Fill.Progress = card.Affordable ? 1 : (float)Math.Clamp(garden.GeneBalance / next.Cost, 0, 1);
             card.Fill.Visible = !card.Affordable;
@@ -291,14 +292,14 @@ public partial class ResearchPanel : FloatingWindow
             double lacking = next == null ? 0 : next.Cost - garden.GeneBalance;
             buy.Text = next == null ? $"{name}: done" : !buy.Disabled ? $"{name}: Buy"
                 : smallHovered == track ? (perSecond > 0 ? $"{name}: in {SpaceGarden.Card.Eta(lacking / perSecond)}" : $"{name}: no genes coming")
-                : $"{name}: {UiStyle.Num(Math.Ceiling(lacking))} more";
+                : $"{name}: {UiStyle.NumShort(Math.Ceiling(lacking))} more";
             fill.Visible = next != null && buy.Disabled;
             fill.Progress = next == null ? 1 : (float)Math.Clamp(garden.GeneBalance / next.Cost, 0, 1);
         }
     }
 }
 
-// A track's glyph, in its parts' outline look (dark fill, a crisp outline in the hue) over a soft halo: a stem's
+// A track's glyph, in its parts' outline look (a faint tint of the ink inside, a crisp outline in the ink) over a soft halo: a stem's
 // circle, a generator's pentagon, or the core, ringed. Glow (0 to 1) brightens the halo; Done ticks it.
 public partial class TrackGlyph : Control
 {
@@ -343,7 +344,7 @@ public partial class TrackGlyph : Control
         // The halo: a few soft rings, brighter as it glows.
         for (int i = 4; i >= 1; i--)
             DrawCircle(c, 12 + i * 4, hue with { A = (0.025f + 0.05f * glow) * (5 - i) / 4 });
-        var fill = UiStyle.SurfaceSunken;
+        var fill = hue with { A = 0.20f }; // a tint of the ink inside, never a black hole
         var line = done ? hue with { A = 0.5f } : hue;
         switch (track)
         {
@@ -395,7 +396,7 @@ public partial class GeneDot : Control
     }
 }
 
-// Behind a Buy button the balance falls short of, the Progress look (ui-style.md 3.6): a sunken, edged pill and over
+// Behind a Buy button the balance falls short of, the Progress look (ui-style.md 3.6): a faint Track pill, edged, and over
 // it a fill in the ink growing left to right with Progress (the balance against the cost), so how close the upgrade
 // is reads at a glance.
 public partial class BuyFill : Control

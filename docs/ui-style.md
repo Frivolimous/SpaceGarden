@@ -25,8 +25,8 @@ popups, the Hub's milestone pips, how `Card.cs` builds joined lines).
    chrome: titles, the selected tab, lit tools, the main button. A kind's hue appears only where the thing is that
    kind (a heading, a glyph, a Buy button), always in a lightened "ink" version, never the raw neon. Purple is genes,
    teal is Hub points, coral is "low" or "about to destroy".
-3. **Four text sizes, two weights.** Inter Medium and SemiBold at 16, 13, 11 and 10 px replace nine sizes of one
-   weight. Numbers use tabular figures so ticking values don't jitter.
+3. **Four text sizes, two weights.** Inter Medium and SemiBold at 16, 13, 12 and 11 px replace nine sizes of one
+   weight (12 and 11 since batch 5; they were 11 and 10). Numbers use tabular figures so ticking values don't jitter.
 4. **Three radii.** 12 for anything that floats on the desktop, 8 for anything inside a panel, full pill for tools,
    buttons and chips.
 5. **No text floats bare.** Any label outside a panel sits in a chip. Outlined text over the wallpaper goes away.
@@ -54,11 +54,15 @@ transparent window), hinting **Light**, subpixel positioning **Auto**, MSDF off,
 | `FontTitle` | 16 / SemiBold | 3 | `Accent` or kind ink | Window titles, card headings, away-note title, tutorial step title, Expansions offer line ("+1 stem") |
 | `FontBodyStrong` | 13 / SemiBold | 2 | `Text` | Buttons, tabs, row names, Codex and Evolution card names, values that need weight |
 | `FontBody` | 13 / Medium | 2 | `Text` | Card rows, journal entries, away-note lines, descriptions, tutorial body |
-| `FontSmall` | 11 / Medium | 2 | `TextDim` | Times, dates, hints, row detail, header notes, chips, tooltips, small buttons (SemiBold variant `FontSmallStrong` for chip and small-button text) |
-| `FontLabel` | 10 / SemiBold, UPPERCASE, +0.6 px letter spacing | 0 | `TextDim` | Section labels (PARTS, WILDFLOWERS, STEMS, DAY 4), count badges |
+| `FontSmall` | 12 / Medium | 2 | `TextDim` | Times, dates, hints, row detail, header notes, chips, tooltips, small buttons (SemiBold variant `FontSmallStrong` for chip and small-button text) |
+| `FontLabel` | 11 / SemiBold, UPPERCASE, +0.6 px letter spacing | 0 | `TextDim` | Section labels (PARTS, WILDFLOWERS, STEMS, DAY 4), count badges |
 
 Rules:
-- Old size to new: 17, 16, 15 → 16. 14 → 13 SemiBold (headings) or 11 (header notes). 13 → 13. 12 → 11. 11 → 11.
+- 12 (`FontSmall`) is the floor for running text, matching Windows' own small text; 11 is for uppercase labels and
+  count badges only (batch 5, Jeremy, Nov 13: 11 and 10 were too small to read).
+- After any size change, check every chip, pill, badge and small button for clipped or touching text, and grow the
+  box by 2 px in height where needed (chips went 20 → 22 with batch 5).
+- Old size to new (the batch 1 mapping, before batch 5 raised small text by one step): 17, 16, 15 → 16. 14 → 13 SemiBold (headings) or 11 (header notes). 13 → 13. 12 → 11. 11 → 11.
   10 → 11, or 10 uppercase if it is a section label. 9 → 10.
 - No synthesised bold: the tutorial's `[b]` becomes the SemiBold file.
 - Sentence case everywhere except `FontLabel`. No full stops on labels, buttons or single-line notes.
@@ -75,7 +79,7 @@ and chips.
 | Window | header 36 high, 12 left, 6 right; body padding 12; gap between body blocks 8 |
 | Inner card (Expansions track, Codex, Evolution) | 10 all round |
 | Row (Hub rows) | 8 left/right, 6 top/bottom; 4 between rows |
-| Chip | 8 left/right, 2 top/bottom (20 high) |
+| Chip | 8 left/right, 3 top/bottom (22 high) |
 | Card rows | 18 line height, no extra gap; 8 between groups |
 | Icon button | 32 × 32 hit area, 20 × 20 drawing area |
 | Toolbar pill | 4 left/right, 2 top/bottom, no gap between buttons (36 high) |
@@ -92,7 +96,8 @@ Hex with alpha as `#RRGGBB @ a`. Opaque unless an alpha is given.
 | `Surface` | `#141A22` @ 0.94 | Every panel, pill, disc, chip and window. One value; the 0.88 and 0.92 variants go |
 | `SurfaceOpaque` | `#141A22` | Native popups (Settings menu, tooltips), where alpha can't be relied on |
 | `SurfaceRaised` | `#1D2530` | Anything inside a panel that is its own object: track cards, Hub rows, Codex and Evolution cards, hints |
-| `SurfaceSunken` | `#0E1218` | Tracks: progress bars, "N more" pills, count-badge discs |
+| `SurfaceSunken` | `#0E1218` | Count-badge discs, the soft patch under Build mode's link counts |
+| `Track` | `#FFFFFF` @ 0.07 | The empty part of progress pills and bars ("N more", the Hub's bar), drawn over whatever is behind, so an empty track is never a black hole (batch 5) |
 | `Edge` | `#3B4452` | 1 px outline of every floating panel, pill and disc |
 | `EdgeSoft` | `#FFFFFF` @ 0.08 | Dividers and the 1 px border of raised objects inside a panel |
 | `Shadow` | `#000000` @ 0.35, size 6, offset (0, 2) | Every floating panel and pill. Discs: one filled circle at radius + 1.5, `#000000` @ 0.30 |
@@ -110,7 +115,7 @@ shape reads everywhere without a halo; the shadow only adds separation on mid-to
 |---|---|---|
 | `Text` | `#E8ECF2` | Primary text and icons |
 | `TextDim` | `#A3ACB9` | Secondary: labels, notes, unselected tabs, quiet buttons |
-| `TextFaint` | `#6C7684` | Tertiary: times, dates, disabled icons and text, undiscovered rows |
+| `TextFaint` | `#8791A0` | Tertiary: times, dates, disabled icons and text, undiscovered rows. Over 5:1 on the panel (batch 5; was `#6C7684`) |
 | `OnFill` | `#10151C` | Text on a filled button (accent or kind ink) |
 
 These replace white @ 0.9, 0.6, 0.55, 0.5 and 0.25. All are opaque so they never pick up the wallpaper.
@@ -123,6 +128,7 @@ These replace white @ 0.9, 0.6, 0.55, 0.5 and 0.25. All are opaque so they never
 | `Gene` | `#D1BDFF` | Genes: balance, costs, gene journal lines, core ripple and alert ring | The three copies of `0.82,0.74,1` and `Card.GeneInk` (`0.62,0.45,1`, wrong today) |
 | `Tool` | `#BDD6FA` | Shaping tools in text: journal tool lines, tool-gained note | `ShapingLook.Tint` stays the art's own constant; this mirrors it for text |
 | `Danger` | `#FF6B5E` | Low numbers, armed confirm buttons, bin hover, prune confirm | Low `1,0.38,0.33` and Alarm `1,0.45,0.4` |
+| `Room` | `#7EE28A` | A count below its cap; "can afford" on the Garden card's Next row (batch 5) | The card's old room green `0.4,0.95,0.45` |
 
 **Kind hues in UI.** The raw hues in `NodeSpecs` stay as they are for the plant. The UI never uses a raw hue; it
 uses the kind's **ink**: `UiStyle.KindInk(hue) = hue.Lerp(white, 0.30)`. One derived colour per kind serves text,
@@ -138,7 +144,9 @@ glyph strokes and button fills.
 | Seedling | `#B4F08C` | `#CBF5AF` |
 | Expansions "Core" track (`CoreGrey` `#C7C7DE`) | n/a | `#D8D8E8` |
 
-A wildflower uses the ink of its base hue; the white passive kinds use `Text`.
+A wildflower uses the ink of its base hue; the white passive kinds use `Text`. The white kinds (the passive ones,
+the Amplifier and the Resistor: `UiStyle.IsWhite`) never tint a raised box or its border, where white would be the
+brightest thing in a panel: their rows take the plain `Raised()` look.
 
 How a kind's ink may be used, and nothing else:
 - **Text:** the heading of a card about that kind, a row or card name, a track label.
@@ -157,8 +165,9 @@ How a kind's ink may be used, and nothing else:
 | Disabled | `TextFaint`, no hover ground |
 | Armed (confirm waiting for the second tap) | `Danger` text and 1 px `Danger` border, fill `Danger @ 0.16` |
 | Affordable | Kind-ink filled button; card border `ink @ 0.60`; the breath glow (see Motion) |
-| Short | `SurfaceSunken` pill with a progress fill of `ink @ 0.35` and `TextDim` text ("300 more") |
-| Low / over full (numbers) | `Danger` / `Accent` on the value only |
+| Short | `Track` pill with a progress fill of `ink @ 0.35` and `TextDim` text ("300 more") |
+| Low / over full (numbers) | `Danger` / `Accent` on the value only, as a step: no ramp of pale in-between colours |
+| Room (a count below its cap) | `Room` on the first number at full strength however many are free; `Text` at the cap. No ramp |
 
 ### 2.4 Radii
 
@@ -196,13 +205,19 @@ Dividers are `EdgeSoft`; inside a tinted card they stay `EdgeSoft`, not the hue.
 |---|---|---|
 | `MotionFast` | 0.12 s | Anything appearing: card, toolbar, core menu, evolution menu, windows, chips, hover-out |
 | `MotionBase` | 0.18 s | Anything leaving; build bar in and out |
-| `MotionSlow` | 0.30 s | Display-mode change (Active ↔ Ambient), unchanged |
+| `MotionSlow` | 0.30 s | The window fading in at launch and back from the tray |
+| `MotionMode` | 0.50 s | Active ↔ Ambient: the garden's opacity and size ease together, sine in-out (batch 5) |
 | `MotionBreath` | 2.4 s | Every looping cue: alert rings, affordable glow, tutorial beckon, forming-bud pulse |
 | `MotionNoteFade` | 1.5 s | Notes fading away on their own (away note, tool-gained note), unchanged |
 
 Rules:
 - **Opacity only.** Nothing slides or scales. Cards and toolbars are anchored to swaying parts, and a second motion
   on top of the sway reads as jitter.
+- **The one exception: Active ↔ Ambient.** The garden itself eases its opacity and its size together over
+  `MotionMode`, sine in-out, in both directions, scaling round the core so the core stays put on the screen. It runs
+  once and stops. (Before batch 5 the size jumped at once, round the screen corner nearest the core, and only the
+  opacity faded, linearly over 0.3 s, so the switch read as instant.) Into and out of Minimised, unseen, it is set at
+  once.
 - Appear with `Tween.TransitionType.Cubic` / `EaseOut`, leave with `Cubic` / `EaseIn`.
 - Hover grounds appear at once and fade out over `MotionFast`.
 - **A loop exists only while something waits on the player**, and every loop uses `MotionBreath` so the screen never
@@ -230,6 +245,9 @@ Number format, one helper `UiStyle.Num`:
 - Fractions as `a / b` with spaces.
 - Rates: no decimal at 10 or more ("91/s"); one decimal under 10 ("0.2/s", "1.0/s"). Units "/s" and "/min" with no
   space.
+- **A tilde marks any estimated value** ("Reaching the core | ~87%").
+- **Compact inside buttons and pills** (`UiStyle.NumShort`): from 100,000 up, "465K more" (K with no decimal) and
+  "1.2M more" (M with one). Cards, headers and the cost under an offer keep full numbers.
 - Durations "3h 22m", "8h 0m".
 
 ## 3. Components
@@ -247,19 +265,30 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
   Minimum card width 184; the gap between label and value is at least 16.
 - A value's bracketed note moves to its own full-width line under the row in `FontSmall` `TextDim`, without the
   brackets: "Drain 1/s" then "sends 36/s".
-- **Joined rows** (Jeremy, Nov 12, for conciseness). Two related rates share one row, with the label and the value
-  both joined by " / " and the unit written once at the end:
-  - Garden card: `Power gen / drain | 91 / 130/s`.
-  - Part cards, when the aside is a plain "sends N/s": `Power gen / sends | 24 / 43/s` (generators, core) and
-    `Drain / sends | 1.5 / 36/s` (stems and other parts that pass power on).
+- **Joined rows** (Jeremy, Nov 12, for conciseness; brackets since batch 5). Two related rates share one row, the
+  second in brackets, with the unit on both numbers:
+  - Garden card: `Gen (drain) | 91/s (130/s)`.
+  - Part cards, when the aside is a plain "sends N/s": `Gen (sends) | 24/s (43/s)` (generators, core) and
+    `Drain (sends) | 1.5/s (29/s)` (stems and other parts that pass power on).
+  - A rate shown on its own row keeps the label "Power gen".
   - Any other aside (the Pulsar's "sends 50% of its max power at 150%") stays on its own small line as above.
-  - A state colour applies to its own number only (the 91, not the 130).
-  - No other rows are joined: counts such as Groves and Labs stay one per row.
-- Only the value takes a state colour (`Danger` low, `Accent` over full).
+  - A state colour applies to the first number only (the 91, not the 130).
+  - Groves and labs share one row too: `Groves, labs | 2, 12`.
+- Only the value takes a state colour, always as a step:
+  - **Power:** the first number is `Danger` below `UiStyle.LowFraction` (0.25, Jeremy's to tune) of max, `Accent`
+    above max, `Text` otherwise. (The Garden card's power gen keeps its own colour against the drain, unchanged.)
+  - **Counts against a cap** ("have / max": Stems, Generators, Core links, Wildflowers on the Garden card; Links on
+    part cards): the first number is `Room` whenever have < max, `Text` at the cap.
+- **Links** shows (`Links | a / b`) on every part that can have two or more links, whatever it has now: the same
+  threshold as Build mode's badges. (Until batch 5 it showed only on parts with two or more links in use, so a stem
+  with one link and room for more had no Links row; step 3d wrote it that way and nothing in the code or docs says
+  why.)
+- **Genes** on the Garden card is `Gene`. **Next** shows the offer in `Text` and its cost in `Gene` ("+1 stem,
+  100"); when the balance covers the cost the whole value is `Room`.
 - Groups are separated by 8 px. Where the Garden card and a part card share a panel, an `EdgeSoft` divider with 8 px
   above and below splits them.
 
-Example, stem: `Power | 142 / 150`, `Drain / sends | 1.0 / 34/s`, `Links | 2 / 3`, `Forming | Stem bud 4%`.
+Example, stem: `Power | 142 / 150`, `Drain (sends) | 1.0/s (34/s)`, `Links | 2 / 3`, `Forming | Stem bud 4%`.
 
 ### 3.3 Toolbar
 - `Pill()`, 36 high, 32 × 32 buttons, no gaps.
@@ -271,7 +300,7 @@ Example, stem: `Power | 142 / 150`, `Drain / sends | 1.0 / 34/s`, `Links | 2 / 3
   `FontSmallStrong` `Danger`; the scissors icon is `Danger` while armed.
 
 ### 3.4 Chip
-`Surface`, 1 px `Edge`, `RadiusPill`, 20 high, 8 / 2 padding, `FontSmallStrong` `Text`, the disc shadow rule. Used
+`Surface`, 1 px `Edge`, `RadiusPill`, 22 high, 8 / 3 padding, `FontSmallStrong` `Text`, the disc shadow rule. Used
 for the core menu's slot label, the prune confirm, and any future label that sits outside a panel.
 
 ### 3.5 Core menu and evolution menu
@@ -280,17 +309,19 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 - The hovered slot's name is a Chip, centred on the line from the core through the disc, 6 px beyond the disc's far
   edge. The outlined floating text goes.
 - Evolution card: `Panel()`. Name `FontTitle` in the kind's ink, effect `FontBody` `Text`, "Blooms into a Lichen"
-  `FontSmall` `TextDim`.
+  `FontSmall` `TextDim`. Its top edge sits 8 px below the lowest choice disc (its bottom edge 8 px above the highest
+  when the ring opens upward), whichever disc is hovered, so it never covers one.
+- The discs carry no tooltip: the chip is their label. A tooltip never shows for empty or blank text (3.11).
 
 ### 3.6 Buttons
 | Kind | Look | Used for |
 |---|---|---|
-| Primary | Pill, 28 high, min width 96, fill `Accent` or a kind's ink, `FontBodyStrong` `OnFill`. Hover: fill lerped 12% to white | Expansions Buy, tutorial Continue |
+| Primary | Pill, 28 high, min width 96, fill `Accent` or a kind's ink, `FontBodyStrong` `OnFill`. Hover: fill lerped 12% to white | Expansions Buy (the Core track's filled `Text`, near-white: its pale grey ink read as disabled), tutorial Continue |
 | Primary small | Pill, 22 high, 10 px side padding, `FontSmallStrong` `OnFill` | Hub "1 pt" (fill: Hub ink) |
-| Progress | Same box as the button it replaces; `SurfaceSunken` ground, fill `ink @ 0.35` from the left, 1 px `EdgeSoft`, `FontSmallStrong` `TextDim` | "300 more" |
+| Progress | Same box as the button it replaces; `Track` ground, fill `ink @ 0.35` from the left, 1 px `EdgeSoft`, `FontSmallStrong` `TextDim` | "300 more" |
 | Quiet | Pill, 24 high, 10 px side padding, 1 px `Edge`, no fill, `FontSmallStrong` `TextDim`; hover `Text` and `HoverFill` | Reset levels, build-bar switches when off |
 | Toggle on | Quiet with `Accent` text, `Accent @ 0.16` fill, `Accent @ 0.50` border | Build-bar switches when on |
-| Armed | The States table | Reset levels and delete after the first tap |
+| Armed | The States table | Reset levels and delete after the first tap; at 28 high, the answer to a question (3.14) |
 
 ### 3.7 Floating window
 - `Panel()` with zero content margin; the header and body carry their own padding.
@@ -307,21 +338,24 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 - Header note: balance in `Gene` `FontSmallStrong` ("200,000 genes"), rate in `TextDim` ("1.1/s"), 6 px apart, no
   brackets.
 - Track card: `Raised(ink)`, 148 wide, 10 px padding, 8 px between cards. Top to bottom, centred: glyph (52 × 46,
-  strokes in the ink), 8 px, label in `FontLabel` in the ink with the drawn info "i" 4 px after it, 8 px, `EdgeSoft`
+  strokes in the ink, its inside filled with the ink at 0.20 alpha, never black), 8 px, label in `FontLabel` in the ink with the drawn info "i" 4 px after it, 8 px, `EdgeSoft`
   divider, 10 px, offer in `FontTitle` `Text`, 4 px, cost in `FontBody` `Gene` with the gene dot, 12 px, the
   Primary or Progress button at full card width.
 - Affordable: border `ink @ 0.60` and a glow (StyleBox shadow in `ink @ 0.22`, size 8, no offset) breathing between
   0.10 and 0.22 alpha at `MotionBreath`. Short: border `ink @ 0.35`, no glow.
 - The info hint is the themed tooltip (3.11), not a separate panel.
+- The Core track's Buy is filled `Text` with `OnFill` text; the card's border, label and glyph keep the Core ink.
+- Numbers inside the buttons are compact (2.8): "465K more".
 
 ### 3.9 Hub
 - Header note: "4 points" in Hub ink, `FontSmallStrong`.
-- Under the header: a 6 px progress bar across the full width (`SurfaceSunken` track, Hub-ink fill, pill ends), then
+- Under the header: a 6 px progress bar across the full width (`Track` ground, no border, Hub-ink fill, pill ends), then
   one line in `FontSmall` `TextDim`: "0 / 3,000 genes to the next point · 0.2/s · 3h 22m".
 - Section labels in `FontLabel`: PARTS, WILDFLOWERS, HUB, each with 12 px above and 6 px below.
 - Each section is a two-column grid of rows (columns 8 px apart, filled left to right, top to bottom). The window is
   two columns wide as today; sections stack and never run side by side.
-- Row: `Raised(ink)`, 8 / 6 padding. Glyph 16 px in the ink, 8 px, name in `FontBodyStrong` in the ink over detail
+- Row: `Raised(ink)`, 8 / 6 padding. The white kinds' rows (Amplifier, Resistor, Buffer, Comet Bloom, Moonflower)
+  are `Raised()`, untinted with an `EdgeSoft` border (batch 5, a designer suggestion Jeremy has not ruled on yet). Glyph 16 px in the ink, 8 px, name in `FontBodyStrong` in the ink over detail
   in `FontSmall` `TextDim` ("Next +20% transfer", clipped with an ellipsis, full text in the tooltip), then the
   level pips, 8 px, the Primary small button.
 - Pips: 6 px circles 4 px apart; bought is filled with the ink, unbought a 1.5 px `TextFaint` ring. A milestone
@@ -330,7 +364,8 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 - **Undiscovered wildflowers keep one row each** (Jeremy, Nov 12), in their slot order, but quieter: no box, the
   "?" glyph and "Not discovered" on one line in `FontSmall` `TextFaint`, no "???" name line. The slot is as high as
   a discovered row with the line centred in it (Nov 13; it was 24 px), so the grid keeps an even rhythm.
-- The progress bar's track has a 1 px `EdgeSoft` border, so it shows while empty.
+- The progress bar's ground is `Track`, which shows while empty without a border (batch 5; batch 4 gave the sunken
+  track a 1 px `EdgeSoft` border).
 - While the panel is open the Hub's own part card is hidden: it would sit behind the panel and show through.
 - "Reset levels" is a Quiet button in a footer row at the bottom right, 12 px above the bottom edge, out of the
   progress line.
@@ -372,14 +407,21 @@ The textures are made once at start-up by drawing into an `Image`. On each of th
 `Transparent = true` and `TransparentBg = true` so the rounded corners show the desktop. Check this on Windows: if a
 solid backing shows in the corners, set `RadiusPopup` to 0 for both popups instead.
 
-Wording in the menu: "New garden…" with a real ellipsis; "(default)" stays. Order unchanged.
+Wording in the menu: "New garden…" with a real ellipsis; "(default)" stays. Order unchanged. Its question is no
+longer a native dialog: see 3.14.
 
 Tooltips (theme types `TooltipPanel` and `TooltipLabel`): panel `SurfaceOpaque`, 1 px `Edge`, `RadiusPopup`, margins
-8 / 5, no shadow; label Inter Medium 11, `Text`. Wrap tooltip text at 260 px.
+8 / 5, no shadow; label Inter Medium 12 (`FontSmall`), `Text`. Wrap tooltip text at 260 px. A tooltip never shows
+for empty or whitespace-only text: Godot asks a control that draws its own tooltip (`_MakeCustomTooltip`) even when
+its text is empty and shows whatever comes back, so `UiStyle.Tooltip` returns none for blank text (batch 5: the core
+menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip beside their chip).
 
 ### 3.12 Notes: away note, tutorial, tool-gained
 - **Away note:** `Panel()`, wraps at 360. Title "While you were away" in `FontTitle` `Accent`, with the duration
-  ("8h 0m") in `FontSmall` `TextDim` right-aligned on the same baseline. 6 px. Lines in `FontBody`, one per fact,
+  ("8h 0m") in `FontSmall` `TextDim` right-aligned on the same baseline, then the drawn ✕ (the windows' 24 px
+  control, 4 px after the duration, reaching 6 px from the edge as in a window header); a click on it fades the note
+  out over `MotionBase`. The rest of the note lets every click through to the garden or desktop under it, as it
+  always has. 6 px. Lines in `FontBody`, one per fact,
   without full stops; a discovery line in `Accent`. The last line ("4 more in the Almanac") in `FontSmall`
   `TextDim`, 4 px above it.
 - **Tutorial:** `Panel()` with the border in `Accent @ 0.50`, the one panel allowed a coloured edge because it asks
@@ -396,12 +438,28 @@ Tooltips (theme types `TooltipPanel` and `TooltipLabel`): panel `SurfaceOpaque`,
   Done check.
 - **Tool count:** a 14 px `SurfaceSunken` disc at the button's bottom-right corner with the count in `FontLabel`
   `Text`. A tool with none left: icon and count in `TextFaint`.
-- **Links badges on parts:** the count ("3 / 3" stays "3/3" here, for width) in `FontLabel` on a `SurfaceSunken @
-  0.85` disc of radius 9. Free links `Text`; some used `Accent`; full `TextFaint`. Full is a normal, finished state,
-  so it stops being red.
-- As built (Nov 13): both counts use `FontLabel`'s size and weight without its letter spacing, since "3/3" with the
-  spacing is wider than the disc; a count too wide even so (a part of ten links) turns its disc into a pill of the
-  same height. `UiStyle.DrawCount` draws both.
+- **Links badges on parts:** the count ("3 / 3" stays "3/3" here, for width) in `FontLabel` on a soft patch, not a
+  solid disc (batch 5): a 64 px radial texture in `SurfaceSunken`, full alpha out to half its radius, then a
+  smoothstep to nothing at the edge. Free and part-used badges draw it at radius 11 with alpha 0.75; full badges at
+  radius 9 with alpha 0.5, so the part's outline stays visible and finished parts recede. Free links `Text`; some
+  used `Accent`; full `TextFaint`. Full is a normal, finished state, so it is not red. A count too wide for the
+  patch (a part of ten links) stretches it sideways. `UiStyle.DrawLinksBadge` draws them.
+- Tool counts use `FontLabel`'s size and weight without its letter spacing, since "3/3" with the spacing is wider
+  than the disc; a count too wide even so turns its disc into a pill of the same height (`UiStyle.DrawCount`).
+- **The backdrop follows a garden drag at once:** moving the garden with the move handle moves the backdrop by the
+  same amount in the same frame. Its glide stays for sway, growth and tool placement.
+
+### 3.14 Questions (New garden)
+- A question the player must answer before something that can't be undone is a `Panel()` in the overlay, never a
+  native dialog with an OS title bar: 320 wide, centred on the screen; title in `FontTitle` `Accent`; body in
+  `FontBody`; a right-aligned button row, 8 px apart: **Cancel** (Quiet) then the answer (the Armed look at 28 high:
+  `Danger @ 0.16` fill, 1 px `Danger` border, `Danger` text). Escape and Cancel close it; while open it takes clicks
+  like any window; it fades in and out as the windows do. `ConfirmPanel` in `FloatingWindow.cs`.
+- The one today: "New garden" / "Start a new garden? This one can't be brought back." / **Start a new garden**.
+  Asked while the garden is minimised, the garden comes back first so the question can show.
+- No other native dialog is left in the game. The native popups that stay by design are the Settings menu and its
+  submenus (3.11), tooltips, and the tray icon's own. "Export history" writes its CSV without a dialog and says where
+  in a note.
 
 ## 4. Audit
 
@@ -576,6 +634,17 @@ What the player sees every time they look at the garden.
     `FontLabel` heading, 5 px step dots, real SemiBold title, Primary Continue.
 23. **[look] Alert and selection ring colours from tokens** (`GardenView.cs`): core ring `Gene`, Hub ring
     `KindInk(hub)`, seedling ring `KindInk(seedling)`, selection ring `Text`. Shapes and timing unchanged.
+
+### Batch 5: Jeremy's feedback (Nov 13)
+
+Twenty items from playing the build with batches 1–4, recorded in `docs/ui-pass/batch5-feedback.md` and folded into
+the sections above: small text 12 and labels 11, a lighter `TextFaint`, `Room`, `Track` and `MotionMode` (2.1, 2.3,
+2.7); bracketed joined rates, "Groves, labs", green counts below cap, Power's step colour, the Links row by cap, the
+tilde on estimates, purple genes and the Next row (3.2, 2.8); tinted track glyphs, light progress tracks, the
+near-white Core Buy and compact numbers (3.8, 3.6); the white wildflower rows and the Hub's bar (3.9); soft link
+badges and the backdrop following a drag (3.13); the gradual Ambient switch (2.7); no blank tooltips (3.11); the
+evolution card clear of its discs (3.5); the away note's ✕ (3.12); and the New garden question (3.14). Shots in
+`docs/ui-pass/shots-batch5/` (see its `INDEX.md`).
 
 ### After the pass
 - Done Nov 13: the 20 key shots are in `docs/ui-pass/shots-after/` (see its `INDEX.md`), named as in

@@ -115,9 +115,12 @@ public partial class EvolutionMenu : Control
         becomes.Text = $"Blooms into {Tracking.Article(flower).ToLowerInvariant()} {flower}"
             + (spec.Unlocks && hovered.Level == 1 ? $"; {flower}s can then grow wild" : "");
         var cardSize = card.GetCombinedMinimumSize();
-        // Beyond the ring, on the far side from the seedling.
+        // Beyond the ring, on the far side from the seedling, under the hovered disc but clear of them all: its edge 8
+        // px beyond the farthest disc (the middle one, on a ring of three).
         var centre = hovered.Position + hovered.Size / 2;
-        var place = new Vector2(centre.X - cardSize.X / 2, above ? centre.Y - slot - 8 - cardSize.Y : centre.Y + slot + 8);
+        float far = above ? buttons.Min(b => b.Position.Y + b.Size.Y / 2) - slot - 8 - cardSize.Y
+            : buttons.Max(b => b.Position.Y + b.Size.Y / 2) + slot + 8;
+        var place = new Vector2(centre.X - cardSize.X / 2, far);
         card.Position = place.Clamp(new Vector2(4, 4), viewport - cardSize - new Vector2(4, 4));
         card.Size = cardSize;
     }

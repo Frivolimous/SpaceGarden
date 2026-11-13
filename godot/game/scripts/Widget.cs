@@ -49,8 +49,13 @@ public partial class Widget : Node
 
     public static readonly float[] Sizes = [0.5f, 0.75f, 1f, 1.25f];
 
-    // How long a change of mode takes to fade.
+    // How long the window takes to fade in, at launch and back from the tray.
     const float FadeSeconds = UiStyle.MotionSlow;
+
+    // Active (0) to Ambient (1): the opacity and the size ease together over MotionMode, sine in-out, round the core so
+    // it stays put on the screen (ui-style.md 2.7: the one place the garden itself scales). It runs once and stops.
+    float modeBlend;
+    float ModeEase => (1 - Mathf.Cos(Mathf.Pi * modeBlend)) / 2;
 
     // Ambient mode's own settings (Jeremy, Nov 3; the Settings menu's Ambient submenu, saved): its opacity, its size
     // as a share of the garden's Size, and its idle frame rate.
@@ -99,12 +104,8 @@ public partial class Widget : Node
     readonly PopupMenu menu = new();
     readonly PopupMenu devMenu = new();
     readonly PopupMenu ambientMenu = new();
-    readonly ConfirmationDialog confirmNew = new()
-    {
-        Title = "New garden",
-        DialogText = "Start a new garden? This one can't be brought back.",
-        OkButtonText = "Start a new garden",
-    };
+    // "New garden…" asks first, in the garden's own look (ui-style.md 3.14; it was a native dialog).
+    readonly ConfirmPanel confirmNew = new("New garden", "Start a new garden? This one can't be brought back.", "Start a new garden");
     // Cancelling or changing a forming bud takes a second tap of the same button (Jeremy, Nov 3: its growth is lost):
     // the first shows a hint over the toolbar ("Tap again to cancel"). It goes with the toolbar, or another pick.
     readonly PanelContainer askPill = new() { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
@@ -195,7 +196,7 @@ public partial class Widget : Node
 
     // Screen pixels per garden unit: the Size, times Ambient's own share of it while in Ambient.
     float Scale => Dpi * ViewScale;
-    float ViewScale => plantScale * (Mode == DisplayMode.Ambient ? AmbientScale : 1);
+    float ViewScale => plantScale * Mathf.Lerp(1, AmbientScale, ModeEase);
 
     public float PlantScale
     {
@@ -209,12 +210,14 @@ public partial class Widget : Node
 
     // Changes the scale (by change) round the screen corner nearest the core (Jeremy, Nov 9): that corner stays put and
     // every distance from it grows or shrinks by the change, the core's, the parts' and the tools' alike; grown, what
-    // ends up off the screen is pulled back onto it (Garden.Rescale).
-    void Rescale(Action change)
+    // ends up off the screen is pulled back onto it (Garden.Rescale). A change of display mode scales round the core
+    // instead, so the core stays where it is.
+    void Rescale(Action change, bool aroundCore = false)
     {
         float before = Scale;
         var screen = (Vector2)GetWindow().Size;
-        var corner = Garden.NearestCorner(ToSim(GardenView.V(Garden.Core.Position) * before), ToSim(screen));
+        var core = ToSim(GardenView.V(Garden.Core.Position) * before);
+        var corner = aroundCore ? core : Garden.NearestCorner(core, ToSim(screen));
         change();
         ApplyTransform(); // (the new borders first, for the pull back inside)
         Garden.Rescale(corner, before, Scale);
@@ -240,7 +243,6 @@ public partial class Widget : Node
             popup.Transparent = true;
             popup.TransparentBg = true;
         }
-        confirmNew.Theme = theme;
 
         toolbarLayer.AddChild(toolbar);
         AddChild(toolbarLayer);
@@ -317,7 +319,7 @@ public partial class Widget : Node
         // core's menu and the card then (but not for the garden's own settings or dialog).
         window.FocusExited += () =>
         {
-            if (menu.Visible || devMenu.Visible || confirmNew.Visible) return;
+            if (menu.Visible || devMenu.Visible || confirmNew.IsOpen) return;
             toolbar.HideAway();
             coreMenu.Close();
             evolutionMenu.Close();
@@ -371,7 +373,7 @@ public partial class Widget : Node
             Select(null);
             main.NewGarden();
         };
-        AddChild(confirmNew);
+        toolbarLayer.AddChild(confirmNew); // (last: over the windows)
         // The question waiting for a second tap: a chip in the Armed look (ui-style.md 3.3).
         askPill.AddThemeStyleboxOverride("panel", UiStyle.ArmedChip());
         askText.LabelSettings = UiStyle.FontSmallStrong(UiStyle.Danger);
@@ -455,7 +457,10 @@ public partial class Widget : Node
     {
         if (mode == Mode) return;
         bool fromTray = Mode == DisplayMode.Minimised;
-        Rescale(() => Mode = mode); // (Ambient has a size of its own)
+        Mode = mode;
+        // (Ambient has a size of its own. Between Active and Ambient it eases in StepMode; into or out of Minimised,
+        // unseen, it's set at once.)
+        if (mode == DisplayMode.Minimised || fromTray) Rescale(() => modeBlend = mode == DisplayMode.Ambient ? 1 : 0, aroundCore: true);
         if (idling) OS.LowProcessorUsageModeSleepUsec = 1_000_000 / IdleRate; // (and an idle rate)
         almanac.SetAway(mode != DisplayMode.Active); // only the core takes clicks outside Active
         research.SetAway(mode != DisplayMode.Active);
@@ -621,7 +626,7 @@ public partial class Widget : Node
         var window = GetWindow();
         Dpi = Mathf.Clamp(Mathf.Round(DisplayServer.ScreenGetDpi() / 96f * 4) / 4, 1, 3);
         plantScale = scale;
-        menu.ContentScaleFactor = devMenu.ContentScaleFactor = ambientMenu.ContentScaleFactor = confirmNew.ContentScaleFactor = Dpi;
+        menu.ContentScaleFactor = devMenu.ContentScaleFactor = ambientMenu.ContentScaleFactor = Dpi;
         toolbarLayer.Scale = new Vector2(Dpi, Dpi);
         var usable = DisplayServer.ScreenGetUsableRect();
         if (usable == new Rect2I(DisplayServer.ScreenGetPosition(), DisplayServer.ScreenGetSize()))
@@ -659,6 +664,17 @@ public partial class Widget : Node
     }
 
     // ==== EVERY FRAME ==== \\
+
+    // Eases the display mode's size (and with it the opacity) a step toward Active or Ambient, round the core; whether
+    // it is still on its way. (A long frame, the first after an idle sleep, counts as a short one, so the ease shows.)
+    bool StepMode(double delta)
+    {
+        float target = Mode == DisplayMode.Ambient ? 1 : 0;
+        if (modeBlend == target) return false;
+        float step = (float)Math.Min(delta, 1 / 30.0) / UiStyle.MotionMode;
+        Rescale(() => modeBlend = Mathf.MoveToward(modeBlend, target, step), aroundCore: true);
+        return true;
+    }
 
     public override void _Process(double delta)
     {
@@ -699,9 +715,10 @@ public partial class Widget : Node
             activeTime = SettleSeconds;
         }
 
-        float wanted = Mode == DisplayMode.Active ? 1 : AmbientOpacity;
-        bool fading = opacity != wanted;
-        opacity = Mathf.MoveToward(opacity, wanted, (float)delta / FadeSeconds);
+        bool easing = StepMode(delta);
+        float wanted = Mathf.Lerp(1, AmbientOpacity, ModeEase);
+        bool fading = easing || opacity != wanted;
+        opacity = easing ? wanted : Mathf.MoveToward(opacity, wanted, (float)delta / FadeSeconds);
         if (ClickThrough.Supported) ClickThrough.Opacity(opacity);
         else main.View.Modulate = Colors.White with { A = opacity };
 
@@ -722,7 +739,7 @@ public partial class Widget : Node
             bool overCore = devCoreHover || (inWindow && Garden.NodeAt(world, HoverSlop) == Garden.Core);
             main.View.CoreHover = overCore;
             main.View.Highlight = overCore ? Garden.Core : null; // ringed, as a part is in Active
-            if (ClickThrough.Supported) ClickThrough.Set(!overCore);
+            if (ClickThrough.Supported) ClickThrough.Set(!overCore && !confirmNew.Catches(pointer / Dpi));
             else UpdateRegion(delta, coreOnly: true);
             activeTime = fading || overCore || Garden.Speed > SettledSpeed || main.View.Moving ? SettleSeconds : activeTime - delta;
             SetIdle(activeTime <= 0);
@@ -742,7 +759,8 @@ public partial class Widget : Node
         bool overHub = hubPanel.Catches(pointer / Dpi);
         bool overInfo = info.Visible && info.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overTutorial = tutorialPanel.Visible && tutorialPanel.GetGlobalRect().HasPoint(pointer / Dpi);
-        bool free = inWindow && !overToolbar && !overUndo && !overBar && !overMenu && !overAlmanac && !overResearch && !overHub
+        bool overNote = main.OverNoteClose(pointer / Dpi) || confirmNew.Catches(pointer / Dpi);
+        bool free = inWindow && !overNote && !overToolbar && !overUndo && !overBar && !overMenu && !overAlmanac && !overResearch && !overHub
             && !overInfo && !overTutorial;
         var handle = free ? HandleAt(world) : null;
         var under = free && handle == null ? Garden.NodeAt(world, HoverSlop) : null;
@@ -831,7 +849,7 @@ public partial class Widget : Node
         bool catchMouse = pressed || overToolbar || overUndo || overMenu || under != null || overBar || onBackdrop
             || underTool != null || movingTool != null || gardenGrab != null || overAlmanac || almanac.Dragging
             || overResearch || research.Dragging || overHub || hubPanel.Dragging || overInfo || infoGrab != null
-            || overTutorial || tutorialGrab != null;
+            || overTutorial || tutorialGrab != null || overNote;
         if (ClickThrough.Supported) ClickThrough.Set(!catchMouse);
         else UpdateRegion(delta);
         bool active = catchMouse || fading || tutorialPanel.Visible || toolbar.Visible || coreMenu.Visible || evolutionMenu.Visible || Garden.Held != null
@@ -852,6 +870,8 @@ public partial class Widget : Node
         }
         var to = ToSim(ToWorld(PointerInViewport()));
         Garden.Translate(to - from);
+        // The backdrop moves with it in the same frame (its glide is for sway and growth, not for a drag).
+        main.View.ShiftBackdrop(to - from);
         // The shaping bar moves with it (it's set down over the backdrop and otherwise stays put).
         if (barAt is { } bar) barAt = bar + (ToViewport(to) - ToViewport(from)) / Dpi;
         gardenGrab = to;
@@ -988,7 +1008,8 @@ public partial class Widget : Node
     // open if it waits for its choice, the first one's card showing); --almanac opens the Almanac (--almanac=codex or
     // =evolutions at that page), --research the Research panel (--research=hint with the Stems card's hint showing),
     // --hubpanel the Hub tapped (its card, toolbar and panel);
-    // --ambient starts in Ambient, and --corehover acts as if the pointer were on the core.
+    // --newgarden opens the New garden question; --ambient starts in Ambient, and --corehover acts as if the pointer
+    // were on the core.
     void DevFlags()
     {
         devFlagsDone = true;
@@ -1051,10 +1072,12 @@ public partial class Widget : Node
             devTapped = true;
             OpenHubPanel();
         }
+        if (Value("newgarden") != null) confirmNew.Open(GetViewport().GetVisibleRect().Size / Dpi);
         if (Value("ambient") != null)
         {
             SetMode(DisplayMode.Ambient);
-            opacity = AmbientOpacity; // already faded
+            Rescale(() => modeBlend = 1, aroundCore: true); // already eased
+            opacity = AmbientOpacity;
             devCoreHover = Value("corehover") != null;
         }
     }
@@ -1572,7 +1595,9 @@ public partial class Widget : Node
             case MenuId.Speed60: main.GrowthSpeed = 60; break;
             case MenuId.Speed3600: main.GrowthSpeed = 3600; break;
             case MenuId.Reset:
-                confirmNew.PopupCentered();
+                // (Shown in the garden's window, so a minimised garden comes back to ask.)
+                if (Mode == DisplayMode.Minimised) SetMode(DisplayMode.Active);
+                confirmNew.Open(GetViewport().GetVisibleRect().Size / Dpi);
                 break;
             case MenuId.Quit: main.SaveAndQuit(); break;
             case MenuId.FruitBorrows: fruitBorrowsPush = !fruitBorrowsPush; break;

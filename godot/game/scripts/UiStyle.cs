@@ -29,7 +29,7 @@ public static class UiStyle
     // Text: opaque, so it never picks up the wallpaper.
     public static readonly Color Text = new(0xE8ECF2FF);
     public static readonly Color TextDim = new(0xA3ACB9FF);
-    public static readonly Color TextFaint = new(0x6C7684FF);
+    public static readonly Color TextFaint = new(0x8791A0FF); // over 5:1 on the panel (Nov 13; was #6C7684)
     public static readonly Color OnFill = new(0x10151CFF); // text on a filled button
 
     // Meaning.
@@ -37,9 +37,12 @@ public static class UiStyle
     public static readonly Color Gene = new(0xD1BDFFFF); // genes
     public static readonly Color Tool = new(0xBDD6FAFF); // shaping tools in text (mirrors ShapingLook.Tint)
     public static readonly Color Danger = new(0xFF6B5EFF); // low numbers, armed confirms
-    // Room left under a cap on the Garden card (green with all of it left). Not in the spec's tables: today's value,
-    // kept so the card reads as before.
-    public static readonly Color Room = new(0.4f, 0.95f, 0.45f);
+    // A count below its cap (green however many are free), and "can afford" on the Garden card's Next row.
+    public static readonly Color Room = new(0x7EE28AFF);
+    // The empty part of a progress pill or bar: a faint white over whatever is behind (never a black hole).
+    public static readonly Color Track = new(1, 1, 1, 0.07f);
+    // A Power value under this share of its max is low (Danger). Jeremy's to tune.
+    public const float LowFraction = 0.25f;
     // The Expansions Core track's hue (its "kind"), light grey; its ink is KindInk(CoreTrack).
     public static readonly Color CoreTrack = new(0xC7C7DEFF);
 
@@ -53,6 +56,9 @@ public static class UiStyle
     // A kind's colour in the UI: its raw hue lifted 30% toward white. One per kind serves text, glyphs and fills.
     public static Color KindInk(Color hue) => hue.Lerp(Colors.White, 0.30f) with { A = hue.A };
 
+    // A white kind's ink (the passive wildflowers, the Amplifier, the Resistor): too pale to tint a box or border with.
+    public static bool IsWhite(Color ink) => ink.S < 0.12f && ink.V > 0.85f;
+
     public static Color KindInk(NodeKind kind) => KindInk(GardenView.Rgb(NodeSpecs.All[kind].Rgb));
 
     // The tutorial panel's brief brightening when a step changes (flash 0 to its length).
@@ -60,7 +66,7 @@ public static class UiStyle
 
     // ==== TYPE (2.1) ==== \\
 
-    public const int SizeTitle = 16, SizeBody = 13, SizeSmall = 11, SizeLabel = 10;
+    public const int SizeTitle = 16, SizeBody = 13, SizeSmall = 12, SizeLabel = 11;
 
     static FontVariation? medium, semiBold;
 
@@ -128,7 +134,8 @@ public static class UiStyle
 
     public const float MotionFast = 0.12f; // anything appearing
     public const float MotionBase = 0.18f; // anything leaving; the build bar in and out
-    public const float MotionSlow = 0.30f; // display-mode change
+    public const float MotionSlow = 0.30f;
+    public const float MotionMode = 0.5f; // Active <-> Ambient: the garden's opacity and size ease together (sine in-out)
     public const float MotionBreath = 2.4f; // every looping cue
     public const float MotionNoteFade = 1.5f; // notes fading away on their own
 
@@ -155,6 +162,14 @@ public static class UiStyle
         if (size >= 1e9) return $"{value / 1e9:0.0}B";
         if (size >= 1e6) return $"{value / 1e6:0.0}M";
         return $"{Math.Floor(value):#,0}";
+    }
+
+    // Compact, for numbers inside buttons and pills: as Num under 100,000, then "465K" (no decimal) and "1.2M".
+    public static string NumShort(double value)
+    {
+        double size = Math.Abs(value);
+        if (size >= 1e6 || size < 1e5) return Num(value);
+        return $"{Math.Floor(value / 1e3):0}K";
     }
 
     // "a / b".
@@ -200,10 +215,10 @@ public static class UiStyle
         Box(ink is { } i ? SurfaceRaised.Lerp(i, 0.06f) : SurfaceRaised, ink is { } j ? j with { A = 0.35f } : EdgeSoft,
             RadiusInner, 10, 10);
 
-    // A label outside a panel.
+    // A label outside a panel: 22 high round its 12 px text (3.4).
     public static StyleBoxFlat Chip()
     {
-        var box = Box(Surface, Edge, RadiusPill, 8, 2);
+        var box = Box(Surface, Edge, RadiusPill, 8, 3);
         box.ShadowColor = DiscShadow;
         box.ShadowSize = 2;
         return box;
@@ -230,10 +245,10 @@ public static class UiStyle
         on.DrawArc(c, radius, 0, Mathf.Tau, 40, edge ?? Edge, edgeWidth, true);
     }
 
-    // A count on its small sunken disc (3.13): a tool's count on the build bar, a part's links in build mode. In the
-    // SemiBold at the label's size, without the label's letter spacing (figures, set tight to fit the disc); a count
-    // too wide for the disc (a part of ten links) makes it a pill.
-    public const float CountDisc = 7, LinksDisc = 9, LinksDiscAlpha = 0.85f;
+    // A count on its small sunken disc (3.13): a tool's count on the build bar. In the SemiBold at the label's size,
+    // without the label's letter spacing (figures, set tight to fit the disc); a count too wide for the disc makes it
+    // a pill.
+    public const float CountDisc = 7;
 
     public static void DrawCount(CanvasItem on, Vector2 c, float radius, string text, Color ink, float discAlpha = 1, float alpha = 1)
     {
@@ -249,6 +264,41 @@ public static class UiStyle
         }
         else on.DrawCircle(c, radius, ground, true, -1, true);
         // (Figures have no descenders: centred on their own height, not the line's.)
+        var origin = c + new Vector2(-width / 2, (font.GetAscent(SizeLabel) - font.GetDescent(SizeLabel)) / 2);
+        on.DrawString(font, origin, text, HorizontalAlignment.Left, -1, SizeLabel, ink with { A = ink.A * alpha });
+    }
+
+    // A part's links in build mode (3.13): the count on a soft SurfaceSunken patch rather than a solid disc, so the
+    // part shows round it. Free and part-used counts on a larger, firmer patch; full ones (finished) on a smaller,
+    // fainter one, so the part's outline stays visible and finished parts recede. A wide count stretches the patch.
+    public const float LinksPatch = 11, LinksPatchAlpha = 0.75f, LinksPatchFull = 9, LinksPatchFullAlpha = 0.5f;
+
+    static ImageTexture? softPatch;
+
+    // A 64 px round patch in SurfaceSunken: full out to half its radius, then a smoothstep to nothing at the edge.
+    static ImageTexture SoftPatch()
+    {
+        if (softPatch != null) return softPatch;
+        const int size = 64;
+        var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float r = new Vector2(x + 0.5f - size / 2f, y + 0.5f - size / 2f).Length() / (size / 2f);
+                float t = Mathf.Clamp((r - 0.5f) / 0.5f, 0, 1);
+                image.SetPixel(x, y, SurfaceSunken with { A = 1 - t * t * (3 - 2 * t) });
+            }
+        return softPatch = ImageTexture.CreateFromImage(image);
+    }
+
+    public static void DrawLinksBadge(CanvasItem on, Vector2 c, string text, Color ink, bool full, float alpha = 1)
+    {
+        var font = SemiBold;
+        float radius = full ? LinksPatchFull : LinksPatch;
+        float width = font.GetStringSize(text, HorizontalAlignment.Left, -1, SizeLabel).X;
+        float half = Mathf.Max(radius, width / 2 + 4);
+        on.DrawTextureRect(SoftPatch(), new Rect2(c - new Vector2(half, radius), new Vector2(half, radius) * 2), false,
+            Colors.White with { A = (full ? LinksPatchFullAlpha : LinksPatchAlpha) * alpha });
         var origin = c + new Vector2(-width / 2, (font.GetAscent(SizeLabel) - font.GetDescent(SizeLabel)) / 2);
         on.DrawString(font, origin, text, HorizontalAlignment.Left, -1, SizeLabel, ink with { A = ink.A * alpha });
     }
@@ -360,11 +410,11 @@ public static class UiStyle
 
     public const float ProgressFill = 0.35f; // a Progress button's fill: the ink at this alpha
 
-    // A pill-ended bar on `on`, filled from the left: the SurfaceSunken ground (edged, if asked) and the fill, never
+    // A pill-ended bar on `on`, filled from the left: the Track ground (edged, if asked) and the fill, never
     // narrower than the bar is high so its ends stay round.
     public static void DrawProgress(CanvasItem on, Rect2 rect, float progress, Color fill, bool edged)
     {
-        var ground = new StyleBoxFlat { BgColor = SurfaceSunken, BorderColor = EdgeSoft, AntiAliasing = true };
+        var ground = new StyleBoxFlat { BgColor = Track, BorderColor = EdgeSoft, AntiAliasing = true };
         ground.SetCornerRadiusAll(RadiusPill);
         if (edged) ground.SetBorderWidthAll(1);
         on.DrawStyleBox(ground, rect);
@@ -486,8 +536,13 @@ public static class UiStyle
 
     public const float TooltipWidth = 260; // tooltip text wraps at this
 
-    // A tooltip's text for a control that makes its own (ToolButton): wrapped at TooltipWidth.
-    public static Control Tooltip(string text)
+    // A tooltip for a control that makes its own (ToolButton, a window's controls, the Hub's rows): its text wrapped at
+    // TooltipWidth, or none at all for empty or blank text. (Godot asks a control that makes its own tooltip even when
+    // it has no text, and shows whatever comes back: a core menu disc showed a small empty tooltip.)
+    public static GodotObject Tooltip(string text) => string.IsNullOrWhiteSpace(text) ? null! : TooltipLabel(text);
+
+    // The tooltip's label itself (also the Expansions (i) hint's).
+    public static Label TooltipLabel(string text)
     {
         var label = new Label { Text = text, LabelSettings = Settings(Medium, SizeSmall, 2, Text) };
         float width = Medium.GetStringSize(text, HorizontalAlignment.Left, -1, SizeSmall).X;

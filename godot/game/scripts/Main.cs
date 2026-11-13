@@ -21,7 +21,7 @@ namespace SpaceGarden;
 // Nth offer, --bloom to fill a chosen one so it blooms (its burst showing), --hub to plant the Hub at once,
 // --hubpoints=N to give it N points to spend, --hubbuy=KIND[,KIND] to buy levels with them, --alerts=off to turn
 // off the alerts (see GardenView.Alerts; --alertgap=SECONDS of pause between a waiting part's rings, 1.2 by default), plus Screenshot's
-// options and the widget's (--inspect[=core|garden], --coremenu[=SLOT], --almanac, --research, --hubpanel, --ambient, --corehover: see
+// options and the widget's (--inspect[=core|garden], --coremenu[=SLOT], --almanac, --research, --hubpanel, --newgarden, --ambient, --corehover: see
 // Widget.DevFlags). --screenshot runs never touch the real save.
 //
 // While nobody can see the garden (screen locked, display off, a full-screen app on its monitor: see Visibility) it
@@ -350,7 +350,8 @@ public partial class Main : Node2D
     {
         if ((visibilityTimer -= delta) > 0) return;
         visibilityTimer = VisibilityCheckSeconds;
-        var reason = widget.Mode == DisplayMode.Minimised ? "minimised" : Visibility.HiddenReason();
+        // (A --screenshot run draws whatever else is on the screen: a full-screen app would leave its frames blank.)
+        var reason = widget.Mode == DisplayMode.Minimised ? "minimised" : args.ContainsKey("screenshot") ? null : Visibility.HiddenReason();
         double uptime = Time.GetTicksMsec() / 1000.0;
         if (pauseTest is var (at, length) && uptime >= at && uptime < at + length) reason ??= "pause test";
 
@@ -442,6 +443,10 @@ public partial class Main : Node2D
             LabelSettings = UiStyle.FontSmall(),
         };
         heading.AddChild(UiStyle.Padded(duration, 0, UiStyle.BaselineDrop(UiStyle.SemiBold, UiStyle.SizeTitle, UiStyle.Medium, UiStyle.SizeSmall), 0, 0));
+        // Then a ✕ as on the windows: the note fades out at once (Jeremy, Nov 13). The rest of the note lets every
+        // click through, to the garden or the desktop under it.
+        var close = new WindowControl(WindowGlyph.Close) { TooltipText = "Dismiss", SizeFlagsVertical = Control.SizeFlags.ShrinkBegin };
+        heading.AddChild(UiStyle.Padded(close, UiStyle.Space1, -3, -6, 0)); // (into the panel's padding: centred on the title)
         column.AddChild(heading);
         column.AddChild(UiStyle.Gap(6 - 2 * LineGap)); // (6 px under the title)
         // A line a fact, without its full stop; what is left to the Almanac goes last, smaller.
@@ -474,8 +479,20 @@ public partial class Main : Node2D
         panel.Size = size;
         var tween = CreateTween();
         tween.TweenProperty(panel, "modulate:a", 0.0, UiStyle.MotionNoteFade).SetDelay(AwayNoteShowSeconds);
-        tween.TweenCallback(Callable.From(layer.QueueFree));
+        tween.TweenCallback(Callable.From(() => { noteCloses.Remove(close); layer.QueueFree(); }));
+        noteCloses.Add(close);
+        close.Pressed += () =>
+        {
+            noteCloses.Remove(close);
+            tween.Kill();
+            UiStyle.Fade(this, panel, 0).TweenCallback(Callable.From(layer.QueueFree));
+        };
     }
+
+    // The away notes' ✕s showing: the widget takes clicks over them (the window lets them through elsewhere).
+    readonly List<WindowControl> noteCloses = new();
+
+    public bool OverNoteClose(Vector2 point) => noteCloses.Any(c => IsInstanceValid(c) && c.GetGlobalRect().Grow(2).HasPoint(point));
 
     // A hidden spell shorter than this (growth seconds) gets no note: a glance away from the screen isn't time away.
     const double AwayNoteSeconds = 5 * 60;

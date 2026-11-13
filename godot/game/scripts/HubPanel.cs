@@ -105,7 +105,9 @@ public partial class HubPanel : FloatingWindow
     {
         var spec = NodeSpecs.All[path.Kind];
         var ink = UiStyle.KindInk(GardenView.Rgb(spec.Rgb));
-        var style = RowStyle(ink);
+        // (The white kinds, the passive ones and the Amplifier and Resistor, get the plain raised look: an ink-tinted
+        // border in white would be the brightest thing in the panel.)
+        var style = RowStyle(UiStyle.IsWhite(ink) ? null : ink);
         var row = new TipPanel
         {
             MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(RowWidth, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -157,7 +159,7 @@ public partial class HubPanel : FloatingWindow
         return row;
     }
 
-    static StyleBoxFlat RowStyle(Color ink)
+    static StyleBoxFlat RowStyle(Color? ink)
     {
         var style = UiStyle.Raised(ink);
         style.ContentMarginLeft = style.ContentMarginRight = RowPadX;
@@ -345,5 +347,5 @@ public partial class PoolBar : Control
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
-    public override void _Draw() => UiStyle.DrawProgress(this, new Rect2(Vector2.Zero, Size), progress, HubPanel.HueInk, edged: true);
+    public override void _Draw() => UiStyle.DrawProgress(this, new Rect2(Vector2.Zero, Size), progress, HubPanel.HueInk, edged: false);
 }

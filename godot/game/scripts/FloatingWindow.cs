@@ -398,3 +398,92 @@ public partial class WindowControl : Control
         on.DrawArc(new(a.X + radius, b.Y - radius), radius, Mathf.Pi / 2, Mathf.Pi, 6, ink, width, true);
     }
 }
+
+// A question in the garden's own look (ui-style.md 3.14), in place of a native dialog with an OS title bar: a Panel()
+// 320 wide, centred on the screen, a title, a line of body, then Cancel (Quiet) and the answer (the Armed look, 28
+// high), right-aligned, 8 px apart. Cancel, Escape or the answer close it; it fades in and out as the windows do.
+public partial class ConfirmPanel : PanelContainer
+{
+    public event Action? Confirmed;
+
+    public const float Width = 320;
+
+    public bool IsOpen { get; private set; }
+    Tween? fade;
+
+    public ConfirmPanel(string title, string body, string answer)
+    {
+        MouseFilter = MouseFilterEnum.Stop; // takes clicks while open, like any window
+        Theme = UiStyle.Theme;
+        Visible = false;
+        AddThemeStyleboxOverride("panel", UiStyle.Panel());
+        CustomMinimumSize = new Vector2(Width, 0);
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        column.AddThemeConstantOverride("separation", UiStyle.Space2);
+        AddChild(column);
+        column.AddChild(new Label { Text = title, MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontTitle() });
+        column.AddChild(new Label
+        {
+            Text = body, MouseFilter = MouseFilterEnum.Ignore, LabelSettings = UiStyle.FontBody(),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(Width - 24, 0),
+        });
+        var buttons = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        buttons.AddThemeConstantOverride("separation", UiStyle.Space2);
+        column.AddChild(UiStyle.Padded(buttons, 0, UiStyle.Space1, 0, 0));
+        var cancel = Button("Cancel", UiStyle.ButtonKind.Quiet);
+        cancel.Pressed += Close;
+        buttons.AddChild(cancel);
+        var yes = Button(answer, UiStyle.ButtonKind.Armed);
+        yes.CustomMinimumSize = new Vector2(0, UiStyle.PrimaryHeight);
+        yes.Pressed += () =>
+        {
+            Close();
+            Confirmed?.Invoke();
+        };
+        buttons.AddChild(yes);
+    }
+
+    static Button Button(string text, UiStyle.ButtonKind kind)
+    {
+        var button = new Button
+        {
+            Text = text, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        UiStyle.Style(button, kind);
+        return button;
+    }
+
+    // Opens it in the middle of a screen this size (in its layer's units).
+    public void Open(Vector2 screen)
+    {
+        IsOpen = true;
+        GetParent()?.MoveChild(this, -1); // over everything else in its layer
+        var size = GetCombinedMinimumSize();
+        Size = size;
+        Position = ((screen - size) / 2).Round();
+        if (!Visible) Modulate = Colors.Transparent;
+        Visible = true;
+        fade?.Kill();
+        fade = UiStyle.Fade(this, this, 1);
+    }
+
+    public void Close()
+    {
+        if (!IsOpen) return;
+        IsOpen = false;
+        fade?.Kill();
+        fade = UiStyle.Fade(this, this, 0);
+        fade.TweenCallback(Callable.From(() => Visible = false));
+    }
+
+    // Whether the pointer is on it (in its layer's units).
+    public bool Catches(Vector2 point) => IsOpen && GetGlobalRect().HasPoint(point);
+
+    public override void _Input(InputEvent e)
+    {
+        if (!IsOpen || e is not InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false }) return;
+        GetViewport().SetInputAsHandled();
+        Close();
+    }
+}

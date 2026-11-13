@@ -310,6 +310,9 @@ public partial class GardenView : Node2D
         backdropRadius = Mathf.Lerp(backdropRadius, radius, k);
     }
 
+    // The garden moved as a whole (the move handle): the backdrop moves the same, at once.
+    public void ShiftBackdrop(Num.Vector2 by) => backdropCentre += V(by);
+
     void DrawBackdrop()
     {
         if (backdropAlpha <= 0) return;
@@ -661,7 +664,7 @@ public partial class GardenView : Node2D
     }
 
     // In build mode, on each part that can have 2 or more links: its links used against the most it can have (a
-    // forming bud's counts, as it holds one) on a small dark disc (ui-style.md 3.13), white with only its parent's
+    // forming bud's counts, as it holds one) on a soft dark patch (ui-style.md 3.13), white with only its parent's
     // (1/N), faint when full (N/N: finished, not wrong), the accent between. Drawn at screen size, so the count stays
     // crisp at any plant scale.
     static readonly Color LinksFew = UiStyle.Text, LinksSome = UiStyle.Accent, LinksFull = UiStyle.TextFaint;
@@ -676,7 +679,7 @@ public partial class GardenView : Node2D
             int used = node.Links + (node.FormingBud ? 1 : 0);
             var colour = used >= node.MaxLinks ? LinksFull : used <= 1 ? LinksFew : LinksSome;
             markLayer.DrawSetTransform(At(node), 0, new Vector2(1 / k, 1 / k));
-            UiStyle.DrawCount(markLayer, Vector2.Zero, UiStyle.LinksDisc, $"{used}/{node.MaxLinks}", colour, UiStyle.LinksDiscAlpha, alpha);
+            UiStyle.DrawLinksBadge(markLayer, Vector2.Zero, $"{used}/{node.MaxLinks}", colour, used >= node.MaxLinks, alpha);
         }
         markLayer.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
     }

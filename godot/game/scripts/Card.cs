@@ -170,16 +170,17 @@ public partial class Card : PanelContainer
         // A wildflower's quirk, under its name: what it trades for its effect.
         if (spec.Wild is { } wild) Note(ref used, wild.Quirk);
         Row(ref used, "Power", (Whole(stats.Power), PowerInk(stats.Power, stats.Store)), ($" / {Whole(stats.Store)}", Ink));
-        // How fast it can send power on, joined to its Power gen or Drain on one row (ui-style.md 3.2: "Drain / sends |
-        // 1.5 / 36/s"): on every power maker, and on every part that can have 2 or more links (one that passes power
-        // along a branch). A Pulsar sends in bursts: the share of its power, when full, on a small line of its own.
+        // How fast it can send power on, joined to its Power gen or Drain on one row, the second rate in brackets
+        // (ui-style.md 3.2: "Drain (sends) | 1.5/s (36/s)"): on every power maker, and on every part that can have 2
+        // or more links (one that passes power along a branch). A Pulsar sends in bursts: the share of its power, when
+        // full, on a small line of its own.
         bool sends = spec.BurstShare == 0 && (spec.PowerPerSecond > 0 || stats.Makes > 0 || stats.MaxLinks >= 2);
         string? burst = spec.BurstShare > 0 ? $"sends {spec.BurstShare:0%} of its max power at {spec.BurstFill:0%}" : null;
-        string? rate = spec.PowerPerSecond > 0 || stats.Makes > 0 ? "Power gen" // by kind (or a Lichen making power),
-            : spec.PowerPerSecond < 0 ? "Drain" : null;                         // so the rows stay put
-        double rateValue = rate == "Power gen" ? stats.Makes * speed : stats.Upkeep * speed;
+        bool makes = spec.PowerPerSecond > 0 || stats.Makes > 0; // by kind (or a Lichen making power), so rows stay put
+        string? rate = makes ? "Power gen" : spec.PowerPerSecond < 0 ? "Drain" : null;
+        double rateValue = makes ? stats.Makes * speed : stats.Upkeep * speed;
         if (rate != null && sends)
-            Row(ref used, $"{rate} / sends", $"{UiStyle.Rate(rateValue)} / {PerSecond(stats.Sends * speed)}");
+            Row(ref used, $"{(makes ? "Gen" : "Drain")} (sends)", $"{PerSecond(rateValue)} ({PerSecond(stats.Sends * speed)})");
         else if (rate != null) Row(ref used, rate, PerSecond(rateValue));
         else if (sends) Row(ref used, "Sends", PerSecond(stats.Sends * speed));
         if (burst != null) Note(ref used, burst);
@@ -190,10 +191,13 @@ public partial class Card : PanelContainer
             // How many of its gene motes find the core (and a Hub), from where it stands (Jeremy, Nov 9: the legibility
             // audit's biggest placement lever, made visible). Its odds, as the garden's gene rate counts them.
             var (core, hub) = GardenStats.GeneReaches(garden, node);
-            Row(ref used, "Reaching the core", $"{core:0%}");
-            if (hub >= 0.005) Row(ref used, "Reaching the Hub", $"{hub:0%}");
+            // (Estimates carry a tilde: ui-style.md 2.8.)
+            Row(ref used, "Reaching the core", $"~{core:0%}");
+            if (hub >= 0.005) Row(ref used, "Reaching the Hub", $"~{hub:0%}");
         }
-        if (stats.Links >= 2) Row(ref used, "Links", UiStyle.Num(stats.Links, stats.MaxLinks));
+        // Links whenever the part can have two or more, whatever it has now: the same rule as Build mode's badges.
+        if (stats.MaxLinks >= 2)
+            Row(ref used, "Links", (UiStyle.Num(stats.Links), RoomInk(stats.Links, stats.MaxLinks)), (Of(stats.MaxLinks), Ink));
         // A seedling's evolution, once chosen (its Power row is its progress: its store is the evolution's target).
         if (stats.Evolution is { } evolution)
             Row(ref used, "Evolution", (evolution.Name, UiStyle.KindInk(GardenView.Rgb(evolution.Spec.Rgb))));
@@ -247,23 +251,24 @@ public partial class Card : PanelContainer
         // While seedlings grow: their power against their stores, summed (Jeremy, Oct 31).
         if (stats.Seedlings > 0) Row(ref used, "Seedling", UiStyle.Num(stats.SeedlingPower, stats.SeedlingStore));
         // Now (they follow the fills). Power gen's colour weighs what the garden makes against what it costs.
-        // One row, the unit once (ui-style.md 3.2): the state colour on the power gen alone.
-        Row(ref used, "Power gen / drain", (UiStyle.Rate(stats.Production * speed), GenInk(stats.Production, stats.Upkeep)),
-            ($" / {PerSecond(stats.Upkeep * speed)}", Ink));
-        // The balance to spend, purple shading to white as it nears the cheapest next upgrade's cost; then that upgrade,
-        // its cost and when the balance will cover it (or that it does: it's waiting in Expansions).
+        // One row, the drain in brackets (ui-style.md 3.2): the state colour on the power gen alone.
+        Row(ref used, "Gen (drain)", (PerSecond(stats.Production * speed), GenInk(stats.Production, stats.Upkeep)),
+            ($" ({PerSecond(stats.Upkeep * speed)})", Ink));
+        // The balance to spend, in the genes' purple; then the cheapest next upgrade, its cost in purple (the whole
+        // value green once the balance covers it), and when the balance will (or that it does: waiting in Expansions).
         if (stats.Cheapest is { } next)
         {
-            Row(ref used, "Genes", (UiStyle.Num(Math.Floor(stats.GeneBalance)),
-                GeneInk.Lerp(Ink, (float)Math.Clamp(stats.GeneBalance / next.Cost, 0, 1))));
-            Row(ref used, "Next", $"{next.Name}, {UiStyle.Num(next.Cost)}");
+            Row(ref used, "Genes", (UiStyle.Num(Math.Floor(stats.GeneBalance)), GeneInk));
+            bool affordable = stats.GeneBalance >= next.Cost;
+            Row(ref used, "Next", ($"{next.Name}, ", affordable ? RoomGreen : Ink),
+                (UiStyle.Num(next.Cost), affordable ? RoomGreen : GeneInk));
             string? when = stats.SecondsToNext is { } eta ? eta <= 0 ? "in Expansions" : $"ETA {Eta(eta / speed)}"
                 : stats.Labs == 0 ? "grow a lab" : null;
             if (when != null) Note(ref used, when);
         }
         else
         {
-            Row(ref used, "Genes", UiStyle.Num(Math.Floor(stats.GeneBalance)));
+            Row(ref used, "Genes", (UiStyle.Num(Math.Floor(stats.GeneBalance)), GeneInk));
             Row(ref used, "Next", "every upgrade bought");
         }
         Gap(ref used); // before the caps
@@ -277,8 +282,7 @@ public partial class Card : PanelContainer
         if (caps.WildFlowers > 0)
             Row(ref used, "Wildflowers", (UiStyle.Num(stats.WildFlowers), RoomInk(stats.WildFlowers, caps.WildFlowers)),
                 (Of(caps.WildFlowers), Ink));
-        Row(ref used, "Groves", UiStyle.Num(stats.Groves));
-        Row(ref used, "Labs", UiStyle.Num(stats.Labs));
+        Row(ref used, "Groves, labs", $"{UiStyle.Num(stats.Groves)}, {UiStyle.Num(stats.Labs)}");
     }
 
     // A whole number as the card has always rounded it (to nearest), then formatted (thousands separators).
@@ -353,9 +357,13 @@ public partial class Card : PanelContainer
 
     static string Of(int cap) => cap == int.MaxValue ? "" : $" / {UiStyle.Num(cap)}";
 
-    // The values' colours (Jeremy, Oct 29). Power: white when full, towards yellow above it (all yellow at 125%),
-    // towards red below it (all red at 50% and under).
-    static Color PowerInk(float held, float store) => Level(store > 0 ? held / store : 1, 0.5f);
+    // The values' colours (Jeremy, Oct 29; steps since Nov 13). Power: red under a quarter of its max, yellow over its
+    // max, white otherwise. No ramp: the pale pinks in between read as noise.
+    static Color PowerInk(float held, float store)
+    {
+        float ratio = store > 0 ? held / store : 1;
+        return ratio < UiStyle.LowFraction ? LowInk : ratio > 1 ? HighInk : Ink;
+    }
 
     // What the garden makes at full against what it costs at full: yellow as it makes more (all yellow at 125%), red
     // as it makes less (all red at 80%: an overload matters sooner than an emptying store).
@@ -367,9 +375,8 @@ public partial class Card : PanelContainer
         return Ink.Lerp(LowInk, Math.Clamp((1 - ratio) / (1 - allLow), 0, 1));
     }
 
-    // Room under a cap: green with all of it left, towards white as it fills (white when full).
-    static Color RoomInk(int used, int cap) =>
-        cap == int.MaxValue || cap <= 0 ? Ink : RoomGreen.Lerp(Ink, Math.Clamp(used / (float)cap, 0, 1));
+    // Room under a cap: green while any is left, however much, white at the cap. A step, not a ramp.
+    static Color RoomInk(int used, int cap) => cap == int.MaxValue || cap <= 0 || used >= cap ? Ink : RoomGreen;
 
     // A short time to wait, in real seconds: "under 1m", "25m", "4h 47m", "2d 3h".
     public static string Eta(double seconds)
