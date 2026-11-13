@@ -49,7 +49,8 @@ public partial class Almanac : FloatingWindow
         journalTab.SetPressedNoSignal(true);
         // The page scrolls up under the divider; its bar keeps 4 px to the window's edge, its room always held so
         // the page is as wide whether or not it scrolls.
-        PadBody(BodyPad, 0, ScrollEdge, BodyPad);
+        // (Under the page, room for the grip on the corner, so the bar ends above it.)
+        PadBody(BodyPad, 0, ScrollEdge, AlmanacGrip.Side + 2 * GripInset);
         scroll = new ScrollContainer
         {
             MouseFilter = MouseFilterEnum.Pass,
@@ -88,7 +89,7 @@ public partial class Almanac : FloatingWindow
     }
 
     // The page's measures (ui-style.md 3.10).
-    const int GripInset = 3;
+    const int GripInset = 2;
     const int ScrollEdge = 4, PageTop = 8, EntryGap = 4, HeadingAbove = 16, HeadingBelow = 4, TimeWidth = 40, TimeGap = 10, CardGap = 8;
 
     // A heading on a page ("DAY 4", "PARTS"): a section label with HeadingAbove over it (but the page's first, which

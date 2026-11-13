@@ -106,7 +106,7 @@ public partial class HubPanel : FloatingWindow
         var spec = NodeSpecs.All[path.Kind];
         var ink = UiStyle.KindInk(GardenView.Rgb(spec.Rgb));
         var style = RowStyle(ink);
-        var row = new PanelContainer
+        var row = new TipPanel
         {
             MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(RowWidth, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };

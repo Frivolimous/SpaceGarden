@@ -230,6 +230,7 @@ public partial class Widget : Node
         // the fallback font, for controls a CanvasLayer keeps from the root's theme.
         var theme = UiStyle.Theme;
         GetTree().Root.Theme = theme;
+        UiStyle.ThemeTooltips(ThemeDB.GetDefaultTheme()); // (every tooltip, wherever its control sits)
         ThemeDB.FallbackFont = UiStyle.Medium;
         ThemeDB.FallbackFontSize = UiStyle.SizeBody;
         foreach (var popup in new[] { menu, ambientMenu, devMenu })

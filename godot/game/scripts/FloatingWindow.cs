@@ -268,6 +268,9 @@ public partial class ConfirmButton : Button
         if (armed > 0 && (armed -= delta) <= 0) Disarm();
     }
 
+    // Its tooltip in the one look, wrapped (ui-style.md 3.11).
+    public override GodotObject _MakeCustomTooltip(string forText) => UiStyle.Tooltip(forText);
+
     // The bin, while it isn't asking: a lid with a handle over a tapering can with two ribs. Faint, Danger under the
     // pointer (ui-style.md 3.10).
     public override void _Draw()
@@ -315,6 +318,12 @@ public partial class WindowTab : Button
     }
 }
 
+// A panel whose tooltip is in the one look, wrapped (ui-style.md 3.11): the Hub's rows.
+public partial class TipPanel : PanelContainer
+{
+    public override GodotObject _MakeCustomTooltip(string forText) => UiStyle.Tooltip(forText);
+}
+
 public enum WindowGlyph { Close, Minimise, Restore }
 
 // A window's control, drawn rather than typed (ui-style.md 2.6): close two 10 px diagonals, minimise a 10 px line at
@@ -344,6 +353,8 @@ public partial class WindowControl : Control
         MouseEntered += () => { hover = true; QueueRedraw(); };
         MouseExited += () => { hover = false; QueueRedraw(); };
     }
+
+    public override GodotObject _MakeCustomTooltip(string forText) => UiStyle.Tooltip(forText);
 
     public override void _GuiInput(InputEvent e)
     {

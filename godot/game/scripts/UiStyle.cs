@@ -408,11 +408,7 @@ public static class UiStyle
                 theme.SetIcon(arrow, bar, new ImageTexture());
         }
 
-        var tip = Box(SurfaceOpaque, Edge, RadiusPopup, 8, 5);
-        theme.SetStylebox("panel", "TooltipPanel", tip);
-        theme.SetFont("font", "TooltipLabel", Medium);
-        theme.SetFontSize("font_size", "TooltipLabel", SizeSmall);
-        theme.SetColor("font_color", "TooltipLabel", Text);
+        ThemeTooltips(theme);
         return theme;
     }
 
@@ -425,6 +421,17 @@ public static class UiStyle
         box.SetCornerRadiusAll(ScrollWidth / 2);
         box.ContentMarginLeft = box.ContentMarginRight = box.ContentMarginTop = box.ContentMarginBottom = ScrollWidth / 2f;
         return box;
+    }
+
+    // The tooltip's look, also laid on Godot's default theme: a tooltip is a popup of its own, which a control under a
+    // CanvasLayer (every floating window, the toolbar) doesn't hand the root's theme to.
+    public static void ThemeTooltips(Theme onto)
+    {
+        onto.SetStylebox("panel", "TooltipPanel", Box(SurfaceOpaque, Edge, RadiusPopup, 8, 5));
+        onto.SetFont("font", "TooltipLabel", Medium);
+        onto.SetFontSize("font_size", "TooltipLabel", SizeSmall);
+        onto.SetColor("font_color", "TooltipLabel", Text);
+        onto.SetColor("font_shadow_color", "TooltipLabel", Colors.Transparent);
     }
 
     public const float TooltipWidth = 260; // tooltip text wraps at this
