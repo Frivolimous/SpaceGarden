@@ -349,6 +349,8 @@ public partial class Widget : Node
         menu.AddSeparator();
         menu.AddSubmenuNodeItem("Ambient", ambientMenu);
         menu.AddSeparator();
+        // For testers too: the tracking (history, totals, journal) as CSV files to send with feedback.
+        menu.AddItem("Export logs", (int)MenuId.Export);
         menu.AddItem("New garden…", (int)MenuId.Reset);
         // Developer settings, only in debug builds (running from the project, not an export).
         if (OS.IsDebugBuild())
@@ -360,8 +362,6 @@ public partial class Widget : Node
             devMenu.AddRadioCheckItem("Very fast (3600x)", (int)MenuId.Speed3600);
             devMenu.AddSeparator("PHYSICS");
             devMenu.AddCheckItem("Fruit borrows its parent's push (cheaper)", (int)MenuId.FruitBorrows);
-            devMenu.AddSeparator("TRACKING");
-            devMenu.AddItem("Export history and totals (CSV)", (int)MenuId.Export);
             devMenu.IdPressed += OnMenu;
             menu.AddSubmenuNodeItem("Developer", devMenu);
         }
@@ -1677,7 +1677,7 @@ public partial class Widget : Node
                 break;
             case MenuId.Quit: main.SaveAndQuit(); break;
             case MenuId.FruitBorrows: fruitBorrowsPush = !fruitBorrowsPush; break;
-            case MenuId.Export: main.ExportTracking(null); break;
+            case MenuId.Export: main.ExportTracking(null, reveal: true); break;
             case >= MenuId.TextSize0:
                 TextScale = UiStyle.Scales[(int)id - (int)MenuId.TextSize0];
                 break;

@@ -205,9 +205,10 @@ public partial class Main : Node2D
         return note.Any ? note : null;
     }
 
-    // Debug aid (the Developer menu, or --export=PATH): the history, totals, journal and playtest log as five CSV files,
+    // The settings' Export logs (for testers too), or --export=PATH (debug builds): the history, totals, journal and playtest log as five CSV files,
     // PATH and beside it PATH-totals.csv, PATH-journal.csv, PATH-events.csv and PATH-hourly.csv (by default stamped with the time in the user folder's exports).
-    public void ExportTracking(string? path)
+    // With reveal, the exports folder opens with the first file selected, so a tester can find them to send.
+    public void ExportTracking(string? path, bool reveal = false)
     {
         path ??= $"user://exports/tracking-{DateTime.Now:yyyyMMdd-HHmmss}.csv";
         string full = path.StartsWith("user://") || path.StartsWith("res://")
@@ -223,6 +224,7 @@ public partial class Main : Node2D
         System.IO.File.WriteAllText(Beside("-hourly"), tracking.SnapshotsCsv());
         GD.Print($"Tracking exported: {full}");
         Toast($"Exported the history to {full}");
+        if (reveal) OS.ShellShowInFileManager(full);
     }
 
     // Sets a new garden's core down at the widget's home spot, with a first stem so it isn't just a seed.

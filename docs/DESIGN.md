@@ -677,7 +677,7 @@ Each step should leave the game playable. The garden alone, before crawlers, sho
 | 3e | Manual planting (done) | A manual bud starts at once and forms like a passive one; every node bud grows on its own at its parent's fill (about 2 minutes at full), growth blobs hurry it, and fruit still grows only from blobs. Planting stays free, and a garden with no grove needs no special case. See Growth and pruning |
 | 4 | Information and tracking (done) | Lifetime totals and four time series with tiered history (save v8), a debug-only export, the Almanac as a journal of moments, a "while you were away" note, power visuals at the top of the range, a light balance pass. See Step 4 below |
 | 5 | Progression (done, closed Nov 14) | 5a (done): prep work (the passive growth rename in the game's text, gene spending and save v9 groundwork). 5b (done): three gene-spending upgrade tracks (stems, generators, core) behind the core menu's Expansions slot, shaping tools from garden size. 5c (done): seedlings and evolutions, and the Almanac's evolutions list. 5d (done, built before 5c): wildflowers (wild growth, 15 kinds, one limit), the Codex, their journal moments and away-note lines. The Hub, the Codex, journal and away-note additions, save v9. Tuned through Jeremy's two personal playtests (ended Nov 3 and Nov 8) and the balance pass after them; then a UI visual pass (Nov 12–13, `docs/ui-style.md`) and a text size setting. An outside playtest (`playtest-3`) was cancelled on Nov 14; outside testing moves to step 6's beta. See Step 5 below |
-| 6 | Polish → public beta (in progress, from Nov 14) | Garden-only proof of concept, polished, with onboarding (its first hint: plant a grove, since nothing grows passively without one). Revisit idle CPU against the benchmarks before release. Achievements: Steam achievements only, with no in-game toast or list; test whether Steam's overlay toast shows over the transparent window, and keep a clean path without Steam. End of step = public beta candidate |
+| 6 | itch.io beta → go/no-go (in progress, from Nov 14) | A closed beta of the garden-only game on itch.io, in three parts: 6a preparing the game, 6b preparing the build, 6c deploying it. Ends with a go/no-go decision: go on if testers' feedback is positive. Steam, achievements and the overlay test wait for a go. See Step 6 below |
 | 7+ | Post-beta | Crawlers (when they unlock in a garden: placeholder, decided here) and everything after |
 
 **Idle CPU before the public beta (step 6):** revisit it against the benchmarks. Current levers: a lower idle frame rate in Ambient mode, and a window sized to the plant's bounds instead of the full work area.
@@ -779,28 +779,44 @@ Jeremy settled the design with a chat agent on Oct 30. The rules live in Progres
 - **Alerts: decided** (Jeremy, Nov 1). A faint ring in the waiting thing's hue closes in on it, over and over, while an upgrade is affordable (the core), the Hub has points to spend (the Hub) or a seedling waits for its choice (the seedling); with an upgrade affordable, the core's menu shows a small red dot on Research. Blooms and discoveries keep their moments and the journal. See Alerts, under Information display.
 - **To check in the next notification / UI pass** (Jeremy, Oct 31): the away note lists a bloomed seedling twice, in "A seedling bloomed: Second Path, now an Amplifier." and again under "Wildflowers grew: …". Trim one when the away note is next looked at (the alerts left the away note as it was).
 
-### Step 6: questions to settle
+### Step 6: itch.io beta (decided Nov 14)
 
-Step 6 (Polish → public beta) started Nov 14 with Step 5 closed. The plan row names onboarding, idle CPU, Steam achievements and a public beta candidate. To decide before building:
+Step 6 started Nov 14 with Step 5 closed. It is a **closed beta on itch.io**, followed by a **go/no-go decision**. Jeremy reorganised the earlier questions into three parts (Nov 14).
 
-1. **Beta scope.** What's in the garden-only proof of concept and what's frozen. Crawlers wait for step 7. Should Jeremy's Nov 3 playtest notes (the 25% wild chance, transfer following the fill, the resizing rule, a "grow wild" bud, a next-unlock alert) be judged before the freeze or by the beta?
-2. **Distribution.** Steam (probable) or itch.io first for the beta? With Steam: a Steamworks app, Steam Playtest or a store page, and free or paid.
-3. **Release build.**
-   - Windows only?
-   - A .NET export with no SDK needed, an installer, code signing.
-   - Launch on startup, and dropping the taskbar entry (both "not in the prototype").
-   - What the Developer menu becomes: hidden, or a tester-only export kept.
-4. **Onboarding beyond the opening tutorial.** Hints for seedlings, wildflowers and the Hub when they first appear, or none?
-5. **Idle CPU.** The target per state (Active, Ambient, hidden) against the benchmarks. Which levers to use: a lower Ambient frame rate, a window sized to the plant.
-6. **Achievements.**
-   - The list.
-   - Testing Steam's overlay toast over the transparent window.
-   - The path without Steam.
-7. **Known bugs.** The Windows flash at launch and on return from the tray (three tries so far), and anything else to fix before testers see it.
-8. **Outside testing.** Who and how many, when, how feedback and exports come back, and whether to add opt-in crash reports or telemetry.
-9. **Saves from the beta onward.** "No save migration until release": does the beta count as release, or may beta saves be set aside?
-10. **Identity and naming.** The game's final name, the name for genes, the icon and tray art, and the store art.
-11. **Accessibility.** Text size is done (100/115/130%). Anything else: colour-blind checks of the role hues, reduced motion for the alert rings and link flashes?
+**6a. Preparing the game** (what's frozen into the beta)
+
+- [x] **Beta scope and freeze** (Nov 14). The garden-only game as it stands, no crawlers (step 7), plus the bug fixes and the build work. Of the Nov 3 playtest notes, the 25% wild chance, transfer following the fill and the resizing rule are finished, and the wild mutation stays dropped; the next-unlock alert, the garden card's "Next" line and the "grow wild" bud are judged after the beta (see Next topics).
+- [ ] **Known bugs.** The Windows flash at launch and on return from the tray (three tries so far), and anything else to fix before testers see it.
+- [ ] **Idle CPU.** The target per state (Active, Ambient, hidden) against the benchmarks, and which levers to use: a lower Ambient frame rate, a window sized to the plant.
+- **Decided:**
+  - **No onboarding hints** beyond the opening tutorial for now: see how beta players muddle through.
+  - **Accessibility** stays as it is (text size 100/115/130%) until testers say otherwise.
+  - **Naming** stays as it is for the beta, genes included.
+  - **Saves are beta only.** No save migration: beta gardens may be set aside by later versions.
+
+**Beta watch-list** (what to look for in testers' feedback and logs): the next-unlock alert (do players save past a stem for power?), the "Next" line's wording, whether wildflowers feel too random or too rare (the "grow wild" bud), the seedling spiral (gardens sinking while a seedling fills), and the feel of the 25% wild chance, transfer following the fill and resizing.
+
+**6b. Preparing the build** (something a stranger can run)
+
+- [ ] **A self-contained Windows .NET export** (no SDK needed).
+- [ ] **The Developer menu** hidden in the release build, with an **Export logs** option kept for testers (the tracking export: history, totals, journal).
+- [ ] **New icon and tray art** (needed).
+- **Decided** (Nov 14):
+  - **Windows only, shipped as a zip.** No installer.
+  - **No code signing.** Testers are warned about the SmartScreen prompt (on the itch.io page and in the invite).
+  - **No launch on startup** for the beta.
+  - **No crash reports or telemetry.**
+  - No taskbar entry is already done (the widget lives in the tray since Nov 3): check it holds in the release build.
+
+**6c. Deploying the build** (to testers, and answers back)
+
+- [ ] **The itch.io page:** restricted or key-only, free, with page art.
+- [ ] **Testers:** who, how many, for how long.
+- **Decided:**
+  - **Feedback** is Jeremy's to gather; testers can export their logs to send with it.
+  - **Go/no-go:** go on if testers' feedback is positive.
+
+**After a go** (moved out of step 6): Steam distribution (Playtest or a store page, free or paid); Steam achievements, the overlay toast over the transparent window, and the path without Steam; the game's final name and the store art.
 
 ## Parked ideas
 
@@ -863,13 +879,11 @@ Design layers still to work through:
   2. The window's opacity starts at 0 and fades in (`Widget.opacity`, applied through the layered window's alpha in `ClickThrough.Opacity`; `ClickThrough.Set(false)` in `Widget._Ready` makes it layered at once), at launch and back from the tray (`SetMode`, `fromTray`).
   3. The window opens off-screen (`project.godot`: `window/size/initial_position_type=0`, `initial_position=Vector2i(-32000, -32000)`), and `Widget.CoverScreen` moves it into place.
   Also in play: the boot splash is off (`application/boot_splash/show_image=false`, its background transparent); Minimised hides the window with `ShowWindow(SW_HIDE)` and restores it with `SW_SHOWNOACTIVATE` (`TrayOnly.Hide`); the window is a tool window (`WS_EX_TOOLWINDOW`), layered (`WS_EX_LAYERED`), per-pixel transparent, GL Compatibility. Suspects to check: what the flash looks like (black, white, the desktop redrawn, or the garden at full opacity for a frame), whether it predates the Nov 3 tray changes (try commit `a870034`), whether `ShowWindow` shows before Godot's next frame is presented (a stale or uncleared back buffer), whether the layered alpha applies to an OpenGL window before the first present, and whether `Rescale`/`CoverScreen` resizing the window on restore causes it.
-- [ ] Playtest notes, Nov 3, waiting:
-  - Next-unlock alert in the garden view (the next upgrade's timing even while one is affordable, to save past a stem for power): paused until play shows whether the Expansions panel's timer on Buy is enough.
-  - The garden card's "Next: +1 stem" line (whether to name it "next research"): left alone for now.
-  - A "grow wild" bud (choose to grow a wild ??? with a longer incubation) and the wild rework (with it, selecting a part always by hand): check whether they're still needed now that the wild chance is 25% and every kind grows from the start.
-  - Dropped: a wild mutation (turning a part into its wild variant).
-  - To judge in the next one-week test (they work mechanically; balance and feel): the 25% wild chance (flat while a slot is free), and the feel of transfer following the fill.
-  - Resizing: Jeremy's rule of Nov 9 (scale round the core's nearest screen corner, pull back inside when growing) replaced the Nov 3 build (tools kept their screen place, tied parts locked on): to judge in play.
+- [ ] Playtest notes, Nov 3, **judged after the beta** (Nov 14; see the Beta watch-list under Step 6):
+  - Next-unlock alert in the garden view (the next upgrade's timing even while one is affordable, to save past a stem for power): only if the Expansions panel's timer on Buy proves not enough.
+  - The garden card's "Next: +1 stem" line (whether to name it "next research").
+  - A "grow wild" bud (choose to grow a wild ??? with a longer incubation) and the wild rework (with it, selecting a part always by hand): only if wildflowers feel too random or too rare at the 25% chance.
+- [x] Playtest notes, Nov 3, closed (Nov 14): the 25% wild chance (flat while a slot is free) and transfer following the fill are kept as they are; the resizing rule of Nov 9 (scale round the core's nearest screen corner, pull back inside when growing) is kept; a wild mutation (turning a part into its wild variant) stays dropped.
 - [ ] Identity: what makes each garden uniquely yours after months
 - [ ] Events and surprises: rare blooms, seasons, day and night
 - [ ] Audio: likely silent by default
