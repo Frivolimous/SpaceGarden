@@ -676,8 +676,8 @@ Each step should leave the game playable. The garden alone, before crawlers, sho
 | 3d | UI revision (done) | Hovering shows only the ring; a part's card in a fixed spot, with the garden's above it while Info is on, in the original game's "Label: value" style; a half-ring menu under the core (Info, Build, Ambient, Minimise, Settings); the core clickable in Ambient to wake the garden; settings trimmed, with a Developer submenu in debug builds; pinning removed. See Information display |
 | 3e | Manual planting (done) | A manual bud starts at once and forms like a passive one; every node bud grows on its own at its parent's fill (about 2 minutes at full), growth blobs hurry it, and fruit still grows only from blobs. Planting stays free, and a garden with no grove needs no special case. See Growth and pruning |
 | 4 | Information and tracking (done) | Lifetime totals and four time series with tiered history (save v8), a debug-only export, the Almanac as a journal of moments, a "while you were away" note, power visuals at the top of the range, a light balance pass. See Step 4 below |
-| 5 | Progression (decided Oct 30; 5a, 5b, 5c, 5d and the Hub done) | 5a (done): prep work (the passive growth rename in the game's text, gene spending and save v9 groundwork). 5b (done): three gene-spending upgrade tracks (stems, generators, core) behind the core menu's Expansions slot, shaping tools from garden size. 5c (done): seedlings and evolutions, and the Almanac's evolutions list. 5d (done, built before 5c): wildflowers (wild growth, 15 kinds, one limit), the Codex, their journal moments and away-note lines. The Hub, the Codex, journal and away-note additions, save v9. The real-week tuning check (moved from step 4) is postponed until step 5 is built. See Step 5 below |
-| 6 | Polish → public beta | Garden-only proof of concept, polished, with onboarding (its first hint: plant a grove, since nothing grows passively without one). Revisit idle CPU against the benchmarks before release. Achievements: Steam achievements only, with no in-game toast or list; test whether Steam's overlay toast shows over the transparent window, and keep a clean path without Steam. End of step = public beta candidate |
+| 5 | Progression (done, closed Nov 14) | 5a (done): prep work (the passive growth rename in the game's text, gene spending and save v9 groundwork). 5b (done): three gene-spending upgrade tracks (stems, generators, core) behind the core menu's Expansions slot, shaping tools from garden size. 5c (done): seedlings and evolutions, and the Almanac's evolutions list. 5d (done, built before 5c): wildflowers (wild growth, 15 kinds, one limit), the Codex, their journal moments and away-note lines. The Hub, the Codex, journal and away-note additions, save v9. Tuned through Jeremy's two personal playtests (ended Nov 3 and Nov 8) and the balance pass after them; then a UI visual pass (Nov 12–13, `docs/ui-style.md`) and a text size setting. An outside playtest (`playtest-3`) was cancelled on Nov 14; outside testing moves to step 6's beta. See Step 5 below |
+| 6 | Polish → public beta (in progress, from Nov 14) | Garden-only proof of concept, polished, with onboarding (its first hint: plant a grove, since nothing grows passively without one). Revisit idle CPU against the benchmarks before release. Achievements: Steam achievements only, with no in-game toast or list; test whether Steam's overlay toast shows over the transparent window, and keep a clean path without Steam. End of step = public beta candidate |
 | 7+ | Post-beta | Crawlers (when they unlock in a garden: placeholder, decided here) and everything after |
 
 **Idle CPU before the public beta (step 6):** revisit it against the benchmarks. Current levers: a lower idle frame rate in Ambient mode, and a window sized to the plant's bounds instead of the full work area.
@@ -733,7 +733,7 @@ Open: where events and seasons, and identity features fall in the plan.
 
 **Power visuals at the top of the range** (done): parts still visibly grow and shrink now that stores are larger. Size and brightness follow the square of the fill, and past full a part swells at half its overfill (see Size follows fill).
 
-**A light balance pass** (Oct 29) closed the step from simulated play: a faster first grove and unlock steps 5–9 retuned (on the old unlock track, since replaced). **The real-week tuning check moved to step 5, and is now postponed until step 5 is built** (Oct 30):
+**A light balance pass** (Oct 29) closed the step from simulated play: a faster first grove and unlock steps 5–9 retuned (on the old unlock track, since replaced). **The real-week tuning check moved to step 5, and is now postponed until step 5 is built** (it ran as two personal playtests; Step 5 closed Nov 14) (Oct 30):
 - Run a real garden for a week on the new tracks, then retune their costs from the data.
 - With the same data, check the gene income ceiling: whether flat gene income (labs need to sit near the core) is a real problem.
 
@@ -765,7 +765,7 @@ Jeremy settled the design with a chat agent on Oct 30. The rules live in Progres
 - **Display text that named unlocks** got new wording in 5b: the garden card's "Next" line and Genes colouring (the cheapest next upgrade and the balance), the away note's "unlocks reached" and the journal's unlock moments (shaping tools gained, core links and the Hub bought), the build bar's tool captions (garden size), and the Step 4 totals' "unlocks reached" (upgrades bought). See Upgrade tracks, Wording.
 - **Save version 9.** Older saves are set aside, not migrated. It adds gene spending and track levels, seedlings and evolutions, wildflowers and their state (an Ember's dimness, a Comet Bloom's age), the Hub (pool, points, levels, dormancy), discovered kinds, and the peak main-node count. 5a opened version 9 with the gene balance and the peak main-node count; 5b to 5d add their own fields as they're built.
 - **Crawlers'** starting assumption moves to around week two, after the Hub.
-- **The real-week tuning check is postponed until step 5 is built.** Then: run a real week on the new tracks, retune costs, and check the gene income ceiling (whether flat gene income, with labs needing to sit near the core, is a real problem).
+- **The real-week tuning check** ran as Jeremy's two personal playtests (week 1 ended Nov 3 at about 52 h; playtest 2 ended Nov 8 at about 85 h, at a plateau), followed by a balance pass. The outside playtest that was to follow was cancelled on Nov 14; outside testing is part of step 6.
 
 **Review decisions (Oct 30)**
 1. **Destruction.** Wildflowers that end themselves (Ember, Comet Bloom) are the one exception to "never destroys anything". Only their own life cycle ends them, never neglect. The slot is freed, and the away note says so.
@@ -778,6 +778,29 @@ Jeremy settled the design with a chat agent on Oct 30. The rules live in Progres
 **Open for step 5**
 - **Alerts: decided** (Jeremy, Nov 1). A faint ring in the waiting thing's hue closes in on it, over and over, while an upgrade is affordable (the core), the Hub has points to spend (the Hub) or a seedling waits for its choice (the seedling); with an upgrade affordable, the core's menu shows a small red dot on Research. Blooms and discoveries keep their moments and the journal. See Alerts, under Information display.
 - **To check in the next notification / UI pass** (Jeremy, Oct 31): the away note lists a bloomed seedling twice, in "A seedling bloomed: Second Path, now an Amplifier." and again under "Wildflowers grew: …". Trim one when the away note is next looked at (the alerts left the away note as it was).
+
+### Step 6: questions to settle
+
+Step 6 (Polish → public beta) started Nov 14 with Step 5 closed. The plan row names onboarding, idle CPU, Steam achievements and a public beta candidate. To decide before building:
+
+1. **Beta scope.** What's in the garden-only proof of concept and what's frozen. Crawlers wait for step 7. Should Jeremy's Nov 3 playtest notes (the 25% wild chance, transfer following the fill, the resizing rule, a "grow wild" bud, a next-unlock alert) be judged before the freeze or by the beta?
+2. **Distribution.** Steam (probable) or itch.io first for the beta? With Steam: a Steamworks app, Steam Playtest or a store page, and free or paid.
+3. **Release build.**
+   - Windows only?
+   - A .NET export with no SDK needed, an installer, code signing.
+   - Launch on startup, and dropping the taskbar entry (both "not in the prototype").
+   - What the Developer menu becomes: hidden, or a tester-only export kept.
+4. **Onboarding beyond the opening tutorial.** Hints for seedlings, wildflowers and the Hub when they first appear, or none?
+5. **Idle CPU.** The target per state (Active, Ambient, hidden) against the benchmarks. Which levers to use: a lower Ambient frame rate, a window sized to the plant.
+6. **Achievements.**
+   - The list.
+   - Testing Steam's overlay toast over the transparent window.
+   - The path without Steam.
+7. **Known bugs.** The Windows flash at launch and on return from the tray (three tries so far), and anything else to fix before testers see it.
+8. **Outside testing.** Who and how many, when, how feedback and exports come back, and whether to add opt-in crash reports or telemetry.
+9. **Saves from the beta onward.** "No save migration until release": does the beta count as release, or may beta saves be set aside?
+10. **Identity and naming.** The game's final name, the name for genes, the icon and tray art, and the store art.
+11. **Accessibility.** Text size is done (100/115/130%). Anything else: colour-blind checks of the role hues, reduced motion for the alert rings and link flashes?
 
 ## Parked ideas
 
@@ -813,8 +836,8 @@ Design layers still to work through:
 - [ ] Long-term pacing beyond week one
 - [x] Choice-based core levels and seedling slot timing (step 5): replaced by the three gene-spending tracks, with seedling slots in the core track
 - [x] Which basic node each evolution becomes, and its fruit (step 5): the evolution table and its record in the Almanac
-- [ ] Step 5 open points (destruction exception, 5a, rename scope, planted buds growing wild, Expansions dot (decided with the alerts), content batching, gene totals)
-- [ ] Build step 5 (5a prep, 5b tracks, 5c seedlings, 5d wildflowers and the Hub done), then the real-week tuning check
+- [x] Step 5 open points (destruction exception, 5a, rename scope, planted buds growing wild, Expansions dot (decided with the alerts), content batching, gene totals)
+- [x] Build step 5 (5a prep, 5b tracks, 5c seedlings, 5d wildflowers and the Hub), then the real-week tuning check (closed Nov 14)
 - [x] Alerts: a faint ring closing in on whatever waits (the core, the Hub, a seedling), and a red dot on the core menu's Expansions slot (see Alerts)
 - [x] Hub details: respec, built Nov 3 (the paths, point curve and milestones are set by the step 5 addendum; upkeep per upgrade a placeholder: see Built: the Hub)
 - [x] Onboarding: the opening tutorial (Jeremy's script, Nov 3; built, and done for now (Jeremy, Nov 3): later features such as seedlings, wildflowers and the Hub may get hints of their own another time). A new garden (the core with its first stem) walks twelve steps in a small panel (Active only): a header ("Getting started" and six pips: a step and its wait share one, the welcome and the send-off have none), the step's title with its part's mark, its text (a dot in a blob's colour for Growth and Genes), and Continue where the step waits for it. By default it sits under where the parts' info panel opens, lined up with it; dragged, it stays put. The next thing to touch is beckoned with a breathing gold ring (a part, a bud button, a core menu slot, the pot's button) or frame (a card's Forming line, Research's Buy).
