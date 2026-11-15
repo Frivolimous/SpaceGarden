@@ -16,7 +16,7 @@ public static class Screenshot
         int? pruneAt = null, undoAt = null, shapingAt = null;
         (int At, float Size)? resize = null, retext = null;
         var frames = new List<int> { 60 };
-        foreach (var arg in OS.GetCmdlineUserArgs())
+        foreach (var arg in DevArgs.All)
         {
             if (arg.StartsWith("--screenshot=")) path = arg["--screenshot=".Length..];
             else if (arg.StartsWith("--frames=")) frames = new List<int> { int.Parse(arg["--frames=".Length..]) };

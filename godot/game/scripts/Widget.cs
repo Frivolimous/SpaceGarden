@@ -506,21 +506,16 @@ public partial class Widget : Node
 
     public override void _ExitTree() => Hotkey.Unregister();
 
-    // The core in miniature: a soft yellow disc with a lighter rim, drawn rather than loaded.
+    // The icon's tray layout (art/icon/icon-tray.svg: the core, a stem with a side node, the lab) at 32 px, for
+    // high-DPI trays; Windows scales it down at 100%. Embedded in the assembly (SpaceGarden.csproj), so it needs no
+    // Godot import.
     static ImageTexture TrayIcon()
     {
-        const int size = 32;
-        var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
-        var core = GardenView.Rgb(NodeSpecs.All[NodeKind.Core].Rgb);
-        var c = new Vector2(size / 2f - 0.5f, size / 2f - 0.5f);
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float d = new Vector2(x, y).DistanceTo(c);
-                float a = Mathf.Clamp(13.5f - d, 0, 1);
-                var colour = d > 11 ? core.Lightened(0.5f) : core;
-                image.SetPixel(x, y, colour with { A = a });
-            }
+        using var stream = typeof(Widget).Assembly.GetManifestResourceStream("tray-32.png")!;
+        using var bytes = new System.IO.MemoryStream();
+        stream.CopyTo(bytes);
+        var image = new Image();
+        image.LoadPngFromBuffer(bytes.ToArray());
         return ImageTexture.CreateFromImage(image);
     }
 
@@ -705,7 +700,7 @@ public partial class Widget : Node
             usable.Size -= new Vector2I(0, 1);
         // Dev aid (--screenheight=N): a shorter screen, the overlay only N px high from the work area's top (a small
         // laptop's), to see the windows fit it.
-        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--screenheight=")) is { } high)
+        if (DevArgs.All.FirstOrDefault(a => a.StartsWith("--screenheight=")) is { } high)
             usable.Size = new Vector2I(usable.Size.X, Math.Min(usable.Size.Y, int.Parse(high["--screenheight=".Length..])));
         window.Position = usable.Position;
         window.Size = usable.Size;
@@ -1092,7 +1087,7 @@ public partial class Widget : Node
     void DevFlags()
     {
         devFlagsDone = true;
-        var args = OS.GetCmdlineUserArgs();
+        var args = DevArgs.All;
         string? Value(string name) => args.FirstOrDefault(a => a == $"--{name}" || a.StartsWith($"--{name}="))
             is { } a ? (a.Contains('=') ? a[(a.IndexOf('=') + 1)..] : "") : null;
         if (Value("coremenu") is { } slot)

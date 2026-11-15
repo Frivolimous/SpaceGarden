@@ -12,4 +12,8 @@
     <ProjectReference Include="..\src\Core\SpaceGarden.Core.csproj" />
     <Using Include="SpaceGarden.Core" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The tray icon (art/icon/tray-32.png), read from the assembly so it needs no Godot import. -->
+    <EmbeddedResource Include="..\art\icon\tray-32.png" LogicalName="tray-32.png" />
+  </ItemGroup>
 </Project>
