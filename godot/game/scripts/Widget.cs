@@ -64,7 +64,9 @@ public partial class Widget : Node
     public static readonly float[] AmbientScales = [0.5f, 0.75f, 1f];
     public float AmbientOpacity { get; private set; } = 0.55f;
     public float AmbientScale { get; private set; } = 1;
-    public int AmbientIdleFps { get; private set; } = 30;
+    // Ambient idles at 20 fps by default (Nov 15): it is faded and out of the way, and idle cost is mostly per frame.
+    public const int AmbientIdleDefault = 20;
+    public int AmbientIdleFps { get; private set; } = AmbientIdleDefault;
 
     // Sets them (any not among the menu's choices is left as it was), applying the size at once if in Ambient.
     public void SetAmbient(float opacity, float scale, int idleFps)
@@ -344,7 +346,7 @@ public partial class Widget : Node
             ambientMenu.AddRadioCheckItem($"{AmbientScales[i] * 100:0}% of Size{(AmbientScales[i] == 1 ? " (default)" : "")}", (int)MenuId.AmbientScale0 + i);
         ambientMenu.AddSeparator("IDLE FRAME RATE");
         for (int i = 0; i < IdleRates.Length; i++)
-            ambientMenu.AddRadioCheckItem($"{IdleRates[i]} fps{(IdleRates[i] == 30 ? " (default)" : "")}", (int)MenuId.AmbientIdle0 + i);
+            ambientMenu.AddRadioCheckItem($"{IdleRates[i]} fps{(IdleRates[i] == AmbientIdleDefault ? " (default)" : "")}", (int)MenuId.AmbientIdle0 + i);
         ambientMenu.IdPressed += OnMenu;
         menu.AddSeparator();
         menu.AddSubmenuNodeItem("Ambient", ambientMenu);
@@ -756,6 +758,7 @@ public partial class Widget : Node
         Garden.FruitBorrowsPush = fruitBorrowsPush; // every frame, so it carries over to a new garden too
         FollowWindow();
         TrayOnly.Keep();
+        TrayTest();
         if (Hotkey.TakePress()) SetMode(Mode == DisplayMode.Active ? DisplayMode.Ambient : DisplayMode.Active);
         // Every frame (a new garden gets a new view). While nobody can see the garden (a full-screen app over it, too)
         // nothing of it shows: it's hidden, not left frozen on top (Jeremy, Nov 3).
@@ -793,7 +796,8 @@ public partial class Widget : Node
         bool easing = StepMode(delta);
         float wanted = Mathf.Lerp(1, AmbientOpacity, ModeEase);
         bool fading = easing || opacity != wanted;
-        opacity = easing ? wanted : Mathf.MoveToward(opacity, wanted, (float)delta / FadeSeconds);
+        // (A long frame, the first after an idle or hidden sleep, counts as a short one, so the fade shows from 0.)
+        opacity = easing ? wanted : Mathf.MoveToward(opacity, wanted, (float)Math.Min(delta, 1 / 30.0) / FadeSeconds);
         if (ClickThrough.Supported) ClickThrough.Opacity(opacity);
         else main.View.Modulate = Colors.White with { A = opacity };
 
@@ -1155,6 +1159,22 @@ public partial class Widget : Node
             opacity = AmbientOpacity;
             devCoreHover = Value("corehover") != null;
         }
+    }
+
+    // Dev aid (--traytest=SECONDS): from 5 s after launch, off to the tray and back every SECONDS (as the tray icon
+    // would), to watch the window come back without touching anything.
+    double trayTestEvery = -1, trayTestNext = 5;
+    void TrayTest()
+    {
+        if (trayTestEvery < 0)
+        {
+            var arg = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--traytest="));
+            trayTestEvery = arg == null ? 0 : double.Parse(arg["--traytest=".Length..]);
+        }
+        if (trayTestEvery <= 0 || Time.GetTicksMsec() / 1000.0 < trayTestNext) return;
+        trayTestNext += trayTestEvery;
+        GD.Print($"TRAYTEST {(Mode == DisplayMode.Minimised ? "show" : "hide")} at {Time.GetTicksMsec()} ms");
+        SetMode(Mode == DisplayMode.Minimised ? DisplayMode.Active : DisplayMode.Minimised);
     }
 
     // ==== INPUT ==== \\

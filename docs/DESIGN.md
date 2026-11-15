@@ -164,6 +164,15 @@ Machine: i7-12700H, Windows 11. Idle at 30 fps, release-optimised C#. CPU is % o
 
 The first draft's aim of "well under 2% idle" isn't met. These benchmarks are the baseline instead. Known levers if it's needed: a lower idle frame rate (15 or 20 fps), or a smaller window than the full work area.
 
+**Per state (Nov 15, step 6a).** Same machine, Godot 4.7.2 debug build (C# optimised), idle, % of one core, median of six runs (range), `--parts=300` for the mid-size garden. Measured while Jeremy used the PC, so a cell moves 1–2 points between sets with no code change; Ambient is the median of three runs.
+
+| Garden | Active (30 fps) | Ambient, 30 fps | Ambient, 20 fps (new default) | Hidden or Minimised |
+| --- | --- | --- | --- | --- |
+| Empty | 4.4% (3.9–5.8) | 5.0% (4.8–5.4) | 2.6% (1.0–2.8) | 0.4% (0.2–1.6) |
+| 300 parts | 7.6% (5.7–8.1) | 5.5% (5.5–5.7) | 4.6% (1.7–6.0) | 0.7% (0.4–1.0) |
+
+Targets for the beta: Active at the benchmarks (about 4–5% empty, under 8% for a mid-size garden), Ambient under 5%, hidden under 1%. All are met. **Lever used:** Ambient idles at 20 fps by default (its own setting; a save keeps the rate it has). **Not done:** a window sized to the plant. A smaller window made no difference when tried (see godot/README.md, Performance), and it would touch click-through and drawing. Not explained: the same 300-part garden costs more in Active than in Ambient at 30 fps, though a frame's own work (`--fpslog`) is no larger; worth a look if testers report CPU.
+
 ## Time model
 
 Implemented in step 1.
@@ -680,7 +689,7 @@ Each step should leave the game playable. The garden alone, before crawlers, sho
 | 6 | itch.io beta → go/no-go (in progress, from Nov 14) | A closed beta of the garden-only game on itch.io, in three parts: 6a preparing the game, 6b preparing the build, 6c deploying it. Ends with a go/no-go decision: go on if testers' feedback is positive. Steam, achievements and the overlay test wait for a go. See Step 6 below |
 | 7+ | Post-beta | Crawlers (when they unlock in a garden: placeholder, decided here) and everything after |
 
-**Idle CPU before the public beta (step 6):** revisit it against the benchmarks. Current levers: a lower idle frame rate in Ambient mode, and a window sized to the plant's bounds instead of the full work area.
+**Idle CPU before the public beta (step 6):** done Nov 15 (see Performance budget, Per state).
 
 **Design needed before each step:** the linear unlock sequence before step 2 (replaced by the spending tracks in step 5); step 5's design is settled below, with a few points open.
 
@@ -786,8 +795,8 @@ Step 6 started Nov 14 with Step 5 closed. It is a **closed beta on itch.io**, fo
 **6a. Preparing the game** (what's frozen into the beta)
 
 - [x] **Beta scope and freeze** (Nov 14). The garden-only game as it stands, no crawlers (step 7), plus the bug fixes and the build work. Of the Nov 3 playtest notes, the 25% wild chance, transfer following the fill and the resizing rule are finished, and the wild mutation stays dropped; the next-unlock alert, the garden card's "Next" line and the "grow wild" bud are judged after the beta (see Next topics).
-- [ ] **Known bugs.** The Windows flash at launch and on return from the tray (three tries so far), and anything else to fix before testers see it.
-- [ ] **Idle CPU.** The target per state (Active, Ambient, hidden) against the benchmarks, and which levers to use: a lower Ambient frame rate, a window sized to the plant.
+- [x] **Known bugs.** The Windows flash at launch, found and fixed Nov 15 (no flash on return from the tray; see Next topics). Nothing else known.
+- [x] **Idle CPU** (Nov 15). Targets per state met (see Performance budget, Per state): Active about 4–8%, Ambient now 20 fps by default (2.6–4.6%), hidden under 1%. No plant-sized window.
 - **Decided:**
   - **No onboarding hints** beyond the opening tutorial for now: see how beta players muddle through.
   - **Accessibility** stays as it is (text size 100/115/130%) until testers say otherwise.
@@ -874,11 +883,7 @@ Design layers still to work through:
   | 12 | You're on your own! | Continue | — | — |
 
   Held-back buttons are greyed and do nothing. Every step is a check on the garden or the player's act, so a step already done is passed at once (a wild stand-in for the bud counts). Until the lab is planted, growth blobs start no passive buds (fruit only). While the tutorial runs, until its lab is out, buds and fruit grow twice as fast, on their own and from growth blobs (`Tuning.TutorialGrowthSpeed`, Jeremy, Nov 3). The step is saved (`GardenSave.Tutorial`); a garden from an older save has none. Code: `Core/Tutorial.cs` (steps, texts, `Allows`), `Garden.StartTutorial`/`AdvanceTutorial`/`ActTutorial`/`TutorialAllows`, `Widget.UpdateTutorial`/`Beckon`. Dev aid: `--notutorial`.
-- [ ] **Bug, Windows: a flash at launch and when brought back from the tray** (Jeremy, Nov 3; for a local agent, as it needs Windows to see). Still there after three tries, none confirmed to help:
-  1. Taking the widget off the taskbar by hiding and showing the window once (`TrayOnly.Keep`) made it a triple flash at launch; replaced by `ITaskbarList.DeleteTab`, which left one.
-  2. The window's opacity starts at 0 and fades in (`Widget.opacity`, applied through the layered window's alpha in `ClickThrough.Opacity`; `ClickThrough.Set(false)` in `Widget._Ready` makes it layered at once), at launch and back from the tray (`SetMode`, `fromTray`).
-  3. The window opens off-screen (`project.godot`: `window/size/initial_position_type=0`, `initial_position=Vector2i(-32000, -32000)`), and `Widget.CoverScreen` moves it into place.
-  Also in play: the boot splash is off (`application/boot_splash/show_image=false`, its background transparent); Minimised hides the window with `ShowWindow(SW_HIDE)` and restores it with `SW_SHOWNOACTIVATE` (`TrayOnly.Hide`); the window is a tool window (`WS_EX_TOOLWINDOW`), layered (`WS_EX_LAYERED`), per-pixel transparent, GL Compatibility. Suspects to check: what the flash looks like (black, white, the desktop redrawn, or the garden at full opacity for a frame), whether it predates the Nov 3 tray changes (try commit `a870034`), whether `ShowWindow` shows before Godot's next frame is presented (a stale or uncleared back buffer), whether the layered alpha applies to an OpenGL window before the first present, and whether `Rescale`/`CoverScreen` resizing the window on restore causes it.
+- [x] **Bug, Windows: a flash at launch** (Jeremy, Nov 3; found and fixed Nov 15). **Cause:** the engine shows its window (at the screen's top-left, at the project's viewport size, 922×518 then) before any of our code runs, and it showed twice: black for about 20 ms (the early GDI clear at `ShowWindow`), then grey (#666666) for about 130 ms (the first frame presented, before `ClickThrough` makes the window layered at alpha 0). Found with a watcher logging the window's style, rect, layered alpha and a screen pixel every millisecond, with Jeremy watching (three runs, `--traytest`). Back from the tray there was no flash, by log or by eye. **Fix:** the engine's window opens at 8×8 (`window/size/viewport_width/height`; Windows makes it 133×51, its smallest) and clears to transparent (`rendering/environment/defaults/default_clear_color`), so all that can show is a 133×51 flicker in the top-left corner, which Jeremy could barely see, if at all ("Keep fix 2"). Also the fade-in now caps a frame's step at 1/30 s, so it starts from nothing after the first long frame (it jumped to 44% back from the tray). Ruled out on the way: resizing the window to the screen (`CoverScreen`) is clean at alpha 0; hiding the window while resizing made a full-screen flash of its own (the garden came back already faded in). The earlier tries: `ITaskbarList.DeleteTab` stays (no taskbar button); the fade from 0 stays; the off-screen start (`initial_position` -32000) never worked, as Windows put the window at 0,0, so it is removed. Dev aid: `--traytest=SECONDS` sends the garden to the tray and back every SECONDS from 5 s in.
 - [ ] Playtest notes, Nov 3, **judged after the beta** (Nov 14; see the Beta watch-list under Step 6):
   - Next-unlock alert in the garden view (the next upgrade's timing even while one is affordable, to save past a stem for power): only if the Expansions panel's timer on Buy proves not enough.
   - The garden card's "Next: +1 stem" line (whether to name it "next research").

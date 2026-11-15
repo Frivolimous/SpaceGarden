@@ -10,7 +10,7 @@ namespace SpaceGarden;
 // user://. Saves aren't migrated until release: one
 // from another Version is set aside and a new garden starts.
 public sealed record SaveData(int Version, GardenSave Garden, double LastSeenUnix, float PlantScale = 0.75f, int IdleFps = 30,
-    float AmbientOpacity = 0.55f, float AmbientScale = 1, int AmbientIdleFps = 30, float TextScale = 1);
+    float AmbientOpacity = 0.55f, float AmbientScale = 1, int AmbientIdleFps = Widget.AmbientIdleDefault, float TextScale = 1);
 
 public static class SaveFile
 {

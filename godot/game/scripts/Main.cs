@@ -14,7 +14,8 @@ namespace SpaceGarden;
 // empty (to watch power flow back), --genes=N to bring the gene balance up to N genes (as if they had reached the
 // core), --build to open in build mode, --shaping to place one of each shaping tool (or --shaping=N at physics
 // tick N, with --screenshot), --pausetest=AT,FOR to act as if hidden for FOR seconds
-// from AT seconds after start (to test the pause), --awaynote[=HOURS] to catch up that long (8 h) at once and show its
+// from AT seconds after start (to test the pause), --traytest=SECONDS to go to the tray and back every SECONDS
+// (Widget.TrayTest), --awaynote[=HOURS] to catch up that long (8 h) at once and show its
 // note, --export=PATH (debug builds) to write the tracking as CSV and quit (see ExportTracking), --evolve=NAME[,NAME]
 // to choose and bloom evolutions at once, --seedling to plant a seedling at once, --seedfill=N to set its power
 // (planting one if needed; full at 200 brings its choice, with --tap=seedling to show it), --choose=N to take its
