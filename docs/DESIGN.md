@@ -164,6 +164,15 @@ Machine: i7-12700H, Windows 11. Idle at 30 fps, release-optimised C#. CPU is % o
 
 The first draft's aim of "well under 2% idle" isn't met. These benchmarks are the baseline instead. Known levers if it's needed: a lower idle frame rate (15 or 20 fps), or a smaller window than the full work area.
 
+**Per state (Nov 15, step 6a).** Same machine, Godot 4.7.2 debug build (C# optimised), idle, % of one core, median of six runs (range), `--parts=300` for the mid-size garden. Measured while Jeremy used the PC, so a cell moves 1–2 points between sets with no code change; Ambient is the median of three runs.
+
+| Garden | Active (30 fps) | Ambient, 30 fps | Ambient, 20 fps (new default) | Hidden or Minimised |
+| --- | --- | --- | --- | --- |
+| Empty | 4.4% (3.9–5.8) | 5.0% (4.8–5.4) | 2.6% (1.0–2.8) | 0.4% (0.2–1.6) |
+| 300 parts | 7.6% (5.7–8.1) | 5.5% (5.5–5.7) | 4.6% (1.7–6.0) | 0.7% (0.4–1.0) |
+
+Targets for the beta: Active at the benchmarks (about 4–5% empty, under 8% for a mid-size garden), Ambient under 5%, hidden under 1%. All are met. **Lever used:** Ambient idles at 20 fps by default (its own setting; a save keeps the rate it has). **Not done:** a window sized to the plant. A smaller window made no difference when tried (see godot/README.md, Performance), and it would touch click-through and drawing. Not explained: the same 300-part garden costs more in Active than in Ambient at 30 fps, though a frame's own work (`--fpslog`) is no larger; worth a look if testers report CPU.
+
 ## Time model
 
 Implemented in step 1.
@@ -680,7 +689,7 @@ Each step should leave the game playable. The garden alone, before crawlers, sho
 | 6 | itch.io beta → go/no-go (in progress, from Nov 14) | A closed beta of the garden-only game on itch.io, in three parts: 6a preparing the game, 6b preparing the build, 6c deploying it. Ends with a go/no-go decision: go on if testers' feedback is positive. Steam, achievements and the overlay test wait for a go. See Step 6 below |
 | 7+ | Post-beta | Crawlers (when they unlock in a garden: placeholder, decided here) and everything after |
 
-**Idle CPU before the public beta (step 6):** revisit it against the benchmarks. Current levers: a lower idle frame rate in Ambient mode, and a window sized to the plant's bounds instead of the full work area.
+**Idle CPU before the public beta (step 6):** done Nov 15 (see Performance budget, Per state).
 
 **Design needed before each step:** the linear unlock sequence before step 2 (replaced by the spending tracks in step 5); step 5's design is settled below, with a few points open.
 
@@ -786,8 +795,8 @@ Step 6 started Nov 14 with Step 5 closed. It is a **closed beta on itch.io**, fo
 **6a. Preparing the game** (what's frozen into the beta)
 
 - [x] **Beta scope and freeze** (Nov 14). The garden-only game as it stands, no crawlers (step 7), plus the bug fixes and the build work. Of the Nov 3 playtest notes, the 25% wild chance, transfer following the fill and the resizing rule are finished, and the wild mutation stays dropped; the next-unlock alert, the garden card's "Next" line and the "grow wild" bud are judged after the beta (see Next topics).
-- [ ] **Known bugs.** The Windows flash at launch and on return from the tray (three tries so far), and anything else to fix before testers see it.
-- [ ] **Idle CPU.** The target per state (Active, Ambient, hidden) against the benchmarks, and which levers to use: a lower Ambient frame rate, a window sized to the plant.
+- [x] **Known bugs.** The Windows flash at launch, found and fixed Nov 15 (no flash on return from the tray; see Next topics). Nothing else known.
+- [x] **Idle CPU** (Nov 15). Targets per state met (see Performance budget, Per state): Active about 4–8%, Ambient now 20 fps by default (2.6–4.6%), hidden under 1%. No plant-sized window.
 - **Decided:**
   - **No onboarding hints** beyond the opening tutorial for now: see how beta players muddle through.
   - **Accessibility** stays as it is (text size 100/115/130%) until testers say otherwise.

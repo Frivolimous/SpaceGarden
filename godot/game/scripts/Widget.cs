@@ -64,7 +64,9 @@ public partial class Widget : Node
     public static readonly float[] AmbientScales = [0.5f, 0.75f, 1f];
     public float AmbientOpacity { get; private set; } = 0.55f;
     public float AmbientScale { get; private set; } = 1;
-    public int AmbientIdleFps { get; private set; } = 30;
+    // Ambient idles at 20 fps by default (Nov 15): it is faded and out of the way, and idle cost is mostly per frame.
+    public const int AmbientIdleDefault = 20;
+    public int AmbientIdleFps { get; private set; } = AmbientIdleDefault;
 
     // Sets them (any not among the menu's choices is left as it was), applying the size at once if in Ambient.
     public void SetAmbient(float opacity, float scale, int idleFps)
@@ -344,7 +346,7 @@ public partial class Widget : Node
             ambientMenu.AddRadioCheckItem($"{AmbientScales[i] * 100:0}% of Size{(AmbientScales[i] == 1 ? " (default)" : "")}", (int)MenuId.AmbientScale0 + i);
         ambientMenu.AddSeparator("IDLE FRAME RATE");
         for (int i = 0; i < IdleRates.Length; i++)
-            ambientMenu.AddRadioCheckItem($"{IdleRates[i]} fps{(IdleRates[i] == 30 ? " (default)" : "")}", (int)MenuId.AmbientIdle0 + i);
+            ambientMenu.AddRadioCheckItem($"{IdleRates[i]} fps{(IdleRates[i] == AmbientIdleDefault ? " (default)" : "")}", (int)MenuId.AmbientIdle0 + i);
         ambientMenu.IdPressed += OnMenu;
         menu.AddSeparator();
         menu.AddSubmenuNodeItem("Ambient", ambientMenu);

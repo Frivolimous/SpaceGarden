@@ -11,7 +11,7 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
 
 ## Using it
 - **Display modes.** It starts in **Active**: full opacity, with its toolbar, card and the core's menu. **Ambient**
-  (the core's menu, or **Ctrl+Alt+G** from anywhere; Windows) fades it (Settings > Ambient sets its opacity, its size as a share of Size, and its idle frame rate), and every click falls through to the
+  (the core's menu, or **Ctrl+Alt+G** from anywhere; Windows) fades it (Settings > Ambient sets its opacity, its size as a share of Size, and its idle frame rate, 20 fps by default), and every click falls through to the
   desktop except on the core: it brightens and is ringed under the pointer, and a tap brings the garden back to Active with the
   core's menu open (so does Ctrl+Alt+G again). **Minimised** (the core's menu, a click on the yellow tray icon, or
   minimising the window any other way) hides the window and pauses the garden like a locked screen, catching up
@@ -216,6 +216,10 @@ Idle CPU (30 fps, % of one core, i7-12700H, two thirds fruit, fruit borrowing it
 1200 parts 10%, 1600 parts 12%, 2400 parts 16%; expect those about 2.5 points lower now). Runs vary by about a
 point. The old 220-part garden (a third fruit, every part in the grid, unoptimised) cost 9%. At 800 parts a frame
 is about 0.85 ms of physics, 0.3 ms of drawing preparation and 0.3 ms of renderer CPU (0.5 ms GPU).
+
+Per display state (Nov 15, debug build, Godot 4.7.2, median of six runs, measured while the PC was in use, so ±1-2
+points): Active at 30 fps, empty 4.4%, 300 parts 7.6%; Ambient at 30 fps 5.0% and 5.5%, at its new default of
+20 fps 2.6% and 4.6%; hidden or Minimised (4 wake-ups a second) 0.4% and 0.7%. See DESIGN.md, Performance budget.
 
 The empty garden's cost is Godot's own: a bare Godot project with an empty scene and the same window costs 5-7% at
 30 fps under the max_fps cap. Idle pacing therefore uses low-processor mode (Godot sleeps between frames instead of
