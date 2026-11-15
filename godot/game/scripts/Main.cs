@@ -56,7 +56,7 @@ public partial class Main : Node2D
     public override void _Ready()
     {
         Textures.Prepare(); // the parts' shapes, worked out off the main thread (see Textures.Prepare)
-        foreach (var a in OS.GetCmdlineUserArgs())
+        foreach (var a in DevArgs.All)
         {
             var parts = a.TrimStart('-').Split('=', 2);
             args[parts[0]] = parts.Length > 1 ? parts[1] : "";

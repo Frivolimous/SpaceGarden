@@ -169,15 +169,38 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
 - **Times are the garden's age:** growth seconds lived, so a catch-up (capped at 72 h) and the dev speeds count as
   they grow.
 - **The journal** feeds the Almanac and the away note.
-- **Export** (debug builds; Settings > Developer, or `--export=PATH`): three CSV files for a spreadsheet.
+- **Export** (Settings > **Export logs**, in every build, testers' too; or `--export=PATH` in debug builds): five CSV
+  files for a spreadsheet.
   - `PATH` holds the history: tier, start in hours, seconds, power, gen_per_s, drain_per_s, genes.
-  - `PATH-totals.csv` and `PATH-journal.csv` sit beside it.
-  - From the menu they go to `%APPDATA%\Space Garden Prototype\exports\tracking-<time>.csv`.
+  - `PATH-totals.csv`, `PATH-journal.csv`, `PATH-events.csv` and `PATH-hourly.csv` sit beside it.
+  - From the menu they go to `%APPDATA%\Space Garden Prototype\exports\tracking-<time>.csv` (`Space Garden Beta` in
+    an export), and the folder opens with the first selected.
   - To export the real garden without opening it for long, run `--export=C:\somewhere\garden.csv`. This catches up
     and saves, as a launch does.
 
+## Release build
+The itch.io beta's build (DESIGN.md, Step 6, 6b): Windows x86_64, a zip, no installer, unsigned.
+
+- **Needs:** Godot 4.7.2 .NET (the path in `GODOT`, as for `sg.bat`), its **4.7.2 mono export templates** in
+  `%APPDATA%\Godot\export_templates\4.7.2.stable.mono\` (Editor > Manage Export Templates > Download and Install),
+  and the .NET SDK. Testers need nothing: the export bundles the .NET 8 runtime (Godot publishes the C# project
+  self-contained; `coreclr.dll` and `hostfxr.dll` sit in `data_SpaceGarden_windows_x86_64\`).
+- **One command:** `export.bat` (or `sg 6`). It builds, exports the `Windows Desktop` preset
+  (`game/export_presets.cfg`, the pck embedded in the exe) with the release template, copies
+  `../docs/beta-readme.txt` in as `README.txt`, and zips the folder.
+- **Where it lands:** `builds/SpaceGarden/` (the game) and `builds/SpaceGarden-beta-<version>.zip` (about 70 MB),
+  `<version>` being `config/version` in `project.godot` (also the exe's file version). `builds/export.log` has
+  Godot's output. `builds/` is git-ignored.
+- **What differs in an export:** no Developer submenu (`OS.IsDebugBuild()`), and every dev option below is ignored
+  (`DevArgs`), so a stray argument can't change a tester's garden. The save goes to `%APPDATA%\Space Garden Beta\`
+  (`config/custom_user_dir_name.template` in `project.godot`), apart from the dev save. Godot's own options still
+  work, e.g. `SpaceGarden.exe --headless --quit-after 20` (with `APPDATA` pointed at a scratch folder) launches,
+  saves and quits unseen.
+- **The icon:** `game/icon.ico` on the exe and window; the tray's is `../art/icon/tray-32.png`, embedded in the
+  assembly (`Widget.TrayIcon`). See `art/icon/README.md`.
+
 ## Dev options
-`--path game -- [options]`: `--grow=N`, `--upright` (the shelved planted layout: core fixed at the bottom, a pull
+`--path game -- [options]` (debug builds only; an export ignores them): `--grow=N`, `--upright` (the shelved planted layout: core fixed at the bottom, a pull
 upward, a ground), `--fresh` (a new garden, with the opening tutorial; add `--notutorial` for none), `--seed=N`, `--away=HOURS`,
 `--profile=NAME` (use `user://NAME.json` instead of the real save), `--backdrop=RRGGBB`, `--pausetest=AT,FOR`
 (act as if hidden for FOR seconds from AT seconds after start, to test the pause),

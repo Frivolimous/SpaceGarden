@@ -21,6 +21,7 @@ echo    2  Play: your garden, fast (60x)
 echo    3  Play: a new garden, very fast (3600x, its own save)
 echo    4  Play: pretend a day has passed (real pace)
 echo    5  Open in the Godot editor
+echo    6  Build the beta release (zip in builds\)
 echo.
 echo    0  Quit
 echo.
@@ -32,6 +33,10 @@ call :run
 goto menu
 
 :run
+if "%PICK%"=="6" (
+  call export.bat
+  exit /b
+)
 if not exist "%GODOT%" (
   echo   Godot not found at %GODOT% ^(set GODOT to its path^)
   pause
