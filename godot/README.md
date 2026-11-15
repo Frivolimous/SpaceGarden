@@ -180,7 +180,7 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
 `--path game -- [options]`: `--grow=N`, `--upright` (the shelved planted layout: core fixed at the bottom, a pull
 upward, a ground), `--fresh` (a new garden, with the opening tutorial; add `--notutorial` for none), `--seed=N`, `--away=HOURS`,
 `--profile=NAME` (use `user://NAME.json` instead of the real save), `--backdrop=RRGGBB`, `--pausetest=AT,FOR`
-(act as if hidden for FOR seconds from AT seconds after start, to test the pause),
+(act as if hidden for FOR seconds from AT seconds after start, to test the pause), `--traytest=SECONDS` (to the tray and back every SECONDS),
 `--screenshot=out.png [--frames=N | --at=a,b,c]` (saves the viewport, keeping transparency, then quits; with it,
 `--prune=N` and `--undo=N` prune the biggest branch and undo it at tick N), `--shaping[=N]` (places one of each
 shaping tool, at once or at tick N), `--build` (starts in build mode), `--inspect` (a lab's card, `--inspect=wild` a wildflower's
