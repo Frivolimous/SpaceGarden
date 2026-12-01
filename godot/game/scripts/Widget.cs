@@ -1704,8 +1704,11 @@ public partial class Widget : Node
     {
         var beckoned = Beckoned(toolbarLayer);
         if (beckoned is BeckonFrame frame && !research.IsAncestorOf(frame)) beckoned = null;
+        // (Tending Mode, the core held: the empty pot it's to be dropped in. Jeremy, Dec 1.)
+        var pot = Garden.Tutorial == TutorialStep.Pot && Garden.Held == Garden.Core
+            ? Garden.Shaping.FirstOrDefault(t => t.Kind == ShapingKind.Pot && Garden.Potted(t) == null) : null;
         object? target = Garden.Tutorial is TutorialStep.GroveWait or TutorialStep.StemWait ? null
-            : beckoned ?? (object?)(main.View.Beckon is { } part && Garden.Nodes.Contains(part) ? part : null);
+            : pot ?? beckoned ?? (object?)(main.View.Beckon is { } part && Garden.Nodes.Contains(part) ? part : null);
         if (target != arrowTarget) (arrowTarget, arrowWait) = (target, ArrowSettleSeconds);
         arrowWait = Math.Max(0, arrowWait - delta);
         if (target == null || arrowWait > 0)
@@ -1719,6 +1722,13 @@ public partial class Widget : Node
         {
             var rect = button.GetGlobalRect();
             tutorialArrow.Point(panel, rect, Mathf.Min(rect.Size.X, rect.Size.Y) / 2 + 4);
+        }
+        else if (target is ShapingTool empty)
+        {
+            var toViewport = main.View.GetGlobalTransformWithCanvas();
+            var c = toViewport * GardenView.V(empty.Position) / Dpi;
+            float r = (ShapingTool.EmptyPot + ShapingTool.PotRim + ShapingTool.PotGap) * toViewport.Scale.X / Dpi;
+            tutorialArrow.Point(panel, new Rect2(c - new Vector2(r, r), new Vector2(r, r) * 2), r + 4);
         }
         else if (target is PlantNode node)
         {
