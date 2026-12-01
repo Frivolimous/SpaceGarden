@@ -38,7 +38,7 @@ public static class Checklist
         new(ChecklistItem.GardenInfo, "Check the garden info", null, ChecklistList.Both, NodeKind.Core,
             "Garden info gives you an overview of your entire garden."),
         new(ChecklistItem.Almanac, "Open the Almanac to learn more", null, ChecklistList.Both, NodeKind.Core, null),
-        new(ChecklistItem.EightFruit, "Wait for 8 fruit to grow", null, ChecklistList.Both, NodeKind.Grove,
+        new(ChecklistItem.EightFruit, "Wait for 10 fruit to grow", null, ChecklistList.Both, NodeKind.Grove,
             "Groves produce growth motes that make your new buds grow faster and produce enhancing fruits on each of your stems and flowers."),
         new(ChecklistItem.FirstExpansion, "Wait for your first expansion to become available", null, ChecklistList.Soft,
             NodeKind.Core, null),
@@ -87,7 +87,7 @@ public static class Checklist
         ChecklistItem.ThreeLabs => Count(garden, NodeKind.Lab) >= 3,
         ChecklistItem.Generator => Count(garden, NodeKind.Generator) >= 1,
         ChecklistItem.GardenInfo or ChecklistItem.Almanac => acted.Contains(item),
-        ChecklistItem.EightFruit => garden.Nodes.Count(n => n.Spec.IsFruit) >= 8,
+        ChecklistItem.EightFruit => garden.Nodes.Count(n => n.Spec.IsFruit) >= 10, // (10 since Dec 1; the name is the save's)
         ChecklistItem.FirstExpansion => garden.Next(Track.Stems) is { } stem && garden.GeneBalance >= stem.Cost
             || garden.StemsBought > 0 || garden.GeneratorsBought > 0 || garden.CoreBought > 0,
         ChecklistItem.FifthStem => Count(garden, NodeKind.Stem) >= 5,
