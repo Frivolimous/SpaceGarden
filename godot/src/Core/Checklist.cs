@@ -28,7 +28,7 @@ public static class Checklist
     public static readonly ChecklistEntry[] All =
     [
         new(ChecklistItem.AnotherStem, "Grow another stem", null, ChecklistList.Both, NodeKind.Stem,
-            "Stems allow you to grow more flowers."),
+            "Stems give you space to grow more flowers."),
         new(ChecklistItem.FourStems, "Grow a total of 4 stems", ChecklistItem.AnotherStem, ChecklistList.Both, NodeKind.Stem,
             "4 stems is your limit. Upgrade your stem capacity by collecting more genes in your core."),
         new(ChecklistItem.ThreeLabs, "Grow a total of 3 labs", ChecklistItem.AnotherStem, ChecklistList.Both, NodeKind.Lab,
