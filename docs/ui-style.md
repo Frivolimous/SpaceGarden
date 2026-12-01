@@ -462,6 +462,14 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
   6 px short at both ends: 2 px Beckon gold on a 4 px `BeckonShade` edge with a 9 px head, the head nudging 4 px in
   on `MotionBreath`. It steers round nothing: the player moves the panel if it is in the way. Only for something to
   click (not the waiting steps' Forming line); it shows 0.4 s after its target changes.
+- **Tutorial checklist** (Dec 1): rows 4 px apart under the body, each a 14 px tick and the item's name in
+  `FontSmall` (`Text`; `TextDim` once done), wrapping at the panel's width; a child indented 16 px. The tick: a 1.5 px
+  `TextFaint` ring while open, an `Accent` disc with an `OnFill` tick once done. On Next steps the Primary button
+  reads Close.
+- **Checklist popup** (Dec 1): as the tutorial's panel (`Accent @ 0.50` border): "COMPLETED" in `FontLabel` `Accent`,
+  `EdgeSoft` divider, the item's part icon (16 px, its kind's ink) and name in `FontTitle` `Text`, its text in
+  `FontBody` at 260 wide, OK as a Primary button right-aligned. Just above the tutorial's panel (below if no room), or
+  beside the plant once the tutorial is over; one at a time.
 - **Tool-gained note:** a `Panel()` (padding 12 / 6) with the text in `FontBodyStrong` `Tool`. The 14 px text with a
   5 px outline goes.
 

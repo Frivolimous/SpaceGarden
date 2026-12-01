@@ -42,7 +42,7 @@ public static class Tutorial
         TutorialStep.Pot or TutorialStep.Tools => "Tending mode",
         TutorialStep.Genes or TutorialStep.Wait => "Wait for genes",
         TutorialStep.Research => "Expand your stems",
-        _ => "You're on your own!",
+        _ => "Next steps", // (Dec 1: was "You're on your own!", now a checklist: see Checklist)
     };
 
     // The step's text. A mark ("{Growth}", "{Genes}") is the UI's to draw: a dot in that blob's colour.
@@ -58,7 +58,7 @@ public static class Tutorial
         TutorialStep.Genes => "Labs send genes {Genes} that are absorbed by the core. When you have enough, you can start upgrading your garden.",
         TutorialStep.Wait => "Explore your options and keep growing your garden while your genes accumulate!",
         TutorialStep.Research => "This is how your garden grows!",
-        _ => "You're doing great! Keep growing your garden and soon you'll unlock the next layer.",
+        _ => "You're doing great! Here are some things to explore next:",
     };
 
     // The kind of part a step is about (its title's mark, and the bud it asks for), if any.

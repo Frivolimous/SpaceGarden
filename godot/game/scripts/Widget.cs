@@ -133,6 +133,9 @@ public partial class Widget : Node
     TutorialDots tutorialDots = null!;
     TutorialPicture tutorialPicture = null!; // (the core, on its step)
     readonly TutorialArrow tutorialArrow = new();
+    VBoxContainer tutorialChecklist = null!; // (the step's checklist: see ShowChecklist)
+    // A checklist item's popup, when it ticks (see ShowPopup): over the windows, one at a time.
+    readonly PanelContainer checkPopup = new() { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
     const float TutorialFlashSeconds = 1.2f;
     static float TutorialWidth => UiStyle.Px(260);
     static float TutorialGap => UiStyle.Px(8);
@@ -395,6 +398,7 @@ public partial class Widget : Node
         BuildTutorial();
         toolbarLayer.AddChild(tutorialArrow); // (under the panel, over the windows: it may point into one)
         toolbarLayer.AddChild(tutorialPanel);
+        toolbarLayer.AddChild(checkPopup);
 
         tray.Icon = TrayIcon();
         tray.Tooltip = $"Space Garden: click to show or hide, right-click for settings. {Hotkey.Name} to wake the garden.";
@@ -461,6 +465,9 @@ public partial class Widget : Node
         tutorialWords.AddChild(titleRow);
         tutorialWords.AddChild(tutorialPicture);
         tutorialWords.AddChild(tutorialText);
+        tutorialChecklist = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        tutorialChecklist.AddThemeConstantOverride("separation", UiStyle.Space1);
+        tutorialWords.AddChild(tutorialChecklist);
         tutorialColumn.AddChild(tutorialWords);
         UiStyle.Style(tutorialContinue, UiStyle.ButtonKind.Primary); // (ui-style.md 3.6: the Accent Primary)
         tutorialContinue.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
@@ -473,6 +480,7 @@ public partial class Widget : Node
         tutorialPanel.AddChild(tutorialColumn);
         tutorialPanel.Size = Vector2.Zero;
         shownStep = null; // (its words are set again)
+        checklistShown = null; // (and its checklist)
     }
 
     // The Text size setting (ui-style.md 2.1.1): the theme takes it at once (UiStyle.SetScale), and every surface built
@@ -505,6 +513,7 @@ public partial class Widget : Node
         undo.Restyle();
         StyleAsk();
         BuildTutorial();
+        popupShown = null; // (a popup showing is made again too)
         confirmNew.Restyle();
         if (confirmNew.IsOpen) confirmNew.Open(GetViewport().GetVisibleRect().Size / Dpi);
         foreach (var popup in new[] { menu, ambientMenu, devMenu }) popup.ResetSize(); // (the theme changed under it)
@@ -809,6 +818,7 @@ public partial class Widget : Node
         bool inWindow = GetViewport().GetVisibleRect().HasPoint(pointer);
 
         UpdateTutorial(delta);
+        ShowPopup();
 
         // Ambient: every click falls through but on the core, which brightens and is ringed under the pointer (a tap
         // wakes the garden: see _UnhandledInput).
@@ -839,6 +849,7 @@ public partial class Widget : Node
         bool overHub = hubPanel.Catches(pointer / Dpi);
         bool overInfo = info.Visible && info.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overTutorial = tutorialPanel.Visible && tutorialPanel.GetGlobalRect().HasPoint(pointer / Dpi);
+        bool overPopup = checkPopup.Visible && checkPopup.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overNote = main.OverNoteClose(pointer / Dpi) || confirmNew.Catches(pointer / Dpi);
         bool free = inWindow && !overNote && !overToolbar && !overUndo && !overBar && !overMenu && !overAlmanac && !overResearch && !overHub
             && !overInfo && !overTutorial;
@@ -929,10 +940,10 @@ public partial class Widget : Node
         bool catchMouse = pressed || overToolbar || overUndo || overMenu || under != null || overBar || onBackdrop
             || underTool != null || movingTool != null || gardenGrab != null || overAlmanac || almanac.Dragging
             || overResearch || research.Dragging || overHub || hubPanel.Dragging || overInfo || infoGrab != null
-            || overTutorial || tutorialGrab != null || overNote;
+            || overTutorial || tutorialGrab != null || overNote || overPopup;
         if (ClickThrough.Supported) ClickThrough.Set(!catchMouse);
         else UpdateRegion(delta);
-        bool active = catchMouse || fading || tutorialPanel.Visible || toolbar.Visible || coreMenu.Visible || evolutionMenu.Visible || Garden.Held != null
+        bool active = catchMouse || fading || tutorialPanel.Visible || checkPopup.Visible || toolbar.Visible || coreMenu.Visible || evolutionMenu.Visible || Garden.Held != null
             || Garden.Speed > SettledSpeed || main.View.Moving;
         activeTime = active ? SettleSeconds : activeTime - delta;
         SetIdle(activeTime <= 0);
@@ -1365,6 +1376,7 @@ public partial class Widget : Node
             case Tool.Info:
                 gardenInfo = !gardenInfo;
                 coreMenu.SetActive(Tool.Info, gardenInfo);
+                if (gardenInfo) Garden.ActChecklist(ChecklistItem.GardenInfo);
                 ShowGardenCard();
                 return;
             case Tool.Build:
@@ -1408,6 +1420,7 @@ public partial class Widget : Node
             almanac.Close();
             return;
         }
+        Garden.ActChecklist(ChecklistItem.Almanac);
         var size = new Vector2(Almanac.Width, Almanac.Height);
         var (anchor, onLeft) = Beside(size, top: size.Y / 2);
         almanac.Open(anchor - new Vector2(onLeft ? size.X : 0, 0));
@@ -1500,6 +1513,8 @@ public partial class Widget : Node
             .Replace("{Genes}", $"[color=#{NodeSpecs.All[NodeKind.Lab].Rgb:X6}]●[/color]");
         tutorialMark.Show(s);
         tutorialContinue.Visible = s is TutorialStep.Welcome or TutorialStep.Core or TutorialStep.Done;
+        tutorialContinue.Text = s == TutorialStep.Done ? "Close" : "Continue"; // (Next steps: closing it ends the tutorial)
+        ShowChecklist(s);
         tutorialPicture.Visible = s == TutorialStep.Core;
         tutorialDots.Set(Tutorial.Pip(s), Tutorial.Pips);
         tutorialFlash = Math.Max(0, tutorialFlash - (float)delta);
@@ -1509,6 +1524,123 @@ public partial class Widget : Node
     }
 
     TutorialStep? shownStep;
+
+    // The step's checklist (see Checklist; Jeremy's plan, Dec 1): on Wait for Genes the soft one, on Next steps its
+    // own, under the step's text. Each item shown (one at the top, or one whose parent has ticked) is a row: a tick
+    // circle, filled in the accent once done, and its name, dim once done, a child indented under its parent.
+    void ShowChecklist(TutorialStep step)
+    {
+        var list = Checklist.ListAt(step);
+        var shown = list is { } l
+            ? Checklist.All.Where(e => e.List.HasFlag(l) && (e.Parent is not { } p || Garden.Ticked.Contains(p))).ToList()
+            : [];
+        var key = (list, shown.Count, Garden.Ticked.Count);
+        tutorialChecklist.Visible = shown.Count > 0;
+        if (key == checklistShown) return;
+        checklistShown = key;
+        foreach (var child in tutorialChecklist.GetChildren())
+        {
+            tutorialChecklist.RemoveChild(child);
+            child.QueueFree();
+        }
+        foreach (var entry in shown)
+        {
+            bool done = Garden.Ticked.Contains(entry.Item);
+            float indent = Checklist.Depth(entry.Item) * UiStyle.Px(16);
+            var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            row.AddThemeConstantOverride("separation", UiStyle.Px(6));
+            if (indent > 0) row.AddChild(new Control { CustomMinimumSize = new Vector2(indent - UiStyle.Px(6), 0), MouseFilter = Control.MouseFilterEnum.Ignore });
+            row.AddChild(new ChecklistTick(done));
+            row.AddChild(new Label
+            {
+                Text = entry.Name,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                CustomMinimumSize = new Vector2(TutorialWidth - indent - UiStyle.Px(20), 0),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                LabelSettings = UiStyle.FontSmall(done ? UiStyle.TextDim : UiStyle.Text),
+            });
+            tutorialChecklist.AddChild(row);
+        }
+        tutorialPanel.Size = Vector2.Zero; // (shrinks or grows to the list)
+    }
+
+    (ChecklistList?, int, int)? checklistShown;
+
+    // A checklist item's popup when it ticks (Jeremy's plan, Dec 1), Active only, one at a time (the garden queues
+    // them): "COMPLETED", the part's icon and the item's name, its text, and OK. It sits just above the tutorial's
+    // panel (below it if there's no room), or beside the plant once the tutorial is over.
+    void ShowPopup()
+    {
+        var item = Mode == DisplayMode.Active && main.HiddenReason == null ? Garden.Popup : null;
+        checkPopup.Visible = item != null;
+        if (item is not { } shown) return;
+        if (shown != popupShown)
+        {
+            popupShown = shown;
+            BuildPopup(Checklist.Of(shown));
+        }
+        var screen = GetViewport().GetVisibleRect().Size / Dpi;
+        var size = checkPopup.GetCombinedMinimumSize();
+        Vector2 at;
+        if (tutorialPanel.Visible)
+        {
+            var panel = tutorialPanel.GetGlobalRect();
+            at = new Vector2(panel.Position.X, panel.Position.Y - size.Y - TutorialGap);
+            if (at.Y < 4) at.Y = panel.End.Y + TutorialGap;
+        }
+        else
+        {
+            var (top, onLeft) = Beside(size, top: 60);
+            at = new Vector2(onLeft ? top.X - size.X : top.X, top.Y);
+        }
+        checkPopup.Position = at.Clamp(new Vector2(4, 4), (screen - size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
+        checkPopup.Size = size;
+    }
+
+    ChecklistItem? popupShown;
+
+    void BuildPopup(ChecklistEntry entry)
+    {
+        foreach (var child in checkPopup.GetChildren())
+        {
+            checkPopup.RemoveChild(child);
+            child.QueueFree();
+        }
+        var style = UiStyle.Panel();
+        style.BorderColor = UiStyle.Accent with { A = 0.50f }; // (as the tutorial's panel: it asks for attention)
+        checkPopup.AddThemeStyleboxOverride("panel", style);
+        var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        column.AddThemeConstantOverride("separation", UiStyle.Space2);
+        column.AddChild(UiStyle.SectionLabel(new Label { Text = "Completed", MouseFilter = Control.MouseFilterEnum.Ignore }, UiStyle.Accent));
+        column.AddChild(UiStyle.Divider());
+        var spec = NodeSpecs.All[entry.Icon];
+        var title = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        title.AddThemeConstantOverride("separation", UiStyle.Px(8));
+        title.AddChild(new ShapeIcon(spec.Shape, UiStyle.KindInk(GardenView.Rgb(spec.Rgb))));
+        title.AddChild(new Label
+        {
+            Text = entry.Name,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(TutorialWidth - UiStyle.Px(24), 0),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            LabelSettings = UiStyle.FontTitle(UiStyle.Text),
+        });
+        column.AddChild(title);
+        var text = TutorialRich(UiStyle.SizeBody);
+        text.Text = entry.Popup ?? "";
+        column.AddChild(text);
+        var ok = new Button { Text = "OK", FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+        UiStyle.Style(ok, UiStyle.ButtonKind.Primary);
+        ok.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+        ok.Pressed += () =>
+        {
+            Garden.DismissPopup();
+            popupShown = null;
+        };
+        column.AddChild(ok);
+        checkPopup.AddChild(column);
+        checkPopup.Size = Vector2.Zero;
+    }
 
     static RichTextLabel TutorialRich(int size)
     {
@@ -1965,5 +2097,32 @@ public partial class TutorialArrow : Control
         DrawColoredPolygon(head3.Select(p => p + (p - (tip + back) / 2).Normalized() * 1.5f).ToArray(), UiStyle.BeckonShade);
         DrawLine(from, back + dir, ToolButton.BeckonGold, 2, true);
         DrawColoredPolygon(head3, ToolButton.BeckonGold);
+    }
+}
+
+// A checklist item's tick (Dec 1): a faint ring while it's open, a filled accent disc with a dark tick once done.
+public partial class ChecklistTick : Control
+{
+    readonly bool done;
+
+    public ChecklistTick(bool done)
+    {
+        this.done = done;
+        MouseFilter = MouseFilterEnum.Ignore;
+        CustomMinimumSize = new Vector2(UiStyle.Px(14), UiStyle.Px(14));
+        SizeFlagsVertical = SizeFlags.ShrinkBegin;
+    }
+
+    public override void _Draw()
+    {
+        var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
+        if (!done)
+        {
+            DrawArc(c, 5.5f, 0, Mathf.Tau, 24, UiStyle.TextFaint, 1.5f, true);
+            return;
+        }
+        DrawCircle(c, 6.5f, UiStyle.Accent, true, -1, true);
+        DrawPolyline([c + new Vector2(-3.2f, 0.2f), c + new Vector2(-1, 2.6f), c + new Vector2(3.4f, -2.4f)], UiStyle.OnFill, 1.6f, true);
     }
 }

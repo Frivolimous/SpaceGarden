@@ -77,10 +77,57 @@ public sealed class Garden
     public bool AdvanceTutorial()
     {
         var was = Tutorial;
+        UpdateChecklist(); // (first: the item the step waits for ticks before the step moves on)
         while (Tutorial is { } step && !global::SpaceGarden.Core.Tutorial.ByAct(step)
             && global::SpaceGarden.Core.Tutorial.Done(this, step))
             Tutorial = step + 1;
+        UpdateChecklist();
+        // Next steps goes once every item on it is ticked (or when the player closes it: see ActTutorial).
+        if (Tutorial == TutorialStep.Done && Checklist.All.Where(e => e.List.HasFlag(ChecklistList.Next)).All(e => ticked.Contains(e.Item)))
+            Tutorial = null;
         return Tutorial != was;
+    }
+
+    // The tutorial's checklists (see Checklist): the items ticked, in the order they ticked; the player's acts an item
+    // waits for (the garden info and the Almanac opened, whenever they were); and the popups waiting to be shown.
+    readonly List<ChecklistItem> ticked = [];
+    readonly HashSet<ChecklistItem> acted = [];
+    readonly List<ChecklistItem> popups = [];
+
+    public IReadOnlyList<ChecklistItem> Ticked => ticked;
+
+    // The popup to show now (the oldest waiting), if any.
+    public ChecklistItem? Popup => popups.Count > 0 ? popups[0] : null;
+
+    // The player closed the popup (OK).
+    public void DismissPopup()
+    {
+        if (popups.Count > 0) popups.RemoveAt(0);
+    }
+
+    // The player did something an item waits for (the garden info or the Almanac opened).
+    public void ActChecklist(ChecklistItem item) => acted.Add(item);
+
+    // Ticks every item done whose parent has ticked (a child just after its parent), each with a popup queuing it:
+    // the soft list's while the tutorial is before Next steps, Next steps' on it.
+    void UpdateChecklist()
+    {
+        if (!Checklist.Running(Tutorial)) return;
+        var list = Tutorial == TutorialStep.Done ? ChecklistList.Next : ChecklistList.Soft;
+        bool more = true;
+        while (more)
+        {
+            more = false;
+            foreach (var entry in Checklist.All)
+            {
+                if (ticked.Contains(entry.Item) || !entry.List.HasFlag(list)) continue;
+                if (entry.Parent is { } parent && !ticked.Contains(parent)) continue;
+                if (!Checklist.Done(this, entry.Item, acted)) continue;
+                ticked.Add(entry.Item);
+                if (entry.Popup != null) popups.Add(entry.Item);
+                more = true;
+            }
+        }
     }
 
     // The player did what the step waits for (Continue; Research opened): the next step, or after the last, the end.
@@ -2757,7 +2804,8 @@ public sealed class Garden
             Nodes.Where(n => n.TiedTo == t).Select(n => n.Id).ToList())).ToList(),
         Tracking.ToSave(), GeneBalance, new ResearchSave(StemsBought, GeneratorsBought, CoreBought), WildUnlocked.ToList(), new(WildCaps),
         Evolved.Select(e => new EvolutionSave(e.Kind, e.Level, e.Target, e.Bloomed, e.BloomedAt, e.ChosenAt)).ToList(),
-        new HubSave(HubPool, HubPoints, HubPointsEarned, HubGenes, new(HubLevels)), Tutorial);
+        new HubSave(HubPool, HubPoints, HubPointsEarned, HubGenes, new(HubLevels)), Tutorial,
+        new ChecklistSave(ticked.ToList(), acted.ToList(), popups.ToList()));
 
     // Parts are saved in the order they grew, so a parent always comes before its children.
     public static Garden FromSave(GardenSave save, int? seed = null)
@@ -2772,6 +2820,12 @@ public sealed class Garden
             Tutorial = save.Tutorial,
             loading = true,
         };
+        if (save.Checklist is { } checklist)
+        {
+            garden.ticked.AddRange(checklist.Ticked);
+            garden.acted.UnionWith(checklist.Acted);
+            garden.popups.AddRange(checklist.Popups);
+        }
         if (save.Research is { } research)
             (garden.StemsBought, garden.GeneratorsBought, garden.CoreBought) = (research.Stems, research.Generators, research.Core);
         else garden.ReadOldTrack();
@@ -2925,4 +2979,8 @@ public sealed record NodeSave(int Id, NodeKind Kind, int ParentId, float X, floa
 public sealed record GardenSave(Layout Layout, double EconomyClock, Capacity Capacity, List<NodeSave> Nodes,
     double Genes = 0, List<ShapingSave>? Shaping = null, TrackingSave? Tracking = null, double GeneBalance = 0,
     ResearchSave? Research = null, List<NodeKind>? WildUnlocked = null, Dictionary<NodeKind, int>? WildCaps = null,
-    List<EvolutionSave>? Evolutions = null, HubSave? Hub = null, TutorialStep? Tutorial = null);
+    List<EvolutionSave>? Evolutions = null, HubSave? Hub = null, TutorialStep? Tutorial = null,
+    ChecklistSave? Checklist = null);
+
+// The tutorial's checklists (Dec 1): the items ticked (in order), the player's acts, the popups waiting.
+public sealed record ChecklistSave(List<ChecklistItem> Ticked, List<ChecklistItem> Acted, List<ChecklistItem> Popups);
