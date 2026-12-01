@@ -55,7 +55,7 @@ public static class Checklist
         new(ChecklistItem.CoreLink, "Get a core link in Expansions", ChecklistItem.Wildflowers, ChecklistList.Next,
             NodeKind.Core, null),
         new(ChecklistItem.Seedlings, "Unlock seedlings in Expansions", ChecklistItem.CoreLink, ChecklistList.Next,
-            NodeKind.Seedling, null),
+            NodeKind.Seedling, "Amazing! Now grow a seedling in place of a normal flower."),
         new(ChecklistItem.Seedling, "Grow a seedling", ChecklistItem.Seedlings, ChecklistList.Next, NodeKind.Seedling,
             "You just grew your first seedling! Select one of the offered powers to evolve your garden."),
         new(ChecklistItem.Evolution, "Select a seedling evolution", ChecklistItem.Seedling, ChecklistList.Next,
