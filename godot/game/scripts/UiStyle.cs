@@ -42,7 +42,7 @@ public static class UiStyle
     // The empty part of a progress pill or bar: a faint white over whatever is behind (never a black hole).
     public static readonly Color Track = new(1, 1, 1, 0.07f);
     // A Power value under this share of its max is low (Danger). Jeremy's to tune.
-    public const float LowFraction = 0.25f;
+    public const float LowFraction = 0.75f; // (Jeremy, Dec 1: red under 75%; it was 25%)
     // The Expansions Core track's hue (its "kind"), light grey; its ink is KindInk(CoreTrack).
     public static readonly Color CoreTrack = new(0xC7C7DEFF);
 

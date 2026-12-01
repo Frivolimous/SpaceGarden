@@ -388,7 +388,7 @@ public partial class Card : PanelContainer
 
     static string Of(int cap) => cap == int.MaxValue ? "" : $" / {UiStyle.Num(cap)}";
 
-    // The values' colours (Jeremy, Oct 29; steps since Nov 13). Power: red under a quarter of its max, yellow over its
+    // The values' colours (Jeremy, Oct 29; steps since Nov 13). Power: red under 75% of its max (Dec 1), yellow over its
     // max, white otherwise. No ramp: the pale pinks in between read as noise.
     static Color PowerInk(float held, float store)
     {

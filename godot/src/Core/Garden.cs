@@ -2880,22 +2880,26 @@ public enum UpgradeKind { Stem, Generator, WildFlower, CoreLink, Seedling, Hub }
 // A track's next upgrade: what it raises and its cost in genes.
 public sealed record Upgrade(Track Track, UpgradeKind Kind, double Cost)
 {
-    // As the Research panel and the garden card name it: "+1 stem", "Hub".
+    // As the Research panel and the garden card name it: "+1 stem", "Hub". The core track's first wildflower upgrade
+    // unlocks them; the later ones raise the limit (Jeremy, Dec 1).
     public string Name => Kind switch
     {
         UpgradeKind.Stem => "+1 stem",
         UpgradeKind.Generator => "+1 generator",
-        UpgradeKind.WildFlower => "+1 wildflower slot",
+        UpgradeKind.WildFlower => FirstOfKind ? "Unlock wildflowers" : "+1 max wildflowers",
         UpgradeKind.CoreLink => "+1 core link",
         UpgradeKind.Seedling => "+1 seedling slot",
         _ => "Hub",
     };
 
-    // What it gives, the hint behind the Research panel's (i) (Jeremy's wording for the first three, Oct 30).
+    // Whether it's the first of its kind on its track (the core track's first wildflower upgrade, which unlocks them).
+    bool FirstOfKind => Track == Track.Core && Tuning.CoreCosts.First(c => c.Kind == Kind).Cost == Cost;
+
+    // What it gives, the hint behind the Research panel's (i) (Jeremy's wording; stems and generators Dec 1).
     public string Does => Kind switch
     {
-        UpgradeKind.Stem => "Increases the total number of stems.",
-        UpgradeKind.Generator => "Increases the total number of generators.",
+        UpgradeKind.Stem => "Increases the maximum number of stems you can grow.",
+        UpgradeKind.Generator => "Increases the maximum number of generators you can grow.",
         UpgradeKind.WildFlower => "Wildflowers are rare, stronger kinds of flower. Any new bud may grow into one instead if available.",
         UpgradeKind.CoreLink => "Lets one more branch grow straight from the core.",
         UpgradeKind.Seedling => "Each seedling unlocks a single powerful evolution.",

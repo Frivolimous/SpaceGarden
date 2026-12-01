@@ -237,4 +237,14 @@ public class ResearchTests
         Assert.Equal(Tuning.StemCosts[12], loaded.Next(Track.Stems)!.Cost);
         Assert.Equal(UpgradeKind.Seedling, loaded.Next(Track.Core)!.Kind); // the wild flower slot and core link read as bought
     }
+
+    [Fact]
+    public void TheFirstWildflowerUpgradeUnlocksThemAndTheRestRaiseTheLimit()
+    {
+        var names = Tuning.CoreCosts.Where(c => c.Kind == UpgradeKind.WildFlower)
+            .Select(c => new Upgrade(Track.Core, c.Kind, c.Cost).Name).ToList();
+        Assert.Equal("Unlock wildflowers", names[0]);
+        Assert.All(names.Skip(1), n => Assert.Equal("+1 max wildflowers", n));
+        Assert.True(names.Count > 1);
+    }
 }
