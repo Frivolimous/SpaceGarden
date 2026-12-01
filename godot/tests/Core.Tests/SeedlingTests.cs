@@ -287,7 +287,7 @@ public class SeedlingTests
     public void ASeedlingDrainsTheGardenButItsMakersHoldOn()
     {
         // Jeremy, Nov 4: a seedling still drains the garden (the puzzle), but the core and generators hold on to their
-        // power by their weight (see Garden.Feeds): the core stops feeding an empty seedling at 1 - 1.4 / 1.5, about 7%, a
+        // power by their weight (see Garden.Feeds): the core feeds an empty seedling to its last (1 - 1.5 / 1.5 = 0%), a
         // generator an empty stem at 1 - 1.1 / 1.3, about 15%, so they keep making power and the garden recovers. Here
         // the seedling hangs off the core, which sends faster than it makes; the generator feeds the core through its stem.
         var garden = Garden.New(Layout.Radial, 3);
