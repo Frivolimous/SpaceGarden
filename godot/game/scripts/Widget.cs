@@ -133,6 +133,11 @@ public partial class Widget : Node
     TutorialDots tutorialDots = null!;
     TutorialPicture tutorialPicture = null!; // (the core, on its step)
     readonly TutorialArrow tutorialArrow = new();
+    // Next steps' header (Dec 1): its count of items done and the chevron that minimizes it to the header alone.
+    Label tutorialHeading = null!, tutorialCount = null!;
+    ChecklistChevron tutorialChevron = null!;
+    Control tutorialDivider = null!, tutorialWordsBox = null!, tutorialTitleRow = null!;
+    Vector2? tutorialPressAt; // where a press on the panel began (a click on the minimized strip, not a drag, opens it)
     VBoxContainer tutorialChecklist = null!; // (the step's checklist: see ShowChecklist)
     // A checklist item's popup, when it ticks (see ShowPopup): over the windows, one at a time.
     readonly PanelContainer checkPopup = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move, Visible = false };
@@ -392,8 +397,16 @@ public partial class Widget : Node
         toolbarLayer.AddChild(askPill);
         tutorialPanel.GuiInput += e =>
         {
-            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
-            tutorialGrab = press.Position;
+            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button) return;
+            if (button.Pressed)
+            {
+                tutorialGrab = button.Position;
+                tutorialPressAt = PointerInViewport();
+            }
+            // A click (not a drag) on minimized Next steps opens it again.
+            else if (Garden.Tutorial == TutorialStep.Done && Garden.ChecklistCollapsed && tutorialPressAt is { } at
+                && at.DistanceTo(PointerInViewport()) < 4)
+                Garden.ChecklistCollapsed = false;
             tutorialPanel.AcceptEvent();
         };
         BuildTutorial();
@@ -456,19 +469,32 @@ public partial class Widget : Node
         var tutorialColumn = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         tutorialColumn.AddThemeConstantOverride("separation", UiStyle.Space2);
         var tutorialHeader = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        tutorialHeader.AddChild(UiStyle.SectionLabel(new Label
+        tutorialHeader.AddThemeConstantOverride("separation", UiStyle.Px(6));
+        tutorialHeading = UiStyle.SectionLabel(new Label
         {
             Text = "Getting started", MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-        }, UiStyle.Accent));
+        }, UiStyle.Accent);
+        tutorialHeader.AddChild(tutorialHeading);
         tutorialHeader.AddChild(tutorialDots);
+        tutorialCount = UiStyle.SectionLabel(new Label { MouseFilter = Control.MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center });
+        tutorialHeader.AddChild(tutorialCount);
+        tutorialChevron = new ChecklistChevron();
+        tutorialChevron.Pressed += () =>
+        {
+            Garden.ChecklistCollapsed = !Garden.ChecklistCollapsed;
+            tutorialPanel.Size = Vector2.Zero;
+        };
+        tutorialHeader.AddChild(tutorialChevron);
         tutorialColumn.AddChild(tutorialHeader);
-        tutorialColumn.AddChild(UiStyle.Divider());
+        tutorialDivider = UiStyle.Divider();
+        tutorialColumn.AddChild(tutorialDivider);
         var tutorialWords = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         tutorialWords.AddThemeConstantOverride("separation", UiStyle.Space1);
         var titleRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         titleRow.AddThemeConstantOverride("separation", UiStyle.Px(6));
         titleRow.AddChild(tutorialTitle);
         titleRow.AddChild(tutorialMark);
+        tutorialTitleRow = titleRow;
         tutorialWords.AddChild(titleRow);
         tutorialWords.AddChild(tutorialPicture);
         tutorialWords.AddChild(tutorialText);
@@ -476,6 +502,7 @@ public partial class Widget : Node
         tutorialChecklist.AddThemeConstantOverride("separation", UiStyle.Space1);
         tutorialWords.AddChild(tutorialChecklist);
         tutorialColumn.AddChild(tutorialWords);
+        tutorialWordsBox = tutorialWords;
         UiStyle.Style(tutorialContinue, UiStyle.ButtonKind.Primary); // (ui-style.md 3.6: the Accent Primary)
         tutorialContinue.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         tutorialContinue.Pressed += () =>
@@ -1174,6 +1201,7 @@ public partial class Widget : Node
             devTapped = true;
             OpenHubPanel();
         }
+        if (Value("collapsed") != null) Garden.ChecklistCollapsed = true; // (Next steps minimized)
         if (Value("newgarden") != null) confirmNew.Open(GetViewport().GetVisibleRect().Size / Dpi);
         if (Value("ambient") != null)
         {
@@ -1519,8 +1547,21 @@ public partial class Widget : Node
             .Replace("{Growth}", $"[color=#{NodeSpecs.All[NodeKind.Grove].Rgb:X6}]●[/color]")
             .Replace("{Genes}", $"[color=#{NodeSpecs.All[NodeKind.Lab].Rgb:X6}]●[/color]");
         tutorialMark.Show(s);
-        tutorialContinue.Visible = s is TutorialStep.Welcome or TutorialStep.Core or TutorialStep.Done;
-        tutorialContinue.Text = s == TutorialStep.Done ? "Close" : "Continue"; // (Next steps: closing it ends the tutorial)
+        // Next steps (Dec 1): its name in the header, with how many of its items are done and the chevron, no step title
+        // or dots and no button; minimized, the header alone.
+        bool next = s == TutorialStep.Done, collapsed = next && Garden.ChecklistCollapsed;
+        tutorialContinue.Visible = s is TutorialStep.Welcome or TutorialStep.Core;
+        tutorialHeading.Text = next ? "Next steps" : "Getting started";
+        tutorialDots.Visible = !next;
+        tutorialCount.Visible = tutorialChevron.Visible = next;
+        if (next)
+        {
+            var items = Checklist.All.Where(e => e.List.HasFlag(ChecklistList.Next)).ToList();
+            tutorialCount.Text = $"{items.Count(e => Garden.Ticked.Contains(e.Item))}/{items.Count}";
+            tutorialChevron.Collapsed = collapsed;
+        }
+        tutorialTitleRow.Visible = !next;
+        tutorialDivider.Visible = tutorialWordsBox.Visible = !collapsed;
         ShowChecklist(s);
         tutorialPicture.Visible = s == TutorialStep.Core;
         tutorialDots.Set(Tutorial.Pip(s), Tutorial.Pips);
@@ -2150,5 +2191,52 @@ public partial class ChecklistTick : Control
         }
         DrawCircle(c, 6.5f, UiStyle.Accent, true, -1, true);
         DrawPolyline([c + new Vector2(-3.2f, 0.2f), c + new Vector2(-1, 2.6f), c + new Vector2(3.4f, -2.4f)], UiStyle.OnFill, 1.6f, true);
+    }
+}
+
+// Next steps' minimize chevron (Dec 1): pointing up while the list shows (minimize), down while it's minimized
+// (open), in TextDim, Text under the pointer.
+public partial class ChecklistChevron : Control
+{
+    public event Action? Pressed;
+    bool collapsed, hover;
+
+    public bool Collapsed
+    {
+        get => collapsed;
+        set
+        {
+            if (value == collapsed) return;
+            collapsed = value;
+            TooltipText = collapsed ? "Show the list" : "Minimize";
+            QueueRedraw();
+        }
+    }
+
+    public ChecklistChevron()
+    {
+        MouseFilter = MouseFilterEnum.Stop;
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        CustomMinimumSize = new Vector2(UiStyle.Px(16), UiStyle.Px(16));
+        SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        TooltipText = "Minimize";
+        MouseEntered += () => { hover = true; QueueRedraw(); };
+        MouseExited += () => { hover = false; QueueRedraw(); };
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
+        Pressed?.Invoke();
+        AcceptEvent();
+    }
+
+    public override void _Draw()
+    {
+        var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
+        float d = collapsed ? 1 : -1; // (down to open, up to minimize)
+        DrawPolyline([c + new Vector2(-4, -2 * d), c + new Vector2(0, 2 * d), c + new Vector2(4, -2 * d)],
+            hover ? UiStyle.Text : UiStyle.TextDim, 1.6f, true);
     }
 }

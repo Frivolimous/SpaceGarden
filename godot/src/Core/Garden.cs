@@ -96,6 +96,9 @@ public sealed class Garden
 
     public IReadOnlyList<ChecklistItem> Ticked => ticked;
 
+    // Next steps minimized to its header (the player's choice, kept; Jeremy, Dec 1).
+    public bool ChecklistCollapsed;
+
     // The popup to show now (the oldest waiting), if any.
     public ChecklistItem? Popup => popups.Count > 0 ? popups[0] : null;
 
@@ -2805,7 +2808,7 @@ public sealed class Garden
         Tracking.ToSave(), GeneBalance, new ResearchSave(StemsBought, GeneratorsBought, CoreBought), WildUnlocked.ToList(), new(WildCaps),
         Evolved.Select(e => new EvolutionSave(e.Kind, e.Level, e.Target, e.Bloomed, e.BloomedAt, e.ChosenAt)).ToList(),
         new HubSave(HubPool, HubPoints, HubPointsEarned, HubGenes, new(HubLevels)), Tutorial,
-        new ChecklistSave(ticked.ToList(), acted.ToList(), popups.ToList()));
+        new ChecklistSave(ticked.ToList(), acted.ToList(), popups.ToList(), ChecklistCollapsed));
 
     // Parts are saved in the order they grew, so a parent always comes before its children.
     public static Garden FromSave(GardenSave save, int? seed = null)
@@ -2825,6 +2828,7 @@ public sealed class Garden
             garden.ticked.AddRange(checklist.Ticked);
             garden.acted.UnionWith(checklist.Acted);
             garden.popups.AddRange(checklist.Popups);
+            garden.ChecklistCollapsed = checklist.Collapsed;
         }
         if (save.Research is { } research)
             (garden.StemsBought, garden.GeneratorsBought, garden.CoreBought) = (research.Stems, research.Generators, research.Core);
@@ -2982,5 +2986,7 @@ public sealed record GardenSave(Layout Layout, double EconomyClock, Capacity Cap
     List<EvolutionSave>? Evolutions = null, HubSave? Hub = null, TutorialStep? Tutorial = null,
     ChecklistSave? Checklist = null);
 
-// The tutorial's checklists (Dec 1): the items ticked (in order), the player's acts, the popups waiting.
-public sealed record ChecklistSave(List<ChecklistItem> Ticked, List<ChecklistItem> Acted, List<ChecklistItem> Popups);
+// The tutorial's checklists (Dec 1): the items ticked (in order), the player's acts, the popups waiting, and whether Next
+// steps is minimized.
+public sealed record ChecklistSave(List<ChecklistItem> Ticked, List<ChecklistItem> Acted, List<ChecklistItem> Popups,
+    bool Collapsed = false);

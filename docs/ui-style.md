@@ -464,8 +464,9 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
   click (not the waiting steps' Forming line); it shows 0.4 s after its target changes.
 - **Tutorial checklist** (Dec 1): rows 4 px apart under the body, each a 14 px tick and the item's name in
   `FontSmall` (`Text`; `TextDim` once done), wrapping at the panel's width; a child indented 16 px. The tick: a 1.5 px
-  `TextFaint` ring while open, an `Accent` disc with an `OnFill` tick once done. On Next steps the Primary button
-  reads Close.
+  `TextFaint` ring while open, an `Accent` disc with an `OnFill` tick once done. Next steps has no button: its header
+  reads "NEXT STEPS", then the count done ("5/16", `FontLabel` `TextDim`) and a 16 px chevron (`TextDim`, `Text` on
+  hover), up to minimize to the header alone, down to open it again (a click on the strip opens it too).
 - **Checklist popup** (Dec 1): as the tutorial's panel (`Accent @ 0.50` border): "COMPLETED" in `FontLabel` `Accent`,
   `EdgeSoft` divider, the item's part icon (16 px, its kind's ink) and name in `FontTitle` `Text`, its text in
   `FontBody` at 260 wide, OK as a Primary button right-aligned. Just above the tutorial's panel (below if no room), or

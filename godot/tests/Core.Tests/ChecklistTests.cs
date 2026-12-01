@@ -110,11 +110,13 @@ public class ChecklistTests
     {
         var (garden, stem) = At(TutorialStep.Wait);
         garden.ActChecklist(ChecklistItem.GardenInfo);
+        garden.ChecklistCollapsed = true;
         garden.GrowBranch(stem, NodeKind.Stem);
         garden.AdvanceTutorial();
         var loaded = Garden.FromSave(garden.ToSave());
         Assert.Equal(garden.Ticked, loaded.Ticked);
         Assert.Equal(garden.Popup, loaded.Popup);
+        Assert.True(loaded.ChecklistCollapsed);
         Assert.Empty(Garden.FromSave(garden.ToSave() with { Checklist = null }).Ticked); // an older save: none
     }
 }
