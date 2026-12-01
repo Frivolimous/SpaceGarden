@@ -9,8 +9,9 @@ namespace SpaceGarden;
 // Tabs across the top: the Journal, the Codex (step 5d) and Evolutions (5c), Stats if player-facing graphs come. The Journal is the
 // garden's moments, newest first, under a heading for each day of its life ("Day 2"), each with the time on that day.
 // The Codex lists the kinds the garden has discovered (only those: a kind is discovered the first time it grows), each
-// with what it does and when it was first found, under Parts, Wild flowers and Fruit. Evolutions lists the garden's
-// evolutions (see RefreshEvolutions). The page scrolls under the wheel.
+// with what it does and when it was first found, under Structure, Flowers, Wildflowers and Fruit. Evolutions lists the
+// garden's evolutions (see RefreshEvolutions). The page scrolls under the wheel, by its bar, or dragged from anywhere on
+// it (Jeremy, Dec 1; see DragScroll).
 public partial class Almanac : FloatingWindow
 {
     const double RefreshSeconds = 1;
@@ -35,8 +36,13 @@ public partial class Almanac : FloatingWindow
     Vector2 size = new(Width, Height);
     float sizeScale = UiStyle.Scale; // the text size its size was set at
 
-    // Being moved or resized: it takes the pointer even off its edge.
-    public override bool Dragging => base.Dragging || resize != null;
+    // Drag to scroll: a press on the page (not its bar) that moves past DragThreshold scrolls it; less is a click.
+    DragScroll pageDrag = new(DragThreshold);
+    static float DragThreshold => UiStyle.Px(6);
+    bool wasDown; // the left button, last frame (polled, as the pointer is)
+
+    // Being moved, resized or its page dragged: it takes the pointer even off its edge.
+    public override bool Dragging => base.Dragging || resize != null || pageDrag.Dragging;
 
     public Almanac() : base("Almanac", "Close the Almanac") { }
 
@@ -45,6 +51,7 @@ public partial class Almanac : FloatingWindow
     {
         size = (size * UiStyle.Scale / sizeScale).Round().Max(MinSize);
         sizeScale = UiStyle.Scale;
+        pageDrag = new DragScroll(DragThreshold);
         shownFor = null;
         codexFor = null;
         evolutionsShown = null;
@@ -165,6 +172,7 @@ public partial class Almanac : FloatingWindow
     {
         base.LetGo();
         resize = null;
+        pageDrag.Release();
     }
 
     // Every frame: follows the pointer while its header or grip is held, keeps it on the screen, and refreshes its
@@ -177,6 +185,7 @@ public partial class Almanac : FloatingWindow
             sizeScale = UiStyle.Scale;
         }
         Place(pointer, screen, size);
+        FollowDrag(pointer);
 
         if (!IsOpen || (refreshTimer -= delta) > 0) return;
         refreshTimer = RefreshSeconds;
@@ -232,7 +241,30 @@ public partial class Almanac : FloatingWindow
         }
     }
 
-    // The Codex: the kinds discovered, under Parts, Wild flowers and Fruit, each in the order first found, as cards two
+    // Drag to scroll: a press that starts on the page (not its bar, the header or the grip) holds it; past the
+    // threshold the page follows the pointer until it's let go.
+    void FollowDrag(Vector2 pointer)
+    {
+        bool down = Input.IsMouseButtonPressed(MouseButton.Left);
+        if (down && !wasDown && IsOpen && Visible && resize == null && !base.Dragging && OnPage(pointer))
+            pageDrag.Press(pointer.Y, scroll.ScrollVertical);
+        else if (!down && pageDrag.Held)
+            pageDrag.Release();
+        wasDown = down;
+        if (pageDrag.Move(pointer.Y) is not float to) return;
+        scroll.ScrollVertical = Mathf.RoundToInt(to);
+        // (At the page's top or foot it stops short: held from there, so turning back moves it at once.)
+        if (Math.Abs(scroll.ScrollVertical - to) > 1) pageDrag.Stopped(pointer.Y, scroll.ScrollVertical);
+    }
+
+    bool OnPage(Vector2 point) =>
+        scroll.GetGlobalRect().HasPoint(point)
+        && !(scroll.GetVScrollBar() is { Visible: true } bar && bar.GetGlobalRect().HasPoint(point));
+
+    // A press on the page that turned into a drag isn't a click (a card's bin, let go over it after a drag).
+    bool DragNotClick() => pageDrag.Dragging;
+
+    // The Codex: the kinds discovered, under Structure, Flowers, Wildflowers and Fruit (NodeSpecs.SectionOf), each in the order first found, as cards two
     // to a row (see EntryCard): its shape and name in its hue, what it does (and a wild flower's quirk), and when it was
     // first found.
     void RefreshCodex(Tracking tracking)
@@ -242,9 +274,9 @@ public partial class Almanac : FloatingWindow
         shownKinds = tracking.Discovered.Count;
         foreach (var child in codex.GetChildren()) child.QueueFree();
         var found = tracking.Discovered.OrderBy(d => d.Value).ThenBy(d => d.Key).Select(d => (Spec: NodeSpecs.All[d.Key], Age: d.Value)).ToList();
-        void Section(string title, Func<NodeSpec, bool> which)
+        void Section(string title, CodexSection section)
         {
-            var kinds = found.Where(f => which(f.Spec)).ToList();
+            var kinds = found.Where(f => NodeSpecs.SectionOf(f.Spec) == section).ToList();
             if (kinds.Count == 0) return;
             codex.AddChild(Heading(title, null, codex.GetChildCount() == 0, 0));
             var grid = Cards();
@@ -254,9 +286,11 @@ public partial class Almanac : FloatingWindow
                     spec.Kind == NodeKind.Core ? "From the start" : $"Found day {Tracking.DayOf(age)}, {Tracking.ClockOf(age)}"));
             codex.AddChild(grid);
         }
-        Section("Parts", s => !s.IsFruit && !s.IsWild);
-        Section("Wildflowers", s => s.IsWild);
-        Section("Fruit", s => s.IsFruit);
+        // (Jeremy, Dec 1: the parts split in two, structure and flowers.)
+        Section("Structure", CodexSection.Structure);
+        Section("Flowers", CodexSection.Flowers);
+        Section("Wildflowers", CodexSection.Wildflowers);
+        Section("Fruit", CodexSection.Fruit);
     }
 
     Tracking? codexFor;
@@ -296,6 +330,7 @@ public partial class Almanac : FloatingWindow
                 delete = new ConfirmButton("", "Delete?",
                     "Take this evolution back: grow a new seedling to choose a different evolution");
                 delete.Confirmed += () => RespecPressed?.Invoke(evolution);
+                delete.Ignore = DragNotClick;
             }
             var card = EntryCard(evolution.Name, NodeSpecs.All[spec.Becomes].Shape, GardenView.Rgb(spec.Rgb),
                 spec.Effect.At(evolution.Level).Text + ".",

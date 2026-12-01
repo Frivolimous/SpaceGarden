@@ -25,6 +25,9 @@ public enum Shape
 // and growth blobs mixed (a Comet Bloom's burst).
 public enum BlobKind { None, Growth, Genes, Buff, All }
 
+// The Almanac Codex's sections, in the page's order (see NodeSpecs.SectionOf).
+public enum CodexSection { Structure, Flowers, Wildflowers, Fruit }
+
 // When a wild flower kind can start to grow wild: from the first wild flower slot, or once its evolution is taken.
 // (Evolution: once its evolution blooms. Unused since Nov 3, every kind is Start; kept for a later kind.)
 public enum WildUnlock { Start, Evolution }
@@ -149,6 +152,14 @@ public static class NodeSpecs
 
     // The wild flower kinds that can grow, in the table's order (not the retired Nebula Bloom).
     public static readonly IReadOnlyList<NodeSpec> Wild = All.Values.Where(s => s.IsWild && !s.Retired).OrderBy(s => s.Kind).ToList();
+
+    // Where the Almanac's Codex lists a kind (Jeremy, Dec 1): the plant's frame (the core, stems, seedlings and the Hub),
+    // the basic flowers (groves, labs, generators), the wildflowers, then fruit.
+    public static CodexSection SectionOf(NodeSpec spec) =>
+        spec.IsFruit ? CodexSection.Fruit
+        : spec.IsWild ? CodexSection.Wildflowers
+        : spec.Kind is NodeKind.Grove or NodeKind.Lab or NodeKind.Generator ? CodexSection.Flowers
+        : CodexSection.Structure;
 
     static Dictionary<NodeKind, NodeSpec> Build()
     {
