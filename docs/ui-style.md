@@ -460,7 +460,8 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
   (as the garden draws it at full power, radius 14) between its title and text. **Arrow** (Dec 1): a straight
   line from the nearest point of the panel to the nearest point round the beckoned thing (its ring, or the frame),
   6 px short at both ends: 2 px Beckon gold on a 4 px `BeckonShade` edge with a 9 px head, the head nudging 4 px in
-  on `MotionBreath`. It steers round nothing: the player moves the panel if it is in the way.
+  on `MotionBreath`. It steers round nothing: the player moves the panel if it is in the way. Only for something to
+  click (not the waiting steps' Forming line); it shows 0.4 s after its target changes.
 - **Tool-gained note:** a `Panel()` (padding 12 / 6) with the text in `FontBodyStrong` `Tool`. The 14 px text with a
   5 px outline goes.
 

@@ -1505,7 +1505,7 @@ public partial class Widget : Node
         tutorialFlash = Math.Max(0, tutorialFlash - (float)delta);
         tutorialPanel.Modulate = UiStyle.Flash(tutorialFlash);
         PlaceTutorial(delta);
-        PointArrow();
+        PointArrow(delta);
     }
 
     TutorialStep? shownStep;
@@ -1564,24 +1564,43 @@ public partial class Widget : Node
     // rings or frames, the thing to click (a part, a bud button, a core menu slot, the pot's button, the build bar's
     // check, a card's Forming line, Research's Buy). None while nothing is beckoned. It doesn't steer round anything: the
     // player moves the panel if it's in the way (Jeremy, Dec 1).
-    void PointArrow()
+    // Only for something to click: none while a step waits for a bud (its part and Forming line are to look at), and of
+    // the frames only Research's Buy (Jeremy, Dec 1). A new target (a new step, or the next thing in one) shows its
+    // arrow only after ArrowSettleSeconds, once what it points at (a toolbar coming up, a window opening, the panel
+    // gliding to its new size) has settled where it will be.
+    void PointArrow(double delta)
     {
         var beckoned = Beckoned(toolbarLayer);
-        if (beckoned is BeckonFrame frame) tutorialArrow.Point(tutorialPanel.GetGlobalRect(), frame.GetGlobalRect(), null);
-        else if (beckoned is { } button) // (a button's ring: a circle round it)
+        if (beckoned is BeckonFrame frame && !research.IsAncestorOf(frame)) beckoned = null;
+        object? target = Garden.Tutorial is TutorialStep.GroveWait or TutorialStep.StemWait ? null
+            : beckoned ?? (object?)(main.View.Beckon is { } part && Garden.Nodes.Contains(part) ? part : null);
+        if (target != arrowTarget) (arrowTarget, arrowWait) = (target, ArrowSettleSeconds);
+        arrowWait = Math.Max(0, arrowWait - delta);
+        if (target == null || arrowWait > 0)
+        {
+            tutorialArrow.Visible = false;
+            return;
+        }
+        var panel = tutorialPanel.GetGlobalRect();
+        if (target is BeckonFrame buy) tutorialArrow.Point(panel, buy.GetGlobalRect(), null);
+        else if (target is Control button) // (a button's ring: a circle round it)
         {
             var rect = button.GetGlobalRect();
-            tutorialArrow.Point(tutorialPanel.GetGlobalRect(), rect, Mathf.Min(rect.Size.X, rect.Size.Y) / 2 + 4);
+            tutorialArrow.Point(panel, rect, Mathf.Min(rect.Size.X, rect.Size.Y) / 2 + 4);
         }
-        else if (main.View.Beckon != null && main.View.BeckonRing is { } ring)
+        else if (target is PlantNode node)
         {
+            var (at, radius) = main.View.RingOf(node);
             var toViewport = main.View.GetGlobalTransformWithCanvas();
-            var c = toViewport * ring.At / Dpi;
-            float r = ring.Radius * toViewport.Scale.X / Dpi;
-            tutorialArrow.Point(tutorialPanel.GetGlobalRect(), new Rect2(c - new Vector2(r, r), new Vector2(r, r) * 2), r + 4);
+            var c = toViewport * at / Dpi;
+            float r = radius * toViewport.Scale.X / Dpi;
+            tutorialArrow.Point(panel, new Rect2(c - new Vector2(r, r), new Vector2(r, r) * 2), r + 4);
         }
-        else tutorialArrow.Visible = false;
     }
+
+    object? arrowTarget;
+    double arrowWait;
+    const double ArrowSettleSeconds = 0.4;
 
     Control? Beckoned(Node under)
     {
