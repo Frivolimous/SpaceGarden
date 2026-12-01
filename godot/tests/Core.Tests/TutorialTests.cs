@@ -77,7 +77,9 @@ public class TutorialTests
         Assert.True(garden.Buy(Track.Stems));
         garden.AdvanceTutorial();
         Assert.Equal(TutorialStep.Done, garden.Tutorial);
-        Assert.True(garden.ActTutorial(TutorialStep.Done));
+        Assert.True(garden.ActTutorial(TutorialStep.Done)); // (no button for it now; the farewell follows)
+        Assert.Equal(TutorialStep.Farewell, garden.Tutorial);
+        Assert.True(garden.ActTutorial(TutorialStep.Farewell)); // its OK
         Assert.Null(garden.Tutorial);
     }
 

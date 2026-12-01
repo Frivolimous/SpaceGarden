@@ -82,9 +82,10 @@ public sealed class Garden
             && global::SpaceGarden.Core.Tutorial.Done(this, step))
             Tutorial = step + 1;
         UpdateChecklist();
-        // Next steps goes once every item on it is ticked (or when the player closes it: see ActTutorial).
-        if (Tutorial == TutorialStep.Done && Checklist.All.Where(e => e.List.HasFlag(ChecklistList.Next)).All(e => ticked.Contains(e.Item)))
-            Tutorial = null;
+        // Next steps gives way to the farewell once every item on it is ticked and the last popup is closed (Jeremy,
+        // Dec 1; its OK ends the tutorial).
+        if (Tutorial == TutorialStep.Done && popups.Count == 0 && Checklist.All.Where(e => e.List.HasFlag(ChecklistList.Next)).All(e => ticked.Contains(e.Item)))
+            Tutorial = TutorialStep.Farewell;
         return Tutorial != was;
     }
 
@@ -116,7 +117,7 @@ public sealed class Garden
     void UpdateChecklist()
     {
         if (!Checklist.Running(Tutorial)) return;
-        var list = Tutorial == TutorialStep.Done ? ChecklistList.Next : ChecklistList.Soft;
+        var list = Tutorial >= TutorialStep.Done ? ChecklistList.Next : ChecklistList.Soft;
         bool more = true;
         while (more)
         {
@@ -138,7 +139,7 @@ public sealed class Garden
     public bool ActTutorial(TutorialStep step)
     {
         if (Tutorial != step || !global::SpaceGarden.Core.Tutorial.ByAct(step)) return false;
-        Tutorial = step == TutorialStep.Done ? null : step + 1;
+        Tutorial = step == TutorialStep.Farewell ? null : step + 1;
         AdvanceTutorial();
         return true;
     }

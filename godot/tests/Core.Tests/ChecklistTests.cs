@@ -91,17 +91,17 @@ public class ChecklistTests
     }
 
     [Fact]
-    public void NextStepsGoesOnceEverythingOnItIsTickedOrWhenClosed()
+    public void NextStepsGivesWayToTheFarewellOnceAllIsTickedAndTheLastPopupClosed()
     {
         var (garden, _) = At(TutorialStep.Done);
-        Assert.True(garden.ActTutorial(TutorialStep.Done)); // closed
-        Assert.Null(garden.Tutorial);
-
-        (garden, _) = At(TutorialStep.Done);
-        var save = garden.ToSave();
         var all = Checklist.All.Where(e => e.List.HasFlag(ChecklistList.Next)).Select(e => e.Item).ToList();
-        garden = Garden.FromSave(save with { Checklist = new ChecklistSave(all, [], []) });
+        garden = Garden.FromSave(garden.ToSave() with { Checklist = new ChecklistSave(all, [], [ChecklistItem.Evolved]) });
         garden.AdvanceTutorial();
+        Assert.Equal(TutorialStep.Done, garden.Tutorial); // the last popup still showing
+        garden.DismissPopup();
+        garden.AdvanceTutorial();
+        Assert.Equal(TutorialStep.Farewell, garden.Tutorial);
+        Assert.True(garden.ActTutorial(TutorialStep.Farewell)); // its OK
         Assert.Null(garden.Tutorial);
     }
 

@@ -1533,6 +1533,7 @@ public partial class Widget : Node
         if (step != shownStep && step is TutorialStep.GroveWait or TutorialStep.StemWait
             && Tutorial.Forming(Garden, Tutorial.Kind(step.Value)!.Value) is { } forming)
             Select(forming);
+        bool farewellNow = step == TutorialStep.Farewell && shownStep == TutorialStep.Done; // (confetti: see below)
         shownStep = step;
         if (step == TutorialStep.Tools && !Building) Garden.ActTutorial(TutorialStep.Tools); // build mode closed
         coreMenu.SetEnabled(Tool.Build, Garden.TutorialAllows(TutorialAction.Build) || Building);
@@ -1551,9 +1552,10 @@ public partial class Widget : Node
         // Next steps (Dec 1): its name in the header, with how many of its items are done and the chevron, no step title
         // or dots and no button; minimized, the header alone.
         bool next = s == TutorialStep.Done, collapsed = next && Garden.ChecklistCollapsed;
-        tutorialContinue.Visible = s is TutorialStep.Welcome or TutorialStep.Core;
+        tutorialContinue.Visible = s is TutorialStep.Welcome or TutorialStep.Core or TutorialStep.Farewell;
+        tutorialContinue.Text = s == TutorialStep.Farewell ? "OK" : "Continue"; // (the farewell's OK ends the tutorial)
         tutorialHeading.Text = next ? "Next steps" : "Getting started";
-        tutorialDots.Visible = !next;
+        tutorialDots.Visible = !next && s != TutorialStep.Farewell;
         tutorialCount.Visible = tutorialChevron.Visible = next;
         if (next)
         {
@@ -1569,6 +1571,8 @@ public partial class Widget : Node
         tutorialFlash = Math.Max(0, tutorialFlash - (float)delta);
         tutorialPanel.Modulate = UiStyle.Flash(tutorialFlash);
         PlaceTutorial(delta);
+        // Next steps done, the farewell: a burst of confetti from the panel (Jeremy, Dec 1).
+        if (farewellNow) toolbarLayer.AddChild(new Confetti(tutorialPanel.GetGlobalRect().GetCenter()));
         PointArrow(delta);
     }
 
@@ -2239,5 +2243,64 @@ public partial class ChecklistChevron : Control
         float d = collapsed ? 1 : -1; // (down to open, up to minimize)
         DrawPolyline([c + new Vector2(-4, -2 * d), c + new Vector2(0, 2 * d), c + new Vector2(4, -2 * d)],
             hover ? UiStyle.Text : UiStyle.TextDim, 1.6f, true);
+    }
+}
+
+// A burst of confetti (Dec 1, the tutorial's farewell): bits in the parts' hues and the accent fly up and out from a
+// point, tumble down and fade over a few seconds, then it goes.
+public partial class Confetti : Control
+{
+    const float Seconds = 3;
+    readonly Vector2 from;
+    readonly (Vector2 At, Vector2 Speed, float Turn, float Spin, Color Colour)[] bits;
+    float age;
+
+    public Confetti(Vector2 from)
+    {
+        this.from = from;
+        MouseFilter = MouseFilterEnum.Ignore;
+        var rng = new Random();
+        Color[] colours = [UiStyle.Accent, GardenView.Rgb(NodeSpecs.All[NodeKind.Stem].Rgb), GardenView.Rgb(NodeSpecs.All[NodeKind.Grove].Rgb),
+            GardenView.Rgb(NodeSpecs.All[NodeKind.Lab].Rgb), GardenView.Rgb(NodeSpecs.All[NodeKind.Generator].Rgb)];
+        bits = new (Vector2, Vector2, float, float, Color)[70];
+        for (int i = 0; i < bits.Length; i++)
+        {
+            float angle = -Mathf.Pi / 2 + (float)(rng.NextDouble() - 0.5) * 2.2f;
+            float speed = 220 + (float)rng.NextDouble() * 260;
+            bits[i] = (from, Vector2.FromAngle(angle) * speed, (float)rng.NextDouble() * Mathf.Tau,
+                (float)(rng.NextDouble() - 0.5) * 12, colours[i % colours.Length]);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        age += dt;
+        if (age >= Seconds)
+        {
+            QueueFree();
+            return;
+        }
+        for (int i = 0; i < bits.Length; i++)
+        {
+            var b = bits[i];
+            b.Speed = b.Speed * (1 - 1.2f * dt) + new Vector2(0, 420) * dt; // (drag, then gravity)
+            b.At += b.Speed * dt;
+            b.Turn += b.Spin * dt;
+            bits[i] = b;
+        }
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        float alpha = Mathf.Clamp((Seconds - age) / 1f, 0, 1);
+        foreach (var b in bits)
+        {
+            var half = new Vector2(4, 2) * UiStyle.Scale;
+            var (sin, cos) = MathF.SinCos(b.Turn);
+            Vector2 R(Vector2 v) => b.At + new Vector2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
+            DrawColoredPolygon([R(-half), R(new(half.X, -half.Y)), R(half), R(new(-half.X, half.Y))], b.Colour with { A = alpha });
+        }
     }
 }

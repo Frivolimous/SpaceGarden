@@ -6,7 +6,7 @@ namespace SpaceGarden.Core;
 // until the lab is planted only the step's own action is open (see Allows). No skip.
 // (Grove, Stem, Lab, Pot, Wait, Research and Done keep their names from the first build, whose saves hold them. A save
 // holds the step by name, so a step can be added anywhere: Core came Dec 1, after the beta testers.)
-public enum TutorialStep { Welcome, Core, Grove, GroveWait, Stem, StemWait, Lab, Pot, Tools, Genes, Wait, Research, Done }
+public enum TutorialStep { Welcome, Core, Grove, GroveWait, Stem, StemWait, Lab, Pot, Tools, Genes, Wait, Research, Done, Farewell }
 
 // What the player tries that a step may hold back.
 public enum TutorialAction { Bud, CancelBud, Prune, Build, Research, Shaping, MoveGarden, Tie }
@@ -42,7 +42,8 @@ public static class Tutorial
         TutorialStep.Pot or TutorialStep.Tools => "Tending mode",
         TutorialStep.Genes or TutorialStep.Wait => "Wait for genes",
         TutorialStep.Research => "Expand your stems",
-        _ => "Next steps", // (Dec 1: was "You're on your own!", now a checklist: see Checklist)
+        TutorialStep.Done => "Next steps", // (Dec 1: was "You're on your own!", now a checklist: see Checklist)
+        _ => "You're on your own!", // Farewell: once every item on Next steps is ticked (Jeremy, Dec 1)
     };
 
     // The step's text. A mark ("{Growth}", "{Genes}") is the UI's to draw: a dot in that blob's colour.
@@ -58,7 +59,8 @@ public static class Tutorial
         TutorialStep.Genes => "Labs send genes {Genes} that are absorbed by the core. When you have enough, you can start upgrading your garden.",
         TutorialStep.Wait => "While waiting for your genes to accumulate, try doing the following steps:", // (Dec 1: above its checklist)
         TutorialStep.Research => "This is how your garden grows!",
-        _ => "You're doing great! Here are some things to explore next:",
+        TutorialStep.Done => "You're doing great! Here are some things to explore next:",
+        _ => "You're on your own from here! Keep growing your garden to discover more incredible things :)",
     };
 
     // The kind of part a step is about (its title's mark, and the bud it asks for), if any.
@@ -75,7 +77,8 @@ public static class Tutorial
 
     // Whether the step waits for the player (Continue, or opening Research) rather than a check on the garden.
     // (Tools: build mode closed.)
-    public static bool ByAct(TutorialStep step) => step is TutorialStep.Welcome or TutorialStep.Core or TutorialStep.Tools or TutorialStep.Genes or TutorialStep.Done;
+    public static bool ByAct(TutorialStep step) => step is TutorialStep.Welcome or TutorialStep.Core or TutorialStep.Tools or TutorialStep.Genes or TutorialStep.Done
+        or TutorialStep.Farewell;
 
     // Whether the step is done in this garden (a step passed by the player never is: see Act).
     public static bool Done(Garden garden, TutorialStep step) => step switch

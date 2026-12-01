@@ -64,7 +64,7 @@ public static class Checklist
             NodeKind.Seedling,
             "Wait for your seedling to power up. Once it reaches full power, your evolution will become permanently active."),
         new(ChecklistItem.Evolved, "Wait for your seedling to evolve", ChecklistItem.Evolution, ChecklistList.Next,
-            NodeKind.Seedling, "You're on your own from here! Keep growing your garden to discover more incredible things :)"),
+            NodeKind.Seedling, "When seedlings evolve, they turn into a wildflower and apply their evolution to your entire garden."),
     ];
 
     public static ChecklistEntry Of(ChecklistItem item) => All.First(e => e.Item == item);
