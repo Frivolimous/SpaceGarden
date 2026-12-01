@@ -199,6 +199,8 @@ public partial class Card : PanelContainer
         heading.LabelSettings.FontColor = UiStyle.KindInk(GardenView.Rgb(spec.Rgb));
         // A wildflower's quirk, under its name: what it trades for its effect.
         if (spec.Wild is { } wild) Note(ref used, wild.Quirk);
+        // A seedling's, the same way: how it blooms (Jeremy, Dec 1).
+        else if (node.IsSeedling) Note(ref used, "Fill your seedling to max power to activate its evolution.");
         Row(ref used, "Power", (Whole(stats.Power), PowerInk(stats.Power, stats.Store)), ($" / {Whole(stats.Store)}", Ink));
         // How fast it can send power on, joined to its Power gen or Drain on one row, the second rate in brackets
         // (ui-style.md 3.2: "Drain (sends) | 1.5/s (36/s)"): on every power maker, and on every part that can have 2
