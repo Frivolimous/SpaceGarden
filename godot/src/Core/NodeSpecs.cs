@@ -228,7 +228,7 @@ public static class NodeSpecs
         {
             Name = "Seedling", Description = "Takes in power, then blooms into its chosen evolution's wildflower.",
             Radius = 11, Mass = 1.5f, Force = 1.5f, MaxLinks = 1, Shape = Shape.Sprout, Rgb = 0xB4F08C,
-            PowerStore = NodeBase.PowerStore, PowerPerSecond = 0, PowerWeight = 1.2f, // (weight: Jeremy, Nov 4, was 1.5)
+            PowerStore = NodeBase.PowerStore, PowerPerSecond = 0, PowerWeight = 1.4f, // (weight: Jeremy, Dec 1, to try; was 1.2 from Nov 4, 1.5 before)
             PowerTransferPerSecond = 0,
         };
         // The Hub (DESIGN.md, The Hub): a stem in its own shade of green, taking no stem slot, that catches gene blobs as
