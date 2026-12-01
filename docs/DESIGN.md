@@ -405,7 +405,7 @@ All three tracks share one gene income, and the stem and generator tracks will p
 
 **Wording, settled in the build (5b):**
 - **The build bar:** a tool not yet gained is greyed, its tooltip saying "Trellis: comes at garden size 15 (now 9: the most stems and flowers it has had, the core too)"; one gained says "Another at garden size 60" while more will come.
-- **A tool gained** is a journal moment, "Trellis gained at garden size 15", "Second Gravity Pot gained at garden size 25", in the tools' moonlight blue. Live, a short note in that blue says it ("… Place it in build mode."); after time away, the away note lists it first among the moments.
+- **A tool gained** is a journal moment, "Garden size 15: Unlocked the Trellis", "Garden size 25: Unlocked the second Gravity Pot" (Jeremy, Dec 1; it was "Trellis gained at garden size 15"), in the tools' moonlight blue. Live, a short note in that blue says it ("Garden size 15: Unlocked the Trellis. Place it in Tending mode."); after time away, the away note lists it first among the moments.
 - **Purchases in the journal:** "Second core link bought" and "Hub bought", in the genes' purple. Stems, generators, wildflower and seedling slots bought aren't moments.
 - **The totals export** swaps `unlocks_reached` for `upgrades_bought`, with `stems_bought`, `generators_bought` and `core_bought`.
 - The garden card's lines are under Information display.

@@ -236,8 +236,8 @@ public class ShapingTests
         Assert.False(garden.CanPlace(ShapingKind.Well));
         GrowTo(40);
         Assert.True(garden.CanPlace(ShapingKind.Well));
-        Assert.Equal(new[] { "Trellis gained at garden size 15", "Second Gravity Pot gained at garden size 25",
-            "Gravity Well gained at garden size 40" },
+        Assert.Equal(new[] { "Garden size 15: Unlocked the Trellis", "Garden size 25: Unlocked the second Gravity Pot",
+            "Garden size 40: Unlocked the Gravity Well" },
             garden.Tracking.Journal.Where(e => e.Kind == JournalKind.Tool).Select(e => e.Text));
 
         // Pruning never takes a tool away: the size is the most the garden has had.

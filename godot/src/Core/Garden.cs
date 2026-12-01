@@ -2271,12 +2271,12 @@ public sealed class Garden
         foreach (var kind in gained) Tracking.Log(JournalKind.Tool, ToolGainedText(kind, Capacity.Of(kind), size));
     }
 
-    // A shaping tool gained, in the journal: "Trellis gained at garden size 15", "Second Gravity Pot gained at garden
-    // size 25".
+    // A shaping tool gained, in the journal (and its note): "Garden size 15: Unlocked the Trellis", "Garden size 25:
+    // Unlocked the second Gravity Pot" (Jeremy, Dec 1; it was "Trellis gained at garden size 15").
     public static string ToolGainedText(ShapingKind kind, int cap, int size)
     {
-        string name = cap > 1 ? $"{Capitalised(Ordinal(cap))} {ToolName(kind)}" : ToolName(kind);
-        return $"{name} gained at garden size {size}";
+        string name = cap > 1 ? $"{Ordinal(cap)} {ToolName(kind)}" : ToolName(kind);
+        return $"Garden size {size}: Unlocked the {name}";
     }
 
     // Whether the balance covers a cost.
