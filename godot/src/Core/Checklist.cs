@@ -30,7 +30,7 @@ public static class Checklist
         new(ChecklistItem.AnotherStem, "Grow another stem", null, ChecklistList.Both, NodeKind.Stem,
             "Stems allow you to grow more flowers."),
         new(ChecklistItem.FourStems, "Grow a total of 4 stems", ChecklistItem.AnotherStem, ChecklistList.Both, NodeKind.Stem,
-            "Accumulate more genes to increase your stem capacity."),
+            "4 stems is your limit. Upgrade your stem capacity by collecting more genes in your core."),
         new(ChecklistItem.ThreeLabs, "Grow a total of 3 labs", ChecklistItem.AnotherStem, ChecklistList.Both, NodeKind.Lab,
             "Labs make genes that let you expand your garden."),
         new(ChecklistItem.Generator, "Grow a generator", ChecklistItem.AnotherStem, ChecklistList.Both, NodeKind.Generator,
