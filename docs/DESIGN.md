@@ -881,7 +881,7 @@ Design layers still to work through:
   | 7 | Tending Mode | the core in a Gravity Pot | the core, Build, the pot's button, the core | other tools, moving the garden, potting any other part, prune |
   | 8 | Tending Mode ("Gardening tools are just used to arrange your garden…") | build mode closed | the build bar's checkmark | as 7 |
   | 9 | Wait for Genes | Expansions opened | the core, Expansions | — |
-  | 10 | Wait for Genes, with the soft checklist (below) | the first stem upgrade affordable, checklist done or not | — | — |
+  | 10 | Wait for Genes ("While waiting for your genes to accumulate, try doing the following steps:", then the soft checklist below) | the first stem upgrade affordable, checklist done or not | — | — |
   | 11 | Research Stems | the first stem upgrade bought | the core, Expansions, the Stems card's Buy | — |
   | 12 | Next steps ("You're doing great! Here are some things to explore next:", with the Next steps checklist) | Close, or every item on it ticked | — | — |
 

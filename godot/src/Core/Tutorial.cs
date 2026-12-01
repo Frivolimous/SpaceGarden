@@ -56,7 +56,7 @@ public static class Tutorial
         TutorialStep.Pot => "While you wait, let's arrange your garden! Open tending mode from the core's menu and set your core in a Gravity Pot.",
         TutorialStep.Tools => "Tending tools are just used to arrange your garden and don't have any other in-game effect. You'll unlock more tools as your garden grows.",
         TutorialStep.Genes => "Labs send genes {Genes} that are absorbed by the core. When you have enough, you can start upgrading your garden.",
-        TutorialStep.Wait => "Explore your options and keep growing your garden while your genes accumulate!",
+        TutorialStep.Wait => "While waiting for your genes to accumulate, try doing the following steps:", // (Dec 1: above its checklist)
         TutorialStep.Research => "This is how your garden grows!",
         _ => "You're doing great! Here are some things to explore next:",
     };
