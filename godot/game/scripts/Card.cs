@@ -199,6 +199,8 @@ public partial class Card : PanelContainer
         heading.LabelSettings.FontColor = UiStyle.KindInk(GardenView.Rgb(spec.Rgb));
         // A wildflower's quirk, under its name: what it trades for its effect.
         if (spec.Wild is { } wild) Note(ref used, wild.Quirk);
+        // A seedling's, the same way: how it blooms (Jeremy, Dec 1).
+        else if (node.IsSeedling) Note(ref used, "Fill your seedling to max power\nto activate its evolution.");
         Row(ref used, "Power", (Whole(stats.Power), PowerInk(stats.Power, stats.Store)), ($" / {Whole(stats.Store)}", Ink));
         // How fast it can send power on, joined to its Power gen or Drain on one row, the second rate in brackets
         // (ui-style.md 3.2: "Drain (sends) | 1.5/s (36/s)"): on every power maker, and on every part that can have 2
@@ -388,13 +390,10 @@ public partial class Card : PanelContainer
 
     static string Of(int cap) => cap == int.MaxValue ? "" : $" / {UiStyle.Num(cap)}";
 
-    // The values' colours (Jeremy, Oct 29; steps since Nov 13). Power: red under a quarter of its max, yellow over its
-    // max, white otherwise. No ramp: the pale pinks in between read as noise.
-    static Color PowerInk(float held, float store)
-    {
-        float ratio = store > 0 ? held / store : 1;
-        return ratio < UiStyle.LowFraction ? LowInk : ratio > 1 ? HighInk : Ink;
-    }
+    // The values' colours (Jeremy, Oct 29). Power: white when full, fading to yellow above it (all yellow at 125%) and
+    // to red below it (all red at UiStyle.LowFraction, 50%, and under). Back to the Oct 29 fades (Jeremy, Dec 1; from
+    // Nov 13 it was a step: red under 25%, yellow over full).
+    static Color PowerInk(float held, float store) => Level(store > 0 ? held / store : 1, UiStyle.LowFraction);
 
     // What the garden makes at full against what it costs at full: yellow as it makes more (all yellow at 125%), red
     // as it makes less (all red at 80%: an overload matters sooner than an emptying store).

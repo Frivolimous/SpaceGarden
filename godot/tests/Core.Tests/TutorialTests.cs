@@ -2,8 +2,8 @@ using System.Numerics;
 
 namespace SpaceGarden.Core.Tests;
 
-// The opening's tutorial (Jeremy's script, Nov 3): welcome, grove, its wait, stem, its wait, lab, Tending Mode (the core
-// in a pot), Research opened, waiting for the first stem upgrade, buying it, then the send-off.
+// The opening's tutorial (Jeremy's script, Nov 3): welcome, the core (Dec 1), grove, its wait, stem, its wait, lab,
+// Tending Mode (the core in a pot), Research opened, waiting for the first stem upgrade, buying it, then the send-off.
 public class TutorialTests
 {
     // A new garden as the game starts one: the core, its first stem, and the tutorial.
@@ -32,6 +32,9 @@ public class TutorialTests
         Assert.Equal(TutorialStep.Welcome, garden.Tutorial);
         Assert.False(garden.AdvanceTutorial()); // the welcome waits for Continue
         Assert.True(garden.ActTutorial(TutorialStep.Welcome));
+        Assert.Equal(TutorialStep.Core, garden.Tutorial); // the core shown, then Continue
+        Assert.False(garden.AdvanceTutorial());
+        Assert.True(garden.ActTutorial(TutorialStep.Core));
         Assert.Equal(TutorialStep.Grove, garden.Tutorial);
 
         Assert.True(garden.SproutFrom(stem, NodeKind.Grove));
@@ -74,7 +77,9 @@ public class TutorialTests
         Assert.True(garden.Buy(Track.Stems));
         garden.AdvanceTutorial();
         Assert.Equal(TutorialStep.Done, garden.Tutorial);
-        Assert.True(garden.ActTutorial(TutorialStep.Done));
+        Assert.True(garden.ActTutorial(TutorialStep.Done)); // (no button for it now; the farewell follows)
+        Assert.Equal(TutorialStep.Farewell, garden.Tutorial);
+        Assert.True(garden.ActTutorial(TutorialStep.Farewell)); // its OK
         Assert.Null(garden.Tutorial);
     }
 
@@ -86,7 +91,7 @@ public class TutorialTests
         Assert.False(Tutorial.Allows(TutorialStep.Grove, TutorialAction.Bud, NodeKind.Lab));
         Assert.False(Tutorial.Allows(TutorialStep.GroveWait, TutorialAction.Bud, NodeKind.Grove));
         Assert.False(Tutorial.Allows(TutorialStep.GroveWait, TutorialAction.CancelBud));
-        foreach (var step in new[] { TutorialStep.Welcome, TutorialStep.Grove, TutorialStep.StemWait, TutorialStep.Lab })
+        foreach (var step in new[] { TutorialStep.Welcome, TutorialStep.Core, TutorialStep.Grove, TutorialStep.StemWait, TutorialStep.Lab })
         {
             Assert.False(Tutorial.Allows(step, TutorialAction.Prune));
             Assert.False(Tutorial.Allows(step, TutorialAction.Build));
@@ -113,6 +118,7 @@ public class TutorialTests
     {
         var (garden, stem) = Opening();
         garden.ActTutorial(TutorialStep.Welcome);
+        garden.ActTutorial(TutorialStep.Core);
         garden.GrowBranch(stem, NodeKind.Grove);
         garden.AdvanceTutorial();
         for (int i = 0; i < 2000; i++)
@@ -129,6 +135,7 @@ public class TutorialTests
     {
         var (garden, _) = Opening();
         garden.ActTutorial(TutorialStep.Welcome);
+        garden.ActTutorial(TutorialStep.Core);
         Assert.Equal(TutorialStep.Grove, Garden.FromSave(garden.ToSave()).Tutorial);
         Assert.Null(Garden.FromSave(garden.ToSave() with { Tutorial = null }).Tutorial);
         Assert.Null(Garden.New(Layout.Radial).Tutorial); // (tests and sims start without one)
@@ -141,6 +148,7 @@ public class TutorialTests
         {
             var (garden, stem) = Opening();
             garden.ActTutorial(TutorialStep.Welcome);
+            garden.ActTutorial(TutorialStep.Core);
             if (!tutorial) garden = Garden.FromSave(garden.ToSave() with { Tutorial = null });
             stem = garden.Nodes[1];
             garden.GrowBranch(stem, NodeKind.Grove); // (not the groveless first grove's speed)
@@ -168,6 +176,7 @@ public class TutorialTests
     public void AStepAndItsWaitShareAPip()
     {
         Assert.Equal(-1, Tutorial.Pip(TutorialStep.Welcome));
+        Assert.Equal(-1, Tutorial.Pip(TutorialStep.Core));
         Assert.Equal(Tutorial.Pip(TutorialStep.Grove), Tutorial.Pip(TutorialStep.GroveWait));
         Assert.Equal(Tutorial.Pip(TutorialStep.Pot), Tutorial.Pip(TutorialStep.Tools));
         Assert.Equal(Tutorial.Pips - 1, Tutorial.Pip(TutorialStep.Research));

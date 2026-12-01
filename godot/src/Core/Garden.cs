@@ -70,17 +70,68 @@ public sealed class Garden
     // wait for the grove, stem and lab it asks for.
     public TutorialStep? Tutorial { get; private set; }
 
-    public void StartTutorial() => Tutorial = TutorialStep.Welcome;
+    public void StartTutorial(TutorialStep at = TutorialStep.Welcome) => Tutorial = at; // (a later step: a dev aid)
 
     // Passes every step the garden has done (not one that waits for the player: see ActTutorial); returns whether the
     // step changed.
     public bool AdvanceTutorial()
     {
         var was = Tutorial;
+        UpdateChecklist(); // (first: the item the step waits for ticks before the step moves on)
         while (Tutorial is { } step && !global::SpaceGarden.Core.Tutorial.ByAct(step)
             && global::SpaceGarden.Core.Tutorial.Done(this, step))
             Tutorial = step + 1;
+        UpdateChecklist();
+        // Next steps gives way to the farewell once every item on it is ticked and the last popup is closed (Jeremy,
+        // Dec 1; its OK ends the tutorial).
+        if (Tutorial == TutorialStep.Done && popups.Count == 0 && Checklist.All.Where(e => e.List.HasFlag(ChecklistList.Next)).All(e => ticked.Contains(e.Item)))
+            Tutorial = TutorialStep.Farewell;
         return Tutorial != was;
+    }
+
+    // The tutorial's checklists (see Checklist): the items ticked, in the order they ticked; the player's acts an item
+    // waits for (the garden info and the Almanac opened, whenever they were); and the popups waiting to be shown.
+    readonly List<ChecklistItem> ticked = [];
+    readonly HashSet<ChecklistItem> acted = [];
+    readonly List<ChecklistItem> popups = [];
+
+    public IReadOnlyList<ChecklistItem> Ticked => ticked;
+
+    // Next steps minimized to its header (the player's choice, kept; Jeremy, Dec 1).
+    public bool ChecklistCollapsed;
+
+    // The popup to show now (the oldest waiting), if any.
+    public ChecklistItem? Popup => popups.Count > 0 ? popups[0] : null;
+
+    // The player closed the popup (OK).
+    public void DismissPopup()
+    {
+        if (popups.Count > 0) popups.RemoveAt(0);
+    }
+
+    // The player did something an item waits for (the garden info or the Almanac opened).
+    public void ActChecklist(ChecklistItem item) => acted.Add(item);
+
+    // Ticks every item done whose parent has ticked (a child just after its parent), each with a popup queuing it:
+    // the soft list's while the tutorial is before Next steps, Next steps' on it.
+    void UpdateChecklist()
+    {
+        if (!Checklist.Running(Tutorial)) return;
+        var list = Tutorial >= TutorialStep.Done ? ChecklistList.Next : ChecklistList.Soft;
+        bool more = true;
+        while (more)
+        {
+            more = false;
+            foreach (var entry in Checklist.All)
+            {
+                if (ticked.Contains(entry.Item) || !entry.List.HasFlag(list)) continue;
+                if (entry.Parent is { } parent && !ticked.Contains(parent)) continue;
+                if (!Checklist.Done(this, entry.Item, acted)) continue;
+                ticked.Add(entry.Item);
+                if (entry.Popup != null) popups.Add(entry.Item);
+                more = true;
+            }
+        }
     }
 
     // The player did what the step waits for (Continue; Research opened): the next step, or after the last, the end.
@@ -88,7 +139,7 @@ public sealed class Garden
     public bool ActTutorial(TutorialStep step)
     {
         if (Tutorial != step || !global::SpaceGarden.Core.Tutorial.ByAct(step)) return false;
-        Tutorial = step == TutorialStep.Done ? null : step + 1;
+        Tutorial = step == TutorialStep.Farewell ? null : step + 1;
         AdvanceTutorial();
         return true;
     }
@@ -2271,12 +2322,12 @@ public sealed class Garden
         foreach (var kind in gained) Tracking.Log(JournalKind.Tool, ToolGainedText(kind, Capacity.Of(kind), size));
     }
 
-    // A shaping tool gained, in the journal: "Trellis gained at garden size 15", "Second Gravity Pot gained at garden
-    // size 25".
+    // A shaping tool gained, in the journal (and its note): "Garden size 15: Unlocked the Trellis", "Garden size 25:
+    // Unlocked the second Gravity Pot" (Jeremy, Dec 1; it was "Trellis gained at garden size 15").
     public static string ToolGainedText(ShapingKind kind, int cap, int size)
     {
-        string name = cap > 1 ? $"{Capitalised(Ordinal(cap))} {ToolName(kind)}" : ToolName(kind);
-        return $"{name} gained at garden size {size}";
+        string name = cap > 1 ? $"{Ordinal(cap)} {ToolName(kind)}" : ToolName(kind);
+        return $"Garden size {size}: Unlocked the {name}";
     }
 
     // Whether the balance covers a cost.
@@ -2757,7 +2808,8 @@ public sealed class Garden
             Nodes.Where(n => n.TiedTo == t).Select(n => n.Id).ToList())).ToList(),
         Tracking.ToSave(), GeneBalance, new ResearchSave(StemsBought, GeneratorsBought, CoreBought), WildUnlocked.ToList(), new(WildCaps),
         Evolved.Select(e => new EvolutionSave(e.Kind, e.Level, e.Target, e.Bloomed, e.BloomedAt, e.ChosenAt)).ToList(),
-        new HubSave(HubPool, HubPoints, HubPointsEarned, HubGenes, new(HubLevels)), Tutorial);
+        new HubSave(HubPool, HubPoints, HubPointsEarned, HubGenes, new(HubLevels)), Tutorial,
+        new ChecklistSave(ticked.ToList(), acted.ToList(), popups.ToList(), ChecklistCollapsed));
 
     // Parts are saved in the order they grew, so a parent always comes before its children.
     public static Garden FromSave(GardenSave save, int? seed = null)
@@ -2772,6 +2824,13 @@ public sealed class Garden
             Tutorial = save.Tutorial,
             loading = true,
         };
+        if (save.Checklist is { } checklist)
+        {
+            garden.ticked.AddRange(checklist.Ticked);
+            garden.acted.UnionWith(checklist.Acted);
+            garden.popups.AddRange(checklist.Popups);
+            garden.ChecklistCollapsed = checklist.Collapsed;
+        }
         if (save.Research is { } research)
             (garden.StemsBought, garden.GeneratorsBought, garden.CoreBought) = (research.Stems, research.Generators, research.Core);
         else garden.ReadOldTrack();
@@ -2880,22 +2939,27 @@ public enum UpgradeKind { Stem, Generator, WildFlower, CoreLink, Seedling, Hub }
 // A track's next upgrade: what it raises and its cost in genes.
 public sealed record Upgrade(Track Track, UpgradeKind Kind, double Cost)
 {
-    // As the Research panel and the garden card name it: "+1 stem", "Hub".
+    // As the Research panel and the garden card name it: "+1 stem", "Hub". The core track's first wildflower and
+    // seedling upgrades unlock them; the later ones raise the limit (Jeremy, Dec 1).
     public string Name => Kind switch
     {
         UpgradeKind.Stem => "+1 stem",
         UpgradeKind.Generator => "+1 generator",
-        UpgradeKind.WildFlower => "+1 wildflower slot",
+        UpgradeKind.WildFlower => FirstOfKind ? "Unlock wildflowers" : "+1 max wildflowers",
         UpgradeKind.CoreLink => "+1 core link",
-        UpgradeKind.Seedling => "+1 seedling slot",
+        UpgradeKind.Seedling => FirstOfKind ? "Unlock seedlings" : "+1 max seedlings",
         _ => "Hub",
     };
 
-    // What it gives, the hint behind the Research panel's (i) (Jeremy's wording for the first three, Oct 30).
+    // Whether it's the first of its kind on its track (the core track's first wildflower or seedling upgrade, which
+    // unlocks them).
+    bool FirstOfKind => Track == Track.Core && Tuning.CoreCosts.First(c => c.Kind == Kind).Cost == Cost;
+
+    // What it gives, the hint behind the Research panel's (i) (Jeremy's wording; stems and generators Dec 1).
     public string Does => Kind switch
     {
-        UpgradeKind.Stem => "Increases the total number of stems.",
-        UpgradeKind.Generator => "Increases the total number of generators.",
+        UpgradeKind.Stem => "Increases the maximum number of stems you can grow.",
+        UpgradeKind.Generator => "Increases the maximum number of generators you can grow.",
         UpgradeKind.WildFlower => "Wildflowers are rare, stronger kinds of flower. Any new bud may grow into one instead if available.",
         UpgradeKind.CoreLink => "Lets one more branch grow straight from the core.",
         UpgradeKind.Seedling => "Each seedling unlocks a single powerful evolution.",
@@ -2920,4 +2984,10 @@ public sealed record NodeSave(int Id, NodeKind Kind, int ParentId, float X, floa
 public sealed record GardenSave(Layout Layout, double EconomyClock, Capacity Capacity, List<NodeSave> Nodes,
     double Genes = 0, List<ShapingSave>? Shaping = null, TrackingSave? Tracking = null, double GeneBalance = 0,
     ResearchSave? Research = null, List<NodeKind>? WildUnlocked = null, Dictionary<NodeKind, int>? WildCaps = null,
-    List<EvolutionSave>? Evolutions = null, HubSave? Hub = null, TutorialStep? Tutorial = null);
+    List<EvolutionSave>? Evolutions = null, HubSave? Hub = null, TutorialStep? Tutorial = null,
+    ChecklistSave? Checklist = null);
+
+// The tutorial's checklists (Dec 1): the items ticked (in order), the player's acts, the popups waiting, and whether Next
+// steps is minimized.
+public sealed record ChecklistSave(List<ChecklistItem> Ticked, List<ChecklistItem> Acted, List<ChecklistItem> Popups,
+    bool Collapsed = false);

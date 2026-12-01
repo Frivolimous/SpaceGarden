@@ -228,7 +228,7 @@ public class TrackingTests
         Assert.Contains(note.Lines, l => l.Contains("new parts grew") && !l.Contains("leaf") && !l.Contains("berr"));
         Assert.Contains(note.Lines, l => l.EndsWith(" fruits grew."));
         Assert.Contains(note.Lines, l => l.EndsWith("genes reached the core."));
-        Assert.Equal("Trellis gained at garden size 15.", note.Lines[3]); // before the firsts
+        Assert.Equal("Garden size 15: Unlocked the Trellis.", note.Lines[3]); // before the firsts
         // (No check on a dip: since transfer follows the fill, Nov 3, this small garden can dip over 6 hours. The dip
         // has a test of its own.)
     }

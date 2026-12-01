@@ -296,8 +296,8 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
   - A state colour applies to the first number only (the gen: red below the drain, yellow above it).
   - Groves and labs share one row too: `Groves, labs | 2, 12`.
 - Only the value takes a state colour, always as a step:
-  - **Power:** the first number is `Danger` below `UiStyle.LowFraction` (0.25, Jeremy's to tune) of max, `Accent`
-    above max, `Text` otherwise. (The Garden card's power gen keeps its own colour against the drain, unchanged.)
+  - **Power:** the first number fades from `Text` at max to all `Danger` at `UiStyle.LowFraction` (0.5) of max and
+    under, and to all `Accent` at 125% of max (Oct 29's fades, back Dec 1). (The Garden card's power gen keeps its own colour against the drain, unchanged.)
   - **Counts against a cap** ("have / max": Stems, Generators, Core links, Wildflowers on the Garden card; Links on
     part cards): the first number is `Room` whenever have < max, `Text` at the cap.
 - **Links** shows (`Links | a / b`) on every part that can have two or more links, whatever it has now: the same
@@ -456,7 +456,22 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
 - **Tutorial:** `Panel()` with the border in `Accent @ 0.50`, the one panel allowed a coloured edge because it asks
   for attention. "GETTING STARTED" in `FontLabel` `Accent`; step dots 5 px, the current one `Accent`, the rest
   `TextFaint`; `EdgeSoft` divider; step title `FontTitle` `Text`; body `FontBody` `Text` at 260 wide; Continue is a
-  Primary button in `Accent`, right-aligned, 10 px above the bottom.
+  Primary button in `Accent`, right-aligned, 10 px above the bottom. The core's step has a small picture of the core
+  (as the garden draws it at full power, radius 14) between its title and text. **Arrow** (Dec 1): a straight
+  line from the nearest point of the panel to the nearest point round the beckoned thing (its ring, or the frame),
+  6 px short at both ends: 2 px Beckon gold on a 4 px `BeckonShade` edge with a 9 px head, the head nudging 4 px in
+  on `MotionBreath`. It steers round nothing: the player moves the panel if it is in the way. Only for something to
+  click (not the waiting steps' Forming line); it shows 0.4 s after its target changes.
+- **Tutorial checklist** (Dec 1): rows 4 px apart under the body, each a 14 px tick and the item's name in
+  `FontSmall` (`Text`; `TextDim` once done), wrapping at the panel's width; a child indented 16 px. The tick: a 1.5 px
+  `TextFaint` ring while open, an `Accent` disc with an `OnFill` tick once done. Next steps has no button: its header
+  reads "NEXT STEPS", then the count done ("5/16", `FontLabel` `TextDim`) and a 16 px chevron (`TextDim`, `Text` on
+  hover), up to minimize to the header alone, down to open it again (a click on the strip opens it too).
+- **Checklist popup** (Dec 1): as the tutorial's panel (`Accent @ 0.50` border): "COMPLETED" in `FontLabel` `Accent`,
+  `EdgeSoft` divider, the item's part icon (16 px, its kind's ink) and name in `FontTitle` `Text`, its text in
+  `FontBody` at 260 wide, OK as a Primary button right-aligned. Just above the tutorial's panel (below if no room), or
+  beside the plant once the tutorial is over; one at a time. Draggable on its own (the move cursor); once dragged it
+  stays where it was left, the next popups too.
 - **Tool-gained note:** a `Panel()` (padding 12 / 6) with the text in `FontBodyStrong` `Tool`. The 14 px text with a
   5 px outline goes.
 

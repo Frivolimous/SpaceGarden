@@ -122,7 +122,8 @@ public partial class Widget : Node
     // waits for it. It sits under where the parts' info panel opens, beside the plant, clear of the toolbars; dragged
     // by hand, it stays where it was left. A new step brightens it for a moment. The next thing to touch is beckoned:
     // a gold ring breathing around a part, a bud button, a menu slot or a shaping tool, or a frame around a card's
-    // Forming line or Research's Buy. What the step holds back is greyed (see Garden.TutorialAllows).
+    // Forming line or Research's Buy, and a gold arrow from the panel points at it (Dec 1: see PointArrow). The core's
+    // step shows a small picture of the core. What the step holds back is greyed (see Garden.TutorialAllows).
     readonly PanelContainer tutorialPanel = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move, Visible = false };
     // (Its insides are made in BuildTutorial, again at a new text size.)
     Label tutorialTitle = null!;
@@ -130,6 +131,17 @@ public partial class Widget : Node
     TutorialMark tutorialMark = null!;
     Button tutorialContinue = null!;
     TutorialDots tutorialDots = null!;
+    TutorialPicture tutorialPicture = null!; // (the core, on its step)
+    readonly TutorialArrow tutorialArrow = new();
+    // Next steps' header (Dec 1): its count of items done and the chevron that minimizes it to the header alone.
+    Label tutorialHeading = null!, tutorialCount = null!;
+    ChecklistChevron tutorialChevron = null!;
+    Control tutorialDivider = null!, tutorialWordsBox = null!, tutorialTitleRow = null!;
+    Vector2? tutorialPressAt; // where a press on the panel began (a click on the minimized strip, not a drag, opens it)
+    VBoxContainer tutorialChecklist = null!; // (the step's checklist: see ShowChecklist)
+    // A checklist item's popup, when it ticks (see ShowPopup): over the windows, one at a time.
+    readonly PanelContainer checkPopup = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move, Visible = false };
+    Vector2? popupGrab, popupAt; // held: where on the popup the pointer took it; and where it was left, once dragged
     const float TutorialFlashSeconds = 1.2f;
     static float TutorialWidth => UiStyle.Px(260);
     static float TutorialGap => UiStyle.Px(8);
@@ -385,12 +397,28 @@ public partial class Widget : Node
         toolbarLayer.AddChild(askPill);
         tutorialPanel.GuiInput += e =>
         {
-            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
-            tutorialGrab = press.Position;
+            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button) return;
+            if (button.Pressed)
+            {
+                tutorialGrab = button.Position;
+                tutorialPressAt = PointerInViewport();
+            }
+            // A click (not a drag) on minimized Next steps opens it again.
+            else if (Garden.Tutorial == TutorialStep.Done && Garden.ChecklistCollapsed && tutorialPressAt is { } at
+                && at.DistanceTo(PointerInViewport()) < 4)
+                Garden.ChecklistCollapsed = false;
             tutorialPanel.AcceptEvent();
         };
         BuildTutorial();
+        toolbarLayer.AddChild(tutorialArrow); // (under the panel, over the windows: it may point into one)
         toolbarLayer.AddChild(tutorialPanel);
+        checkPopup.GuiInput += e =>
+        {
+            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
+            popupGrab = press.Position;
+            checkPopup.AcceptEvent();
+        };
+        toolbarLayer.AddChild(checkPopup);
 
         tray.Icon = TrayIcon();
         tray.Tooltip = $"Space Garden: click to show or hide, right-click for settings. {Hotkey.Name} to wake the garden.";
@@ -434,28 +462,47 @@ public partial class Widget : Node
         tutorialMark = new();
         tutorialContinue = new() { Text = "Continue", FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         tutorialDots = new();
+        tutorialPicture = new();
         var tutorialStyle = UiStyle.Panel();
         tutorialStyle.BorderColor = UiStyle.Accent with { A = 0.50f }; // the one coloured edge: it asks for attention
         tutorialPanel.AddThemeStyleboxOverride("panel", tutorialStyle);
         var tutorialColumn = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         tutorialColumn.AddThemeConstantOverride("separation", UiStyle.Space2);
         var tutorialHeader = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        tutorialHeader.AddChild(UiStyle.SectionLabel(new Label
+        tutorialHeader.AddThemeConstantOverride("separation", UiStyle.Px(6));
+        tutorialHeading = UiStyle.SectionLabel(new Label
         {
             Text = "Getting started", MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-        }, UiStyle.Accent));
+        }, UiStyle.Accent);
+        tutorialHeader.AddChild(tutorialHeading);
         tutorialHeader.AddChild(tutorialDots);
+        tutorialCount = UiStyle.SectionLabel(new Label { MouseFilter = Control.MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center });
+        tutorialHeader.AddChild(tutorialCount);
+        tutorialChevron = new ChecklistChevron();
+        tutorialChevron.Pressed += () =>
+        {
+            Garden.ChecklistCollapsed = !Garden.ChecklistCollapsed;
+            tutorialPanel.Size = Vector2.Zero;
+        };
+        tutorialHeader.AddChild(tutorialChevron);
         tutorialColumn.AddChild(tutorialHeader);
-        tutorialColumn.AddChild(UiStyle.Divider());
+        tutorialDivider = UiStyle.Divider();
+        tutorialColumn.AddChild(tutorialDivider);
         var tutorialWords = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         tutorialWords.AddThemeConstantOverride("separation", UiStyle.Space1);
         var titleRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         titleRow.AddThemeConstantOverride("separation", UiStyle.Px(6));
         titleRow.AddChild(tutorialTitle);
         titleRow.AddChild(tutorialMark);
+        tutorialTitleRow = titleRow;
         tutorialWords.AddChild(titleRow);
+        tutorialWords.AddChild(tutorialPicture);
         tutorialWords.AddChild(tutorialText);
+        tutorialChecklist = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        tutorialChecklist.AddThemeConstantOverride("separation", UiStyle.Space1);
+        tutorialWords.AddChild(tutorialChecklist);
         tutorialColumn.AddChild(tutorialWords);
+        tutorialWordsBox = tutorialWords;
         UiStyle.Style(tutorialContinue, UiStyle.ButtonKind.Primary); // (ui-style.md 3.6: the Accent Primary)
         tutorialContinue.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         tutorialContinue.Pressed += () =>
@@ -467,6 +514,7 @@ public partial class Widget : Node
         tutorialPanel.AddChild(tutorialColumn);
         tutorialPanel.Size = Vector2.Zero;
         shownStep = null; // (its words are set again)
+        checklistShown = null; // (and its checklist)
     }
 
     // The Text size setting (ui-style.md 2.1.1): the theme takes it at once (UiStyle.SetScale), and every surface built
@@ -499,6 +547,7 @@ public partial class Widget : Node
         undo.Restyle();
         StyleAsk();
         BuildTutorial();
+        popupShown = null; // (a popup showing is made again too)
         confirmNew.Restyle();
         if (confirmNew.IsOpen) confirmNew.Open(GetViewport().GetVisibleRect().Size / Dpi);
         foreach (var popup in new[] { menu, ambientMenu, devMenu }) popup.ResetSize(); // (the theme changed under it)
@@ -525,6 +574,7 @@ public partial class Widget : Node
         if (mode == Mode) return;
         bool fromTray = Mode == DisplayMode.Minimised;
         Mode = mode;
+        if (mode == DisplayMode.Ambient) Garden.ActChecklist(ChecklistItem.Ambient); // (Try Ambient mode)
         // (Ambient has a size of its own. Between Active and Ambient it eases in StepMode; into or out of Minimised,
         // unseen, it's set at once.)
         if (mode == DisplayMode.Minimised || fromTray) Rescale(() => modeBlend = mode == DisplayMode.Ambient ? 1 : 0);
@@ -803,6 +853,7 @@ public partial class Widget : Node
         bool inWindow = GetViewport().GetVisibleRect().HasPoint(pointer);
 
         UpdateTutorial(delta);
+        ShowPopup();
 
         // Ambient: every click falls through but on the core, which brightens and is ringed under the pointer (a tap
         // wakes the garden: see _UnhandledInput).
@@ -833,6 +884,7 @@ public partial class Widget : Node
         bool overHub = hubPanel.Catches(pointer / Dpi);
         bool overInfo = info.Visible && info.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overTutorial = tutorialPanel.Visible && tutorialPanel.GetGlobalRect().HasPoint(pointer / Dpi);
+        bool overPopup = checkPopup.Visible && checkPopup.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overNote = main.OverNoteClose(pointer / Dpi) || confirmNew.Catches(pointer / Dpi);
         bool free = inWindow && !overNote && !overToolbar && !overUndo && !overBar && !overMenu && !overAlmanac && !overResearch && !overHub
             && !overInfo && !overTutorial;
@@ -923,10 +975,10 @@ public partial class Widget : Node
         bool catchMouse = pressed || overToolbar || overUndo || overMenu || under != null || overBar || onBackdrop
             || underTool != null || movingTool != null || gardenGrab != null || overAlmanac || almanac.Dragging
             || overResearch || research.Dragging || overHub || hubPanel.Dragging || overInfo || infoGrab != null
-            || overTutorial || tutorialGrab != null || overNote;
+            || overTutorial || tutorialGrab != null || overNote || overPopup || popupGrab != null;
         if (ClickThrough.Supported) ClickThrough.Set(!catchMouse);
         else UpdateRegion(delta);
-        bool active = catchMouse || fading || tutorialPanel.Visible || toolbar.Visible || coreMenu.Visible || evolutionMenu.Visible || Garden.Held != null
+        bool active = catchMouse || fading || tutorialPanel.Visible || checkPopup.Visible || toolbar.Visible || coreMenu.Visible || evolutionMenu.Visible || Garden.Held != null
             || Garden.Speed > SettledSpeed || main.View.Moving;
         activeTime = active ? SettleSeconds : activeTime - delta;
         SetIdle(activeTime <= 0);
@@ -1078,7 +1130,8 @@ public partial class Widget : Node
     // Dev aids for --screenshot runs, once the garden is set up: --inspect (a lab's card, or the core's if it has
     // none), --inspect=core or --inspect=garden; --coremenu opens the core's menu (--coremenu=settings with that
     // slot's name showing); --tap=full or --tap=forming taps a stem with every link taken, or a part forming a bud
-    // (starting a lab bud on a stem if none is), its toolbar staying open, or --tap=seedling a seedling (its evolutions
+    // (starting a lab bud on a stem if none is), or --tap=spot the part the tutorial's step asks you to tap, its toolbar
+    // staying open, or --tap=seedling a seedling (its evolutions
     // open if it waits for its choice, the first one's card showing); --almanac opens the Almanac (--almanac=codex or
     // =evolutions at that page), --research the Research panel (--research=hint with the Stems card's hint showing),
     // --hubpanel the Hub tapped (its card, toolbar and panel);
@@ -1110,6 +1163,9 @@ public partial class Widget : Node
         {
             "full" => Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem && n.Links >= n.MaxLinks && !n.FormingBud),
             "seedling" => Garden.Nodes.FirstOrDefault(n => n.Choosing) ?? Garden.Nodes.FirstOrDefault(n => n.IsSeedling),
+            "spot" => (Garden.Tutorial is { } t && Tutorial.Kind(t) is { } k ? Tutorial.Spot(Garden, k) : null)
+                ?? Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem), // the step's part (a stem still growing in: the first)
+
             "forming" => Garden.Nodes.FirstOrDefault(n => n != Garden.Core && n.FormingBud)
                 ?? Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem && Garden.SproutFrom(n, NodeKind.Lab)),
             _ => null,
@@ -1146,6 +1202,7 @@ public partial class Widget : Node
             devTapped = true;
             OpenHubPanel();
         }
+        if (Value("collapsed") != null) Garden.ChecklistCollapsed = true; // (Next steps minimized)
         if (Value("newgarden") != null) confirmNew.Open(GetViewport().GetVisibleRect().Size / Dpi);
         if (Value("ambient") != null)
         {
@@ -1355,6 +1412,7 @@ public partial class Widget : Node
             case Tool.Info:
                 gardenInfo = !gardenInfo;
                 coreMenu.SetActive(Tool.Info, gardenInfo);
+                if (gardenInfo) Garden.ActChecklist(ChecklistItem.GardenInfo);
                 ShowGardenCard();
                 return;
             case Tool.Build:
@@ -1398,6 +1456,7 @@ public partial class Widget : Node
             almanac.Close();
             return;
         }
+        Garden.ActChecklist(ChecklistItem.Almanac);
         var size = new Vector2(Almanac.Width, Almanac.Height);
         var (anchor, onLeft) = Beside(size, top: size.Y / 2);
         almanac.Open(anchor - new Vector2(onLeft ? size.X : 0, 0));
@@ -1474,12 +1533,14 @@ public partial class Widget : Node
         if (step != shownStep && step is TutorialStep.GroveWait or TutorialStep.StemWait
             && Tutorial.Forming(Garden, Tutorial.Kind(step.Value)!.Value) is { } forming)
             Select(forming);
+        bool farewellNow = step == TutorialStep.Farewell && shownStep == TutorialStep.Done; // (confetti: see below)
         shownStep = step;
         if (step == TutorialStep.Tools && !Building) Garden.ActTutorial(TutorialStep.Tools); // build mode closed
         coreMenu.SetEnabled(Tool.Build, Garden.TutorialAllows(TutorialAction.Build) || Building);
         coreMenu.SetEnabled(Tool.Research, Garden.TutorialAllows(TutorialAction.Research) || research.IsOpen);
         bool shown = step != null && Mode == DisplayMode.Active && main.HiddenReason == null;
         tutorialPanel.Visible = shown;
+        tutorialArrow.Visible = false; // (PointArrow shows it again)
         Beckon(shown ? step : null);
         if (!shown) return;
         var s = step!.Value;
@@ -1488,14 +1549,160 @@ public partial class Widget : Node
             .Replace("{Growth}", $"[color=#{NodeSpecs.All[NodeKind.Grove].Rgb:X6}]●[/color]")
             .Replace("{Genes}", $"[color=#{NodeSpecs.All[NodeKind.Lab].Rgb:X6}]●[/color]");
         tutorialMark.Show(s);
-        tutorialContinue.Visible = s is TutorialStep.Welcome or TutorialStep.Done;
+        // Next steps (Dec 1): its name in the header, with how many of its items are done and the chevron, no step title
+        // or dots and no button; minimized, the header alone.
+        bool next = s == TutorialStep.Done, collapsed = next && Garden.ChecklistCollapsed;
+        tutorialContinue.Visible = s is TutorialStep.Welcome or TutorialStep.Core or TutorialStep.Farewell;
+        tutorialContinue.Text = s == TutorialStep.Farewell ? "OK" : "Continue"; // (the farewell's OK ends the tutorial)
+        tutorialHeading.Text = next ? "Next steps" : "Getting started";
+        tutorialDots.Visible = !next && s != TutorialStep.Farewell;
+        tutorialCount.Visible = tutorialChevron.Visible = next;
+        if (next)
+        {
+            var items = Checklist.All.Where(e => e.List.HasFlag(ChecklistList.Next)).ToList();
+            tutorialCount.Text = $"{items.Count(e => Garden.Ticked.Contains(e.Item))}/{items.Count}";
+            tutorialChevron.Collapsed = collapsed;
+        }
+        tutorialTitleRow.Visible = !next;
+        tutorialDivider.Visible = tutorialWordsBox.Visible = !collapsed;
+        ShowChecklist(s);
+        tutorialPicture.Visible = s == TutorialStep.Core;
         tutorialDots.Set(Tutorial.Pip(s), Tutorial.Pips);
         tutorialFlash = Math.Max(0, tutorialFlash - (float)delta);
         tutorialPanel.Modulate = UiStyle.Flash(tutorialFlash);
         PlaceTutorial(delta);
+        // Next steps done, the farewell: a burst of confetti from the panel (Jeremy, Dec 1).
+        if (farewellNow) toolbarLayer.AddChild(new Confetti(tutorialPanel.GetGlobalRect().GetCenter()));
+        PointArrow(delta);
     }
 
     TutorialStep? shownStep;
+
+    // The step's checklist (see Checklist; Jeremy's plan, Dec 1): on Wait for Genes the soft one, on Next steps its
+    // own, under the step's text. Each item shown (one at the top, or one whose parent has ticked) is a row: a tick
+    // circle, filled in the accent once done, and its name, dim once done, a child indented under its parent.
+    void ShowChecklist(TutorialStep step)
+    {
+        var list = Checklist.ListAt(step);
+        var shown = list is { } l
+            ? Checklist.All.Where(e => e.List.HasFlag(l) && (e.Parent is not { } p || Garden.Ticked.Contains(p))).ToList()
+            : [];
+        var key = (list, shown.Count, Garden.Ticked.Count);
+        tutorialChecklist.Visible = shown.Count > 0;
+        if (key == checklistShown) return;
+        checklistShown = key;
+        foreach (var child in tutorialChecklist.GetChildren())
+        {
+            tutorialChecklist.RemoveChild(child);
+            child.QueueFree();
+        }
+        foreach (var entry in shown)
+        {
+            bool done = Garden.Ticked.Contains(entry.Item);
+            float indent = Checklist.Depth(entry.Item) * UiStyle.Px(16);
+            var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            row.AddThemeConstantOverride("separation", UiStyle.Px(6));
+            if (indent > 0) row.AddChild(new Control { CustomMinimumSize = new Vector2(indent - UiStyle.Px(6), 0), MouseFilter = Control.MouseFilterEnum.Ignore });
+            row.AddChild(new ChecklistTick(done));
+            row.AddChild(new Label
+            {
+                Text = entry.Name,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                CustomMinimumSize = new Vector2(TutorialWidth - indent - UiStyle.Px(20), 0),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                LabelSettings = UiStyle.FontSmall(done ? UiStyle.TextDim : UiStyle.Text),
+            });
+            tutorialChecklist.AddChild(row);
+        }
+        tutorialPanel.Size = Vector2.Zero; // (shrinks or grows to the list)
+    }
+
+    (ChecklistList?, int, int)? checklistShown;
+
+    // A checklist item's popup when it ticks (Jeremy's plan, Dec 1), Active only, one at a time (the garden queues
+    // them): "COMPLETED", the part's icon and the item's name, its text, and OK. It sits just above the tutorial's
+    // panel (below it if there's no room), or beside the plant once the tutorial is over.
+    void ShowPopup()
+    {
+        var item = Mode == DisplayMode.Active && main.HiddenReason == null ? Garden.Popup : null;
+        checkPopup.Visible = item != null;
+        if (item is not { } shown) return;
+        if (shown != popupShown)
+        {
+            popupShown = shown;
+            BuildPopup(Checklist.Of(shown));
+        }
+        var screen = GetViewport().GetVisibleRect().Size / Dpi;
+        var size = checkPopup.GetCombinedMinimumSize();
+        Vector2 at;
+        // Dragged by hand (on its own, the tutorial's panel staying put), it stays where it was left, the next
+        // popups too (Jeremy, Dec 1).
+        if (!Input.IsMouseButtonPressed(MouseButton.Left)) popupGrab = null;
+        if (popupGrab is { } grab)
+        {
+            at = PointerInViewport() / Dpi - grab;
+            popupAt = at;
+        }
+        else if (popupAt is { } left) at = left;
+        else if (tutorialPanel.Visible)
+        {
+            var panel = tutorialPanel.GetGlobalRect();
+            at = new Vector2(panel.Position.X, panel.Position.Y - size.Y - TutorialGap);
+            if (at.Y < 4) at.Y = panel.End.Y + TutorialGap;
+        }
+        else
+        {
+            var (top, onLeft) = Beside(size, top: 60);
+            at = new Vector2(onLeft ? top.X - size.X : top.X, top.Y);
+        }
+        checkPopup.Position = at.Clamp(new Vector2(4, 4), (screen - size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
+        checkPopup.Size = size;
+    }
+
+    ChecklistItem? popupShown;
+
+    void BuildPopup(ChecklistEntry entry)
+    {
+        foreach (var child in checkPopup.GetChildren())
+        {
+            checkPopup.RemoveChild(child);
+            child.QueueFree();
+        }
+        var style = UiStyle.Panel();
+        style.BorderColor = UiStyle.Accent with { A = 0.50f }; // (as the tutorial's panel: it asks for attention)
+        checkPopup.AddThemeStyleboxOverride("panel", style);
+        var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        column.AddThemeConstantOverride("separation", UiStyle.Space2);
+        column.AddChild(UiStyle.SectionLabel(new Label { Text = "Completed", MouseFilter = Control.MouseFilterEnum.Ignore }, UiStyle.Accent));
+        column.AddChild(UiStyle.Divider());
+        var spec = NodeSpecs.All[entry.Icon];
+        var title = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        title.AddThemeConstantOverride("separation", UiStyle.Px(8));
+        title.AddChild(new ShapeIcon(spec.Shape, UiStyle.KindInk(GardenView.Rgb(spec.Rgb))));
+        title.AddChild(new Label
+        {
+            Text = entry.Name,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(TutorialWidth - UiStyle.Px(24), 0),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            LabelSettings = UiStyle.FontTitle(UiStyle.Text),
+        });
+        column.AddChild(title);
+        var text = TutorialRich(UiStyle.SizeBody);
+        text.Text = entry.Popup ?? "";
+        column.AddChild(text);
+        var ok = new Button { Text = "OK", FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+        UiStyle.Style(ok, UiStyle.ButtonKind.Primary);
+        ok.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+        ok.Pressed += () =>
+        {
+            Garden.DismissPopup();
+            popupShown = null;
+        };
+        column.AddChild(ok);
+        checkPopup.AddChild(column);
+        checkPopup.Size = Vector2.Zero;
+    }
 
     static RichTextLabel TutorialRich(int size)
     {
@@ -1546,6 +1753,71 @@ public partial class Widget : Node
         tutorialPanel.Size = size;
     }
 
+    // The tutorial's arrow (Dec 1, after the beta testers: one looked a long while for where to grow the grove): a
+    // straight line from the nearest point of the panel to the nearest point round the one thing the step's beckon
+    // rings or frames, the thing to click (a part, a bud button, a core menu slot, the pot's button, the build bar's
+    // check, a card's Forming line, Research's Buy). None while nothing is beckoned. It doesn't steer round anything: the
+    // player moves the panel if it's in the way (Jeremy, Dec 1).
+    // Only for something to click: none while a step waits for a bud (its part and Forming line are to look at), and of
+    // the frames only Research's Buy (Jeremy, Dec 1). A new target (a new step, or the next thing in one) shows its
+    // arrow only after ArrowSettleSeconds, once what it points at (a toolbar coming up, a window opening, the panel
+    // gliding to its new size) has settled where it will be.
+    void PointArrow(double delta)
+    {
+        var beckoned = Beckoned(toolbarLayer);
+        if (beckoned is BeckonFrame frame && !research.IsAncestorOf(frame)) beckoned = null;
+        // (Tending Mode, the core held: the empty pot it's to be dropped in. Jeremy, Dec 1.)
+        var pot = Garden.Tutorial == TutorialStep.Pot && Garden.Held == Garden.Core
+            ? Garden.Shaping.FirstOrDefault(t => t.Kind == ShapingKind.Pot && Garden.Potted(t) == null) : null;
+        object? target = Garden.Tutorial is TutorialStep.GroveWait or TutorialStep.StemWait ? null
+            : pot ?? beckoned ?? (object?)(main.View.Beckon is { } part && Garden.Nodes.Contains(part) ? part : null);
+        if (target != arrowTarget) (arrowTarget, arrowWait) = (target, ArrowSettleSeconds);
+        arrowWait = Math.Max(0, arrowWait - delta);
+        if (target == null || arrowWait > 0)
+        {
+            tutorialArrow.Visible = false;
+            return;
+        }
+        var panel = tutorialPanel.GetGlobalRect();
+        if (target is BeckonFrame buy) tutorialArrow.Point(panel, buy.GetGlobalRect(), null);
+        else if (target is Control button) // (a button's ring: a circle round it)
+        {
+            var rect = button.GetGlobalRect();
+            tutorialArrow.Point(panel, rect, Mathf.Min(rect.Size.X, rect.Size.Y) / 2 + 4);
+        }
+        else if (target is ShapingTool empty)
+        {
+            var toViewport = main.View.GetGlobalTransformWithCanvas();
+            var c = toViewport * GardenView.V(empty.Position) / Dpi;
+            float r = (ShapingTool.EmptyPot + ShapingTool.PotRim + ShapingTool.PotGap) * toViewport.Scale.X / Dpi;
+            tutorialArrow.Point(panel, new Rect2(c - new Vector2(r, r), new Vector2(r, r) * 2), r + 4);
+        }
+        else if (target is PlantNode node)
+        {
+            var (at, radius) = main.View.RingOf(node);
+            var toViewport = main.View.GetGlobalTransformWithCanvas();
+            var c = toViewport * at / Dpi;
+            float r = radius * toViewport.Scale.X / Dpi;
+            tutorialArrow.Point(panel, new Rect2(c - new Vector2(r, r), new Vector2(r, r) * 2), r + 4);
+        }
+    }
+
+    object? arrowTarget;
+    double arrowWait;
+    const double ArrowSettleSeconds = 0.4;
+
+    Control? Beckoned(Node under)
+    {
+        foreach (var child in under.GetChildren())
+        {
+            if (child == tutorialPanel || child is CanvasItem { Visible: false }) continue;
+            if (child is ToolButton { Beckon: true } button) return button;
+            if (child is BeckonFrame frame) return frame;
+            if (Beckoned(child) is { } found) return found;
+        }
+        return null;
+    }
+
     // The next thing to touch for the step (Jeremy's script): for a bud, the part to grow it on, then its bud button
     // once the part's toolbar is up; waiting for one, its part (then its card's Forming line, once it's selected); in
     // Tending Mode, the core, Build, the pot, then the core to drop it on; for Research, the core, its slot, then the
@@ -1578,6 +1850,9 @@ public partial class Widget : Node
                     if (selected == growing && partCard.Visible) forming = true;
                     else part = growing;
                 }
+                break;
+            case TutorialStep.Core:
+                part = Garden.Core;
                 break;
             case TutorialStep.Pot:
                 if (!Building) Open(Tool.Build);
@@ -1812,5 +2087,220 @@ public partial class TutorialMark : Control
         var points = GardenView.UnitPolygon(spec.Shape);
         for (int i = 0; i < points.Length; i++) points[i] = c + points[i].Rotated(-Mathf.Pi / 2) * 7;
         DrawColoredPolygon(points, GardenView.Rgb(spec.Rgb));
+    }
+}
+
+// The tutorial's picture of the core, on its step (Dec 1): the core as the garden draws it at full power, small,
+// between the step's title and its text.
+public partial class TutorialPicture : Control
+{
+    public TutorialPicture()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        CustomMinimumSize = new Vector2(0, UiStyle.Px(44));
+    }
+
+    public override void _Draw()
+    {
+        var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
+        GardenView.DrawPicture(this, c, NodeSpecs.All[NodeKind.Core], 14);
+    }
+}
+
+// The tutorial's arrow (Dec 1): a straight line from the nearest point of the panel to the nearest point round the
+// thing to click (its ring, or the frame's edge), a gap short at both ends, in the beckon's gold on its soft dark edge,
+// its head nudging towards the target in the beckon's breath.
+public partial class TutorialArrow : Control
+{
+    Vector2 from, to;
+    const float Gap = 6; // between the arrow's ends and the panel or the target's ring
+
+    public TutorialArrow()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        Visible = false;
+    }
+
+    // From the panel (its rect) to the target: a circle of this radius round the rect's centre, or the rect itself
+    // (no radius). In the layer's units.
+    public void Point(Rect2 panel, Rect2 target, float? radius)
+    {
+        var centre = target.GetCenter();
+        var start = Nearest(panel, centre);
+        Vector2 end;
+        if (radius is { } r)
+        {
+            var away = start - centre;
+            end = centre + (away.Length() > 0.01f ? away.Normalized() : Vector2.Up) * (r + Gap);
+        }
+        else end = Nearest(target.Grow(Gap), start);
+        var dir = end - start;
+        if (dir.Length() < 24 || panel.Intersects(target))
+        {
+            Visible = false;
+            return;
+        }
+        from = start + dir.Normalized() * Gap;
+        to = end;
+        Visible = true;
+        QueueRedraw();
+    }
+
+    // The point of a rect nearest a point (itself, inside).
+    static Vector2 Nearest(Rect2 rect, Vector2 point) => point.Clamp(rect.Position, rect.End);
+
+    public override void _Process(double delta)
+    {
+        if (Visible) QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        float beat = 0.5f + 0.5f * Mathf.Sin((float)Time.GetTicksMsec() / 1000 * Mathf.Tau / ToolButton.BeckonSeconds);
+        var dir = (to - from).Normalized();
+        var tip = to - dir * 4 * (1 - beat); // (nudging in as the rings swell)
+        float head = UiStyle.Px(9);
+        var side = new Vector2(-dir.Y, dir.X) * head * 0.55f;
+        var back = tip - dir * head;
+        var head3 = new[] { tip, back + side, back - side };
+        // The soft dark edge first, so it shows over a light window as well as a dark one.
+        DrawLine(from, back, UiStyle.BeckonShade, 4, true);
+        DrawColoredPolygon(head3.Select(p => p + (p - (tip + back) / 2).Normalized() * 1.5f).ToArray(), UiStyle.BeckonShade);
+        DrawLine(from, back + dir, ToolButton.BeckonGold, 2, true);
+        DrawColoredPolygon(head3, ToolButton.BeckonGold);
+    }
+}
+
+// A checklist item's tick (Dec 1): a faint ring while it's open, a filled accent disc with a dark tick once done.
+public partial class ChecklistTick : Control
+{
+    readonly bool done;
+
+    public ChecklistTick(bool done)
+    {
+        this.done = done;
+        MouseFilter = MouseFilterEnum.Ignore;
+        CustomMinimumSize = new Vector2(UiStyle.Px(14), UiStyle.Px(14));
+        SizeFlagsVertical = SizeFlags.ShrinkBegin;
+    }
+
+    public override void _Draw()
+    {
+        var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
+        if (!done)
+        {
+            DrawArc(c, 5.5f, 0, Mathf.Tau, 24, UiStyle.TextFaint, 1.5f, true);
+            return;
+        }
+        DrawCircle(c, 6.5f, UiStyle.Accent, true, -1, true);
+        DrawPolyline([c + new Vector2(-3.2f, 0.2f), c + new Vector2(-1, 2.6f), c + new Vector2(3.4f, -2.4f)], UiStyle.OnFill, 1.6f, true);
+    }
+}
+
+// Next steps' minimize chevron (Dec 1): pointing up while the list shows (minimize), down while it's minimized
+// (open), in TextDim, Text under the pointer.
+public partial class ChecklistChevron : Control
+{
+    public event Action? Pressed;
+    bool collapsed, hover;
+
+    public bool Collapsed
+    {
+        get => collapsed;
+        set
+        {
+            if (value == collapsed) return;
+            collapsed = value;
+            TooltipText = collapsed ? "Show the list" : "Minimize";
+            QueueRedraw();
+        }
+    }
+
+    public ChecklistChevron()
+    {
+        MouseFilter = MouseFilterEnum.Stop;
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        CustomMinimumSize = new Vector2(UiStyle.Px(16), UiStyle.Px(16));
+        SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        TooltipText = "Minimize";
+        MouseEntered += () => { hover = true; QueueRedraw(); };
+        MouseExited += () => { hover = false; QueueRedraw(); };
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
+        Pressed?.Invoke();
+        AcceptEvent();
+    }
+
+    public override void _Draw()
+    {
+        var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
+        float d = collapsed ? 1 : -1; // (down to open, up to minimize)
+        DrawPolyline([c + new Vector2(-4, -2 * d), c + new Vector2(0, 2 * d), c + new Vector2(4, -2 * d)],
+            hover ? UiStyle.Text : UiStyle.TextDim, 1.6f, true);
+    }
+}
+
+// A burst of confetti (Dec 1, the tutorial's farewell): bits in the parts' hues and the accent fly up and out from a
+// point, tumble down and fade over a few seconds, then it goes.
+public partial class Confetti : Control
+{
+    const float Seconds = 3;
+    readonly Vector2 from;
+    readonly (Vector2 At, Vector2 Speed, float Turn, float Spin, Color Colour)[] bits;
+    float age;
+
+    public Confetti(Vector2 from)
+    {
+        this.from = from;
+        MouseFilter = MouseFilterEnum.Ignore;
+        var rng = new Random();
+        Color[] colours = [UiStyle.Accent, GardenView.Rgb(NodeSpecs.All[NodeKind.Stem].Rgb), GardenView.Rgb(NodeSpecs.All[NodeKind.Grove].Rgb),
+            GardenView.Rgb(NodeSpecs.All[NodeKind.Lab].Rgb), GardenView.Rgb(NodeSpecs.All[NodeKind.Generator].Rgb)];
+        bits = new (Vector2, Vector2, float, float, Color)[70];
+        for (int i = 0; i < bits.Length; i++)
+        {
+            float angle = -Mathf.Pi / 2 + (float)(rng.NextDouble() - 0.5) * 2.2f;
+            float speed = 220 + (float)rng.NextDouble() * 260;
+            bits[i] = (from, Vector2.FromAngle(angle) * speed, (float)rng.NextDouble() * Mathf.Tau,
+                (float)(rng.NextDouble() - 0.5) * 12, colours[i % colours.Length]);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        age += dt;
+        if (age >= Seconds)
+        {
+            QueueFree();
+            return;
+        }
+        for (int i = 0; i < bits.Length; i++)
+        {
+            var b = bits[i];
+            b.Speed = b.Speed * (1 - 1.2f * dt) + new Vector2(0, 420) * dt; // (drag, then gravity)
+            b.At += b.Speed * dt;
+            b.Turn += b.Spin * dt;
+            bits[i] = b;
+        }
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        float alpha = Mathf.Clamp((Seconds - age) / 1f, 0, 1);
+        foreach (var b in bits)
+        {
+            var half = new Vector2(4, 2) * UiStyle.Scale;
+            var (sin, cos) = MathF.SinCos(b.Turn);
+            Vector2 R(Vector2 v) => b.At + new Vector2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
+            DrawColoredPolygon([R(-half), R(new(half.X, -half.Y)), R(half), R(new(-half.X, half.Y))], b.Colour with { A = alpha });
+        }
     }
 }
