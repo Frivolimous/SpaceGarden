@@ -457,10 +457,10 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
   for attention. "GETTING STARTED" in `FontLabel` `Accent`; step dots 5 px, the current one `Accent`, the rest
   `TextFaint`; `EdgeSoft` divider; step title `FontTitle` `Text`; body `FontBody` `Text` at 260 wide; Continue is a
   Primary button in `Accent`, right-aligned, 10 px above the bottom. The core's step has a small picture of the core
-  (as the garden draws it at full power, radius 14) between its title and text. **Arrow** (Dec 1): from the panel's
-  edge to the beckoned thing, a 2 px Beckon-gold quadratic curve on a 4 px `BeckonShade` edge with a 9 px head, the
-  head nudging 4 px in on `MotionBreath`. It stops 10 px short of the target and keeps 8 px off the core, open cards
-  and windows, and every other button: the shortest way that crosses none of them.
+  (as the garden draws it at full power, radius 14) between its title and text. **Arrow** (Dec 1): a straight
+  line from the nearest point of the panel to the nearest point round the beckoned thing (its ring, or the frame),
+  6 px short at both ends: 2 px Beckon gold on a 4 px `BeckonShade` edge with a 9 px head, the head nudging 4 px in
+  on `MotionBreath`. It steers round nothing: the player moves the panel if it is in the way.
 - **Tool-gained note:** a `Panel()` (padding 12 / 6) with the text in `FontBodyStrong` `Tool`. The 14 px text with a
   5 px outline goes.
 

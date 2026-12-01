@@ -393,7 +393,7 @@ public partial class Widget : Node
             tutorialPanel.AcceptEvent();
         };
         BuildTutorial();
-        toolbarLayer.AddChild(tutorialArrow); // (under the panel, over the windows: it may point into one, and keeps off the rest)
+        toolbarLayer.AddChild(tutorialArrow); // (under the panel, over the windows: it may point into one)
         toolbarLayer.AddChild(tutorialPanel);
 
         tray.Icon = TrayIcon();
@@ -1559,49 +1559,28 @@ public partial class Widget : Node
         tutorialPanel.Size = size;
     }
 
-    // The tutorial's arrow (Dec 1, after the beta testers: one looked a long while for where to grow the grove): from
-    // the panel to the one thing the step's beckon rings or frames, the thing to click (a part, a bud button, a core
-    // menu slot, the pot's button, the build bar's check, a card's Forming line, Research's Buy). None while nothing is
-    // beckoned. It keeps off the core (unless it points at it), the open cards and windows (but the one it points
-    // into) and every other button showing, so it never seems to point at anything else or runs across words (see
-    // TutorialArrow).
+    // The tutorial's arrow (Dec 1, after the beta testers: one looked a long while for where to grow the grove): a
+    // straight line from the nearest point of the panel to the nearest point round the one thing the step's beckon
+    // rings or frames, the thing to click (a part, a bud button, a core menu slot, the pot's button, the build bar's
+    // check, a card's Forming line, Research's Buy). None while nothing is beckoned. It doesn't steer round anything: the
+    // player moves the panel if it's in the way (Jeremy, Dec 1).
     void PointArrow()
     {
         var beckoned = Beckoned(toolbarLayer);
-        var target = beckoned?.GetGlobalRect() ?? RingedRect();
-        tutorialArrow.Visible = target != null;
-        if (target is not { } rect) return;
-        var toViewport = main.View.GetGlobalTransformWithCanvas();
-        var core = toViewport * GardenView.V(Garden.Core.Position) / Dpi;
-        float coreRadius = Garden.Core.Spec.Radius * 1.2f * toViewport.Scale.X / Dpi;
-        var inTheWay = new List<Rect2>();
-        if (!rect.HasPoint(core)) inTheWay.Add(new Rect2(core - new Vector2(coreRadius, coreRadius), new Vector2(coreRadius, coreRadius) * 2));
-        foreach (var window in new Control[] { info, research, almanac, hubPanel })
-            if (window.Visible && window.GetGlobalRect() is var r && !r.Encloses(rect)) inTheWay.Add(r);
-        AddButtons(toolbarLayer, beckoned, inTheWay);
-        tutorialArrow.Point(tutorialPanel.GetGlobalRect(), rect, inTheWay);
-    }
-
-    // The part ringed in the garden (the square round its ring), in the windows' layer's units, if one is.
-    Rect2? RingedRect()
-    {
-        if (main.View.Beckon == null || main.View.BeckonRing is not { } ring) return null;
-        var toViewport = main.View.GetGlobalTransformWithCanvas();
-        var c = toViewport * ring.At / Dpi;
-        float r = ring.Radius * toViewport.Scale.X / Dpi;
-        return new Rect2(c - new Vector2(r, r), new Vector2(r, r) * 2);
-    }
-
-    // Every button showing but the beckoned one (and those holding it: a Buy and its frame).
-    void AddButtons(Node under, Control? beckoned, List<Rect2> into)
-    {
-        foreach (var child in under.GetChildren())
+        if (beckoned is BeckonFrame frame) tutorialArrow.Point(tutorialPanel.GetGlobalRect(), frame.GetGlobalRect(), null);
+        else if (beckoned is { } button) // (a button's ring: a circle round it)
         {
-            if (child == tutorialPanel || child == tutorialArrow || child is CanvasItem { Visible: false }) continue;
-            if (child is ToolButton or BaseButton && child != beckoned && (beckoned == null || !((Node)child).IsAncestorOf(beckoned)))
-                into.Add(((Control)child).GetGlobalRect());
-            AddButtons(child, beckoned, into);
+            var rect = button.GetGlobalRect();
+            tutorialArrow.Point(tutorialPanel.GetGlobalRect(), rect, Mathf.Min(rect.Size.X, rect.Size.Y) / 2 + 4);
         }
+        else if (main.View.Beckon != null && main.View.BeckonRing is { } ring)
+        {
+            var toViewport = main.View.GetGlobalTransformWithCanvas();
+            var c = toViewport * ring.At / Dpi;
+            float r = ring.Radius * toViewport.Scale.X / Dpi;
+            tutorialArrow.Point(tutorialPanel.GetGlobalRect(), new Rect2(c - new Vector2(r, r), new Vector2(r, r) * 2), r + 4);
+        }
+        else tutorialArrow.Visible = false;
     }
 
     Control? Beckoned(Node under)
@@ -1906,16 +1885,12 @@ public partial class TutorialPicture : Control
     }
 }
 
-// The tutorial's arrow (Dec 1): from the panel's edge to the thing to click, stopping short of its beckon ring, in
-// the beckon's gold on its soft dark edge, its head nudging towards the target in the beckon's breath. It takes the
-// shortest way that crosses nothing in the way (the core, when it points at something else, any open card or window,
-// every other button): straight, bowed to either side, round a corner either way, or coming in from one of eight
-// sides, from the panel's middle or a point on its edge; failing all, the one crossing least. It keeps its way while
-// that stays about as good, so it doesn't flicker between two as the plant moves.
+// The tutorial's arrow (Dec 1): a straight line from the nearest point of the panel to the nearest point round the
+// thing to click (its ring, or the frame's edge), a gap short at both ends, in the beckon's gold on its soft dark edge,
+// its head nudging towards the target in the beckon's breath.
 public partial class TutorialArrow : Control
 {
-    Vector2 from, bend, to;
-    (int Start, int Bend) lastWay = (-1, -1);
+    Vector2 from, to;
     const float Gap = 6; // between the arrow's ends and the panel or the target's ring
 
     public TutorialArrow()
@@ -1924,77 +1899,33 @@ public partial class TutorialArrow : Control
         Visible = false;
     }
 
-    // From the panel (its rect) to the target (the rect its beckon rings or frames), keeping off what's in the way,
-    // all in the layer's units.
-    public void Point(Rect2 panel, Rect2 target, IReadOnlyList<Rect2> inTheWay)
+    // From the panel (its rect) to the target: a circle of this radius round the rect's centre, or the rect itself
+    // (no radius). In the layer's units.
+    public void Point(Rect2 panel, Rect2 target, float? radius)
     {
-        var start = panel.GetCenter();
-        var end = target.GetCenter();
-        if (panel.Grow(Gap).Intersects(target) || start.DistanceTo(end) < 1)
+        var centre = target.GetCenter();
+        var start = Nearest(panel, centre);
+        Vector2 end;
+        if (radius is { } r)
+        {
+            var away = start - centre;
+            end = centre + (away.Length() > 0.01f ? away.Normalized() : Vector2.Up) * (r + Gap);
+        }
+        else end = Nearest(target.Grow(Gap), start);
+        var dir = end - start;
+        if (dir.Length() < 24 || panel.Intersects(target))
         {
             Visible = false;
             return;
         }
-        // From the panel's middle first (the arrow leaving wherever it points), then from points round its edge.
-        float inset = UiStyle.Px(16);
-        var (left, top, right, bottom) = (panel.Position.X, panel.Position.Y, panel.End.X, panel.End.Y);
-        Vector2?[] starts = [null, new(left, start.Y), new(right, start.Y), new(start.X, top), new(start.X, bottom),
-            new(left + inset, top), new(right - inset, top), new(left + inset, bottom), new(right - inset, bottom)];
-        (Vector2 From, Vector2 Bend, Vector2 To)? best = null;
-        float lowest = float.MaxValue; // (each crossing counts as a long way round)
-        (int, int) chosen = (-1, -1);
-        for (int e = 0; e < starts.Length; e++)
-        {
-            var edge = starts[e];
-            var s = edge ?? start;
-            var normal = (end - s).Orthogonal().Normalized() * s.DistanceTo(end) * 0.5f;
-            var middle = (s + end) / 2;
-            // Straight (its bend set between its ends below), bowed either way, round a corner either way, or coming in
-            // to the target from one of eight sides.
-            float near = Mathf.Max(UiStyle.Px(60), target.Size.Length());
-            var bends = new List<Vector2> { middle, middle + normal, middle - normal, new(end.X, s.Y), new(s.X, end.Y) };
-            for (int a = 0; a < 8; a++) bends.Add(end + Vector2.FromAngle(a * Mathf.Pi / 4) * near);
-            for (int k = 0; k < bends.Count; k++)
-            {
-                var b = bends[k];
-                if (k > 0 && (panel.HasPoint(b) || target.Grow(Gap).HasPoint(b))) continue; // (a straight one's is set below)
-                var leave = (b - s).Normalized();
-                var arrive = (end - b).Normalized();
-                if (leave == Vector2.Zero || arrive == Vector2.Zero) continue;
-                var f = s + leave * ((edge == null ? Reach(panel, leave) : 0) + Gap);
-                var t = end - arrive * (Reach(target, -arrive) + Gap + 4);
-                if (f.DistanceTo(t) < 16 || (t - f).Dot(end - start) <= 0) continue;
-                if (k == 0) b = (f + t) / 2; // (a short arrow's ends can pass the middle of the whole way)
-                int crossed = 0;
-                float length = 0;
-                for (int i = 0; i <= 24; i++)
-                {
-                    var p = Along(f, b, t, i / 24f);
-                    if (i > 0) length += p.DistanceTo(Along(f, b, t, (i - 1) / 24f));
-                    foreach (var r in inTheWay) if (r.Grow(8).HasPoint(p)) crossed++;
-                    if (panel.HasPoint(p)) crossed++; // (back over its own panel)
-                }
-                float score = (length + crossed * 10000) * (lastWay == (e, k) ? 0.8f : 1); // (it keeps its way, so it never flickers)
-                if (score >= lowest) continue;
-                (best, lowest, chosen) = ((f, b, t), score, (e, k));
-            }
-        }
-        Visible = best != null;
-        lastWay = chosen;
-        if (best is { } way) (from, bend, to) = way;
+        from = start + dir.Normalized() * Gap;
+        to = end;
+        Visible = true;
         QueueRedraw();
     }
 
-    static Vector2 Along(Vector2 a, Vector2 b, Vector2 c, float u) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * b + u * u * c;
-
-    // How far from a rect's centre its edge is along a direction.
-    static float Reach(Rect2 rect, Vector2 dir)
-    {
-        var half = rect.Size / 2;
-        float x = Mathf.Abs(dir.X) < 1e-4f ? float.MaxValue : half.X / Mathf.Abs(dir.X);
-        float y = Mathf.Abs(dir.Y) < 1e-4f ? float.MaxValue : half.Y / Mathf.Abs(dir.Y);
-        return Mathf.Min(x, y);
-    }
+    // The point of a rect nearest a point (itself, inside).
+    static Vector2 Nearest(Rect2 rect, Vector2 point) => point.Clamp(rect.Position, rect.End);
 
     public override void _Process(double delta)
     {
@@ -2004,20 +1935,16 @@ public partial class TutorialArrow : Control
     public override void _Draw()
     {
         float beat = 0.5f + 0.5f * Mathf.Sin((float)Time.GetTicksMsec() / 1000 * Mathf.Tau / ToolButton.BeckonSeconds);
-        var dir = (to - bend).Normalized();
+        var dir = (to - from).Normalized();
         var tip = to - dir * 4 * (1 - beat); // (nudging in as the rings swell)
         float head = UiStyle.Px(9);
         var side = new Vector2(-dir.Y, dir.X) * head * 0.55f;
         var back = tip - dir * head;
         var head3 = new[] { tip, back + side, back - side };
-        // The shaft: from the panel through the bend to the head's back.
-        var shaft = new Vector2[17];
-        for (int i = 0; i < shaft.Length; i++) shaft[i] = Along(from, bend, back, (float)i / (shaft.Length - 1));
         // The soft dark edge first, so it shows over a light window as well as a dark one.
-        DrawPolyline(shaft, UiStyle.BeckonShade, 4, true);
+        DrawLine(from, back, UiStyle.BeckonShade, 4, true);
         DrawColoredPolygon(head3.Select(p => p + (p - (tip + back) / 2).Normalized() * 1.5f).ToArray(), UiStyle.BeckonShade);
-        shaft[^1] += dir; // (into the head, no gap)
-        DrawPolyline(shaft, ToolButton.BeckonGold, 2, true);
+        DrawLine(from, back + dir, ToolButton.BeckonGold, 2, true);
         DrawColoredPolygon(head3, ToolButton.BeckonGold);
     }
 }
