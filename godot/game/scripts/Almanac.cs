@@ -299,7 +299,9 @@ public partial class Almanac : FloatingWindow
             }
             var card = EntryCard(evolution.Name, NodeSpecs.All[spec.Becomes].Shape, GardenView.Rgb(spec.Rgb),
                 spec.Effect.At(evolution.Level).Text + ".",
-                $"Chosen day {Tracking.DayOf(evolution.ChosenAt)}, {Tracking.ClockOf(evolution.ChosenAt)}", delete);
+                $"Chosen day {Tracking.DayOf(evolution.ChosenAt)}, {Tracking.ClockOf(evolution.ChosenAt)}", delete,
+                // (Chosen, its seedling still filling: its effect waits for the bloom. Jeremy, Dec 1.)
+                evolution.Bloomed ? null : "Not active yet: fill its seedling to max power.");
             grid.AddChild(card);
         }
         evolutions.AddChild(grid);
@@ -318,8 +320,9 @@ public partial class Almanac : FloatingWindow
 
     // One entry as a small card (the Codex's and Evolutions' pages; ui-style.md 3.10): its shape and name in its
     // kind's ink, then a few words on what it does, then when (faint), pinned to the card's foot with its action (an
-    // evolution's bin) at the right.
-    static PanelContainer EntryCard(string name, Shape shape, Color hue, string text, string when, Control? action = null)
+    // evolution's bin) at the right. A note (an evolution not active yet) goes under the words, small and dim.
+    static PanelContainer EntryCard(string name, Shape shape, Color hue, string text, string when, Control? action = null,
+        string? note = null)
     {
         var ink = UiStyle.KindInk(hue);
         var card = new PanelContainer
@@ -354,6 +357,15 @@ public partial class Almanac : FloatingWindow
             MouseFilter = MouseFilterEnum.Pass,
             LabelSettings = UiStyle.FontBody(Ink),
         });
+        if (note != null)
+            column.AddChild(new Label
+            {
+                Text = note,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                MouseFilter = MouseFilterEnum.Pass,
+                LabelSettings = UiStyle.FontSmall(UiStyle.TextDim),
+            });
         var foot = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         foot.AddChild(new Label
         {
