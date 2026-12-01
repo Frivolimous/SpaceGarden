@@ -296,8 +296,8 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
   - A state colour applies to the first number only (the gen: red below the drain, yellow above it).
   - Groves and labs share one row too: `Groves, labs | 2, 12`.
 - Only the value takes a state colour, always as a step:
-  - **Power:** the first number is `Danger` below `UiStyle.LowFraction` (0.25, Jeremy's to tune) of max, `Accent`
-    above max, `Text` otherwise. (The Garden card's power gen keeps its own colour against the drain, unchanged.)
+  - **Power:** the first number fades from `Text` at max to all `Danger` at `UiStyle.LowFraction` (0.75, Jeremy, Dec
+    1) of max and under, and is `Accent` above max. (The Garden card's power gen keeps its own colour against the drain, unchanged.)
   - **Counts against a cap** ("have / max": Stems, Generators, Core links, Wildflowers on the Garden card; Links on
     part cards): the first number is `Room` whenever have < max, `Text` at the cap.
 - **Links** shows (`Links | a / b`) on every part that can have two or more links, whatever it has now: the same
