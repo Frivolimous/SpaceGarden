@@ -574,6 +574,7 @@ public partial class Widget : Node
         if (mode == Mode) return;
         bool fromTray = Mode == DisplayMode.Minimised;
         Mode = mode;
+        if (mode == DisplayMode.Ambient) Garden.ActChecklist(ChecklistItem.Ambient); // (Try Ambient mode)
         // (Ambient has a size of its own. Between Active and Ambient it eases in StepMode; into or out of Minimised,
         // unseen, it's set at once.)
         if (mode == DisplayMode.Minimised || fromTray) Rescale(() => modeBlend = mode == DisplayMode.Ambient ? 1 : 0);

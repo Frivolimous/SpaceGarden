@@ -3,14 +3,14 @@ namespace SpaceGarden.Core;
 // The tutorial's checklists (Jeremy's plan, Dec 1): a soft one on Wait for Genes, things the player could try while
 // the genes come in (the step still moves on once the first upgrade is affordable, done or not), and Next steps, the
 // panel that replaced the send-off, with the basics to explore after the tutorial. Each item is a check on the garden
-// (or the player's act: the garden info and the Almanac opened), so one already done ticks at once. An item ticks only
+// (or the player's act: the garden info and the Almanac opened, Ambient mode tried), so one already done ticks at once. An item ticks only
 // once its parent has, and shows only then; an item with a popup brings one when it ticks (the item's name, a part's
 // icon, its text, and OK), queued, one at a time. The words are all here, so they're easy to change.
 // (Saves hold the items by name, so items can be added anywhere.)
 public enum ChecklistItem
 {
     AnotherStem, FourStems, ThreeLabs, Generator, GardenInfo, Almanac, EightFruit, FirstExpansion,
-    FifthStem, SixthStem, SecondGenerator, Wildflowers, Wildflower, CoreLink, Seedlings, Seedling, Evolution, Evolved,
+    FifthStem, SixthStem, SecondGenerator, Wildflowers, Wildflower, CoreLink, Seedlings, Seedling, Evolution, Evolved, Ambient,
 }
 
 // Which list an item is on: the soft one (Wait for Genes), Next steps, or both.
@@ -38,6 +38,8 @@ public static class Checklist
         new(ChecklistItem.GardenInfo, "Check the garden info", null, ChecklistList.Both, NodeKind.Core,
             "Garden info gives you an overview of your entire garden."),
         new(ChecklistItem.Almanac, "Open the Almanac to learn more", null, ChecklistList.Both, NodeKind.Core, null),
+        new(ChecklistItem.Ambient, "Try Ambient mode", null, ChecklistList.Both, NodeKind.Core,
+            "Space Garden keeps growing while you work. Ambient mode lets it sit quietly on your desktop."), // (Dec 1)
         new(ChecklistItem.EightFruit, "Wait for 10 fruit to grow", null, ChecklistList.Both, NodeKind.Grove,
             "Groves produce growth motes that make your new buds grow faster and produce enhancing fruits on each of your stems and flowers."),
         new(ChecklistItem.FirstExpansion, "Wait for your first expansion to become available", null, ChecklistList.Soft,
@@ -88,7 +90,7 @@ public static class Checklist
         ChecklistItem.FourStems => Count(garden, NodeKind.Stem) >= 4,
         ChecklistItem.ThreeLabs => Count(garden, NodeKind.Lab) >= 3,
         ChecklistItem.Generator => Count(garden, NodeKind.Generator) >= 1,
-        ChecklistItem.GardenInfo or ChecklistItem.Almanac => acted.Contains(item),
+        ChecklistItem.GardenInfo or ChecklistItem.Almanac or ChecklistItem.Ambient => acted.Contains(item),
         ChecklistItem.EightFruit => garden.Nodes.Count(n => n.Spec.IsFruit) >= 10, // (10 since Dec 1; the name is the save's)
         ChecklistItem.FirstExpansion => garden.Next(Track.Stems) is { } stem && garden.GeneBalance >= stem.Cost
             || garden.StemsBought > 0 || garden.GeneratorsBought > 0 || garden.CoreBought > 0,
