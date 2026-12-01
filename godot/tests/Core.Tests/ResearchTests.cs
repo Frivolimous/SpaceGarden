@@ -247,4 +247,14 @@ public class ResearchTests
         Assert.All(names.Skip(1), n => Assert.Equal("+1 max wildflowers", n));
         Assert.True(names.Count > 1);
     }
+
+    [Fact]
+    public void TheFirstSeedlingUpgradeUnlocksThemAndTheRestRaiseTheLimit()
+    {
+        var names = Tuning.CoreCosts.Where(c => c.Kind == UpgradeKind.Seedling)
+            .Select(c => new Upgrade(Track.Core, c.Kind, c.Cost).Name).ToList();
+        Assert.Equal("Unlock seedlings", names[0]);
+        Assert.All(names.Skip(1), n => Assert.Equal("+1 max seedlings", n));
+        Assert.True(names.Count > 1);
+    }
 }
