@@ -10,7 +10,7 @@ namespace SpaceGarden.Core;
 public enum ChecklistItem
 {
     AnotherStem, FourStems, ThreeLabs, Generator, GardenInfo, Almanac, EightFruit, FirstExpansion,
-    FifthStem, SixthStem, SecondGenerator, Wildflowers, Wildflower, CoreLink, Seedlings, Seedling, Evolution,
+    FifthStem, SixthStem, SecondGenerator, Wildflowers, Wildflower, CoreLink, Seedlings, Seedling, Evolution, Evolved,
 }
 
 // Which list an item is on: the soft one (Wait for Genes), Next steps, or both.
@@ -18,9 +18,9 @@ public enum ChecklistItem
 public enum ChecklistList { Soft = 1, Next = 2, Both = Soft | Next }
 
 // One item: its name in the list, its parent (it shows and ticks once that has), its list, the part its popup shows,
-// and its popup's text (none: no popup).
+// its popup's text (none: no popup), and whether it's listed at the top level all the same (not under its parent).
 public sealed record ChecklistEntry(ChecklistItem Item, string Name, ChecklistItem? Parent, ChecklistList List,
-    NodeKind Icon, string? Popup);
+    NodeKind Icon, string? Popup, bool Top = false);
 
 public static class Checklist
 {
@@ -52,15 +52,17 @@ public static class Checklist
             "Every new bud has a chance to grow as a random powerful Wildflower. Manual growth always selects a wildflower of the type you selected, automatic growth (started by growth motes) can also become special white wildflowers."),
         new(ChecklistItem.Wildflower, "Grow a wildflower", ChecklistItem.Wildflowers, ChecklistList.Next, NodeKind.Amplifier,
             "Amazing! Your first wildflower grew! If you like it, keep it. If you don't, prune it and another random wildflower will appear later."),
-        new(ChecklistItem.CoreLink, "Get a core link in Expansions", ChecklistItem.Wildflowers, ChecklistList.Next,
-            NodeKind.Core, null),
+        new(ChecklistItem.CoreLink, "Upgrade your core links in Expansions", ChecklistItem.Wildflowers, ChecklistList.Next,
+            NodeKind.Core, null, Top: true),
         new(ChecklistItem.Seedlings, "Unlock seedlings in Expansions", ChecklistItem.CoreLink, ChecklistList.Next,
-            NodeKind.Seedling, "Amazing! Now grow a seedling in place of a normal flower."),
+            NodeKind.Seedling, "Amazing! Now grow a seedling in place of a normal flower.", Top: true), // (Top: Jeremy, Dec 1)
         new(ChecklistItem.Seedling, "Grow a seedling", ChecklistItem.Seedlings, ChecklistList.Next, NodeKind.Seedling,
             "You just grew your first seedling! Select one of the offered powers to evolve your garden."),
         new(ChecklistItem.Evolution, "Select a seedling evolution", ChecklistItem.Seedling, ChecklistList.Next,
             NodeKind.Seedling,
             "Wait for your seedling to power up. Once it reaches full power, your evolution will become permanently active."),
+        new(ChecklistItem.Evolved, "Wait for your seedling to evolve", ChecklistItem.Evolution, ChecklistList.Next,
+            NodeKind.Seedling, "You're on your own from here! Keep growing your garden to discover more incredible things :)"),
     ];
 
     public static ChecklistEntry Of(ChecklistItem item) => All.First(e => e.Item == item);
@@ -77,7 +79,7 @@ public static class Checklist
     public static bool Running(TutorialStep? step) => step >= TutorialStep.Wait;
 
     // How deep an item sits (0: at the top).
-    public static int Depth(ChecklistItem item) => Of(item).Parent is { } parent ? Depth(parent) + 1 : 0;
+    public static int Depth(ChecklistItem item) => Of(item) is { Parent: { } parent, Top: false } ? Depth(parent) + 1 : 0;
 
     // Whether the garden has done it (the player's acts, the garden info and the Almanac opened, are in acted).
     public static bool Done(Garden garden, ChecklistItem item, IReadOnlySet<ChecklistItem> acted) => item switch
@@ -98,7 +100,8 @@ public static class Checklist
         ChecklistItem.CoreLink => Bought(garden, UpgradeKind.CoreLink),
         ChecklistItem.Seedlings => Bought(garden, UpgradeKind.Seedling),
         ChecklistItem.Seedling => garden.Nodes.Any(n => n.IsSeedling) || garden.Evolved.Count > 0,
-        _ => garden.Evolved.Count > 0, // Evolution
+        ChecklistItem.Evolution => garden.Evolved.Count > 0,
+        _ => garden.Evolved.Any(e => e.Bloomed), // Evolved
     };
 
     // Parts of the kind out in the garden (a wild stand-in counts; buds don't).
