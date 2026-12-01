@@ -388,14 +388,10 @@ public partial class Card : PanelContainer
 
     static string Of(int cap) => cap == int.MaxValue ? "" : $" / {UiStyle.Num(cap)}";
 
-    // The values' colours (Jeremy, Oct 29). Power: white when full, fading to red as it falls, all red at 75% of its
-    // max and under (Jeremy, Dec 1: a fade again; from Nov 13 it was a step to red under 25%); yellow over its max.
-    static Color PowerInk(float held, float store)
-    {
-        float ratio = store > 0 ? held / store : 1;
-        if (ratio > 1) return HighInk;
-        return Ink.Lerp(LowInk, Math.Clamp((1 - ratio) / (1 - UiStyle.LowFraction), 0, 1));
-    }
+    // The values' colours (Jeremy, Oct 29). Power: white when full, fading to yellow above it (all yellow at 125%) and
+    // to red below it (all red at UiStyle.LowFraction, 50%, and under). Back to the Oct 29 fades (Jeremy, Dec 1; from
+    // Nov 13 it was a step: red under 25%, yellow over full).
+    static Color PowerInk(float held, float store) => Level(store > 0 ? held / store : 1, UiStyle.LowFraction);
 
     // What the garden makes at full against what it costs at full: yellow as it makes more (all yellow at 125%), red
     // as it makes less (all red at 80%: an overload matters sooner than an emptying store).
