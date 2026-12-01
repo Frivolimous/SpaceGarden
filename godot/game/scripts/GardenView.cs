@@ -29,6 +29,8 @@ public partial class GardenView : Node2D
     public PlantNode? Highlight;
     // The tutorial's next part to touch (see Widget.UpdateTutorial): a gold ring breathing around it.
     public PlantNode? Beckon;
+    // Where its ring was last drawn (in the view's own units): its centre and radius, for the tutorial's arrow.
+    public (Vector2 At, float Radius)? BeckonRing { get; private set; }
 
     // Dev aid (--labels): each wild flower's name beside it, for a sheet of their looks.
     public bool Labels;
@@ -657,8 +659,12 @@ public partial class GardenView : Node2D
             markLayer.DrawArc(At(Highlight), r, 0, Mathf.Tau, 40, UiStyle.Text with { A = highlightRing }, 1.5f, true);
         }
 
+        BeckonRing = null;
         if (Beckon != null && garden.Nodes.Contains(Beckon))
+        {
+            BeckonRing = (At(Beckon), Beckon.Spec.Radius * GrowIn(Beckon) + 6);
             ToolButton.DrawBeckon(markLayer, At(Beckon), Beckon.Spec.Radius * GrowIn(Beckon) + 6);
+        }
 
         DrawMoments();
     }
@@ -910,6 +916,25 @@ public partial class GardenView : Node2D
     static Color Shade(Color c, float lum) => new(Mathf.Min(1, c.R * lum), Mathf.Min(1, c.G * lum), Mathf.Min(1, c.B * lum), c.A);
 
     public static Color Rgb(uint rgb) => new((rgb << 8) | 0xFF);
+
+    // A part as the garden draws it at full power, for a picture of it outside the garden (the tutorial's core): its
+    // faint halo, then its dark edge, outline and fill.
+    public static void DrawPicture(CanvasItem on, Vector2 c, NodeSpec spec, float radius)
+    {
+        var colour = ColourOf(spec);
+        float halo = radius * 3.6f;
+        on.DrawTextureRect(Textures.Halo, new Rect2(c - new Vector2(halo, halo) / 2, new Vector2(halo, halo)), false,
+            colour with { A = 0.15f });
+        var texture = Textures.Shape(spec.Shape);
+        void Disc(float r, Color tint)
+        {
+            float d = Textures.ShapeDiameter(r);
+            on.DrawTextureRect(texture, new Rect2(c - new Vector2(d, d) / 2, new Vector2(d, d)), false, tint);
+        }
+        Disc(radius + EdgeWidth, Edge);
+        Disc(radius, Shade(colour, OutlineDim + OutlineLit));
+        Disc(Mathf.Max(0.1f, radius - OutlineWidth(radius)), Shade(colour, FillDim + FillLit));
+    }
 
     // Each kind of part's colour, worked out once.
     static readonly Color[] kindColours = Enum.GetValues<NodeKind>().Select(k => Rgb(NodeSpecs.All[k].Rgb)).ToArray();

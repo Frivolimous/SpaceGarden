@@ -70,7 +70,7 @@ public sealed class Garden
     // wait for the grove, stem and lab it asks for.
     public TutorialStep? Tutorial { get; private set; }
 
-    public void StartTutorial() => Tutorial = TutorialStep.Welcome;
+    public void StartTutorial(TutorialStep at = TutorialStep.Welcome) => Tutorial = at; // (a later step: a dev aid)
 
     // Passes every step the garden has done (not one that waits for the player: see ActTutorial); returns whether the
     // step changed.

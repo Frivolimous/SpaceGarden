@@ -122,7 +122,8 @@ public partial class Widget : Node
     // waits for it. It sits under where the parts' info panel opens, beside the plant, clear of the toolbars; dragged
     // by hand, it stays where it was left. A new step brightens it for a moment. The next thing to touch is beckoned:
     // a gold ring breathing around a part, a bud button, a menu slot or a shaping tool, or a frame around a card's
-    // Forming line or Research's Buy. What the step holds back is greyed (see Garden.TutorialAllows).
+    // Forming line or Research's Buy, and a gold arrow from the panel points at it (Dec 1: see PointArrow). The core's
+    // step shows a small picture of the core. What the step holds back is greyed (see Garden.TutorialAllows).
     readonly PanelContainer tutorialPanel = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move, Visible = false };
     // (Its insides are made in BuildTutorial, again at a new text size.)
     Label tutorialTitle = null!;
@@ -130,6 +131,8 @@ public partial class Widget : Node
     TutorialMark tutorialMark = null!;
     Button tutorialContinue = null!;
     TutorialDots tutorialDots = null!;
+    TutorialPicture tutorialPicture = null!; // (the core, on its step)
+    readonly TutorialArrow tutorialArrow = new();
     const float TutorialFlashSeconds = 1.2f;
     static float TutorialWidth => UiStyle.Px(260);
     static float TutorialGap => UiStyle.Px(8);
@@ -390,6 +393,7 @@ public partial class Widget : Node
             tutorialPanel.AcceptEvent();
         };
         BuildTutorial();
+        toolbarLayer.AddChild(tutorialArrow); // (under the panel, over the windows: it may point into one, and keeps off the rest)
         toolbarLayer.AddChild(tutorialPanel);
 
         tray.Icon = TrayIcon();
@@ -434,6 +438,7 @@ public partial class Widget : Node
         tutorialMark = new();
         tutorialContinue = new() { Text = "Continue", FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         tutorialDots = new();
+        tutorialPicture = new();
         var tutorialStyle = UiStyle.Panel();
         tutorialStyle.BorderColor = UiStyle.Accent with { A = 0.50f }; // the one coloured edge: it asks for attention
         tutorialPanel.AddThemeStyleboxOverride("panel", tutorialStyle);
@@ -454,6 +459,7 @@ public partial class Widget : Node
         titleRow.AddChild(tutorialTitle);
         titleRow.AddChild(tutorialMark);
         tutorialWords.AddChild(titleRow);
+        tutorialWords.AddChild(tutorialPicture);
         tutorialWords.AddChild(tutorialText);
         tutorialColumn.AddChild(tutorialWords);
         UiStyle.Style(tutorialContinue, UiStyle.ButtonKind.Primary); // (ui-style.md 3.6: the Accent Primary)
@@ -1078,7 +1084,8 @@ public partial class Widget : Node
     // Dev aids for --screenshot runs, once the garden is set up: --inspect (a lab's card, or the core's if it has
     // none), --inspect=core or --inspect=garden; --coremenu opens the core's menu (--coremenu=settings with that
     // slot's name showing); --tap=full or --tap=forming taps a stem with every link taken, or a part forming a bud
-    // (starting a lab bud on a stem if none is), its toolbar staying open, or --tap=seedling a seedling (its evolutions
+    // (starting a lab bud on a stem if none is), or --tap=spot the part the tutorial's step asks you to tap, its toolbar
+    // staying open, or --tap=seedling a seedling (its evolutions
     // open if it waits for its choice, the first one's card showing); --almanac opens the Almanac (--almanac=codex or
     // =evolutions at that page), --research the Research panel (--research=hint with the Stems card's hint showing),
     // --hubpanel the Hub tapped (its card, toolbar and panel);
@@ -1110,6 +1117,9 @@ public partial class Widget : Node
         {
             "full" => Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem && n.Links >= n.MaxLinks && !n.FormingBud),
             "seedling" => Garden.Nodes.FirstOrDefault(n => n.Choosing) ?? Garden.Nodes.FirstOrDefault(n => n.IsSeedling),
+            "spot" => (Garden.Tutorial is { } t && Tutorial.Kind(t) is { } k ? Tutorial.Spot(Garden, k) : null)
+                ?? Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem), // the step's part (a stem still growing in: the first)
+
             "forming" => Garden.Nodes.FirstOrDefault(n => n != Garden.Core && n.FormingBud)
                 ?? Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem && Garden.SproutFrom(n, NodeKind.Lab)),
             _ => null,
@@ -1480,6 +1490,7 @@ public partial class Widget : Node
         coreMenu.SetEnabled(Tool.Research, Garden.TutorialAllows(TutorialAction.Research) || research.IsOpen);
         bool shown = step != null && Mode == DisplayMode.Active && main.HiddenReason == null;
         tutorialPanel.Visible = shown;
+        tutorialArrow.Visible = false; // (PointArrow shows it again)
         Beckon(shown ? step : null);
         if (!shown) return;
         var s = step!.Value;
@@ -1488,11 +1499,13 @@ public partial class Widget : Node
             .Replace("{Growth}", $"[color=#{NodeSpecs.All[NodeKind.Grove].Rgb:X6}]●[/color]")
             .Replace("{Genes}", $"[color=#{NodeSpecs.All[NodeKind.Lab].Rgb:X6}]●[/color]");
         tutorialMark.Show(s);
-        tutorialContinue.Visible = s is TutorialStep.Welcome or TutorialStep.Done;
+        tutorialContinue.Visible = s is TutorialStep.Welcome or TutorialStep.Core or TutorialStep.Done;
+        tutorialPicture.Visible = s == TutorialStep.Core;
         tutorialDots.Set(Tutorial.Pip(s), Tutorial.Pips);
         tutorialFlash = Math.Max(0, tutorialFlash - (float)delta);
         tutorialPanel.Modulate = UiStyle.Flash(tutorialFlash);
         PlaceTutorial(delta);
+        PointArrow();
     }
 
     TutorialStep? shownStep;
@@ -1546,6 +1559,63 @@ public partial class Widget : Node
         tutorialPanel.Size = size;
     }
 
+    // The tutorial's arrow (Dec 1, after the beta testers: one looked a long while for where to grow the grove): from
+    // the panel to the one thing the step's beckon rings or frames, the thing to click (a part, a bud button, a core
+    // menu slot, the pot's button, the build bar's check, a card's Forming line, Research's Buy). None while nothing is
+    // beckoned. It keeps off the core (unless it points at it), the open cards and windows (but the one it points
+    // into) and every other button showing, so it never seems to point at anything else or runs across words (see
+    // TutorialArrow).
+    void PointArrow()
+    {
+        var beckoned = Beckoned(toolbarLayer);
+        var target = beckoned?.GetGlobalRect() ?? RingedRect();
+        tutorialArrow.Visible = target != null;
+        if (target is not { } rect) return;
+        var toViewport = main.View.GetGlobalTransformWithCanvas();
+        var core = toViewport * GardenView.V(Garden.Core.Position) / Dpi;
+        float coreRadius = Garden.Core.Spec.Radius * 1.2f * toViewport.Scale.X / Dpi;
+        var inTheWay = new List<Rect2>();
+        if (!rect.HasPoint(core)) inTheWay.Add(new Rect2(core - new Vector2(coreRadius, coreRadius), new Vector2(coreRadius, coreRadius) * 2));
+        foreach (var window in new Control[] { info, research, almanac, hubPanel })
+            if (window.Visible && window.GetGlobalRect() is var r && !r.Encloses(rect)) inTheWay.Add(r);
+        AddButtons(toolbarLayer, beckoned, inTheWay);
+        tutorialArrow.Point(tutorialPanel.GetGlobalRect(), rect, inTheWay);
+    }
+
+    // The part ringed in the garden (the square round its ring), in the windows' layer's units, if one is.
+    Rect2? RingedRect()
+    {
+        if (main.View.Beckon == null || main.View.BeckonRing is not { } ring) return null;
+        var toViewport = main.View.GetGlobalTransformWithCanvas();
+        var c = toViewport * ring.At / Dpi;
+        float r = ring.Radius * toViewport.Scale.X / Dpi;
+        return new Rect2(c - new Vector2(r, r), new Vector2(r, r) * 2);
+    }
+
+    // Every button showing but the beckoned one (and those holding it: a Buy and its frame).
+    void AddButtons(Node under, Control? beckoned, List<Rect2> into)
+    {
+        foreach (var child in under.GetChildren())
+        {
+            if (child == tutorialPanel || child == tutorialArrow || child is CanvasItem { Visible: false }) continue;
+            if (child is ToolButton or BaseButton && child != beckoned && (beckoned == null || !((Node)child).IsAncestorOf(beckoned)))
+                into.Add(((Control)child).GetGlobalRect());
+            AddButtons(child, beckoned, into);
+        }
+    }
+
+    Control? Beckoned(Node under)
+    {
+        foreach (var child in under.GetChildren())
+        {
+            if (child == tutorialPanel || child is CanvasItem { Visible: false }) continue;
+            if (child is ToolButton { Beckon: true } button) return button;
+            if (child is BeckonFrame frame) return frame;
+            if (Beckoned(child) is { } found) return found;
+        }
+        return null;
+    }
+
     // The next thing to touch for the step (Jeremy's script): for a bud, the part to grow it on, then its bud button
     // once the part's toolbar is up; waiting for one, its part (then its card's Forming line, once it's selected); in
     // Tending Mode, the core, Build, the pot, then the core to drop it on; for Research, the core, its slot, then the
@@ -1578,6 +1648,9 @@ public partial class Widget : Node
                     if (selected == growing && partCard.Visible) forming = true;
                     else part = growing;
                 }
+                break;
+            case TutorialStep.Core:
+                part = Garden.Core;
                 break;
             case TutorialStep.Pot:
                 if (!Building) Open(Tool.Build);
@@ -1812,5 +1885,139 @@ public partial class TutorialMark : Control
         var points = GardenView.UnitPolygon(spec.Shape);
         for (int i = 0; i < points.Length; i++) points[i] = c + points[i].Rotated(-Mathf.Pi / 2) * 7;
         DrawColoredPolygon(points, GardenView.Rgb(spec.Rgb));
+    }
+}
+
+// The tutorial's picture of the core, on its step (Dec 1): the core as the garden draws it at full power, small,
+// between the step's title and its text.
+public partial class TutorialPicture : Control
+{
+    public TutorialPicture()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        CustomMinimumSize = new Vector2(0, UiStyle.Px(44));
+    }
+
+    public override void _Draw()
+    {
+        var c = Size / 2;
+        UiStyle.ScaleAround(this, c);
+        GardenView.DrawPicture(this, c, NodeSpecs.All[NodeKind.Core], 14);
+    }
+}
+
+// The tutorial's arrow (Dec 1): from the panel's edge to the thing to click, stopping short of its beckon ring, in
+// the beckon's gold on its soft dark edge, its head nudging towards the target in the beckon's breath. It takes the
+// shortest way that crosses nothing in the way (the core, when it points at something else, any open card or window,
+// every other button): straight, bowed to either side, round a corner either way, or coming in from one of eight
+// sides, from the panel's middle or a point on its edge; failing all, the one crossing least. It keeps its way while
+// that stays about as good, so it doesn't flicker between two as the plant moves.
+public partial class TutorialArrow : Control
+{
+    Vector2 from, bend, to;
+    (int Start, int Bend) lastWay = (-1, -1);
+    const float Gap = 6; // between the arrow's ends and the panel or the target's ring
+
+    public TutorialArrow()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        Visible = false;
+    }
+
+    // From the panel (its rect) to the target (the rect its beckon rings or frames), keeping off what's in the way,
+    // all in the layer's units.
+    public void Point(Rect2 panel, Rect2 target, IReadOnlyList<Rect2> inTheWay)
+    {
+        var start = panel.GetCenter();
+        var end = target.GetCenter();
+        if (panel.Grow(Gap).Intersects(target) || start.DistanceTo(end) < 1)
+        {
+            Visible = false;
+            return;
+        }
+        // From the panel's middle first (the arrow leaving wherever it points), then from points round its edge.
+        float inset = UiStyle.Px(16);
+        var (left, top, right, bottom) = (panel.Position.X, panel.Position.Y, panel.End.X, panel.End.Y);
+        Vector2?[] starts = [null, new(left, start.Y), new(right, start.Y), new(start.X, top), new(start.X, bottom),
+            new(left + inset, top), new(right - inset, top), new(left + inset, bottom), new(right - inset, bottom)];
+        (Vector2 From, Vector2 Bend, Vector2 To)? best = null;
+        float lowest = float.MaxValue; // (each crossing counts as a long way round)
+        (int, int) chosen = (-1, -1);
+        for (int e = 0; e < starts.Length; e++)
+        {
+            var edge = starts[e];
+            var s = edge ?? start;
+            var normal = (end - s).Orthogonal().Normalized() * s.DistanceTo(end) * 0.5f;
+            var middle = (s + end) / 2;
+            // Straight (its bend set between its ends below), bowed either way, round a corner either way, or coming in
+            // to the target from one of eight sides.
+            float near = Mathf.Max(UiStyle.Px(60), target.Size.Length());
+            var bends = new List<Vector2> { middle, middle + normal, middle - normal, new(end.X, s.Y), new(s.X, end.Y) };
+            for (int a = 0; a < 8; a++) bends.Add(end + Vector2.FromAngle(a * Mathf.Pi / 4) * near);
+            for (int k = 0; k < bends.Count; k++)
+            {
+                var b = bends[k];
+                if (k > 0 && (panel.HasPoint(b) || target.Grow(Gap).HasPoint(b))) continue; // (a straight one's is set below)
+                var leave = (b - s).Normalized();
+                var arrive = (end - b).Normalized();
+                if (leave == Vector2.Zero || arrive == Vector2.Zero) continue;
+                var f = s + leave * ((edge == null ? Reach(panel, leave) : 0) + Gap);
+                var t = end - arrive * (Reach(target, -arrive) + Gap + 4);
+                if (f.DistanceTo(t) < 16 || (t - f).Dot(end - start) <= 0) continue;
+                if (k == 0) b = (f + t) / 2; // (a short arrow's ends can pass the middle of the whole way)
+                int crossed = 0;
+                float length = 0;
+                for (int i = 0; i <= 24; i++)
+                {
+                    var p = Along(f, b, t, i / 24f);
+                    if (i > 0) length += p.DistanceTo(Along(f, b, t, (i - 1) / 24f));
+                    foreach (var r in inTheWay) if (r.Grow(8).HasPoint(p)) crossed++;
+                    if (panel.HasPoint(p)) crossed++; // (back over its own panel)
+                }
+                float score = (length + crossed * 10000) * (lastWay == (e, k) ? 0.8f : 1); // (it keeps its way, so it never flickers)
+                if (score >= lowest) continue;
+                (best, lowest, chosen) = ((f, b, t), score, (e, k));
+            }
+        }
+        Visible = best != null;
+        lastWay = chosen;
+        if (best is { } way) (from, bend, to) = way;
+        QueueRedraw();
+    }
+
+    static Vector2 Along(Vector2 a, Vector2 b, Vector2 c, float u) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * b + u * u * c;
+
+    // How far from a rect's centre its edge is along a direction.
+    static float Reach(Rect2 rect, Vector2 dir)
+    {
+        var half = rect.Size / 2;
+        float x = Mathf.Abs(dir.X) < 1e-4f ? float.MaxValue : half.X / Mathf.Abs(dir.X);
+        float y = Mathf.Abs(dir.Y) < 1e-4f ? float.MaxValue : half.Y / Mathf.Abs(dir.Y);
+        return Mathf.Min(x, y);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Visible) QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        float beat = 0.5f + 0.5f * Mathf.Sin((float)Time.GetTicksMsec() / 1000 * Mathf.Tau / ToolButton.BeckonSeconds);
+        var dir = (to - bend).Normalized();
+        var tip = to - dir * 4 * (1 - beat); // (nudging in as the rings swell)
+        float head = UiStyle.Px(9);
+        var side = new Vector2(-dir.Y, dir.X) * head * 0.55f;
+        var back = tip - dir * head;
+        var head3 = new[] { tip, back + side, back - side };
+        // The shaft: from the panel through the bend to the head's back.
+        var shaft = new Vector2[17];
+        for (int i = 0; i < shaft.Length; i++) shaft[i] = Along(from, bend, back, (float)i / (shaft.Length - 1));
+        // The soft dark edge first, so it shows over a light window as well as a dark one.
+        DrawPolyline(shaft, UiStyle.BeckonShade, 4, true);
+        DrawColoredPolygon(head3.Select(p => p + (p - (tip + back) / 2).Normalized() * 1.5f).ToArray(), UiStyle.BeckonShade);
+        shaft[^1] += dir; // (into the head, no gap)
+        DrawPolyline(shaft, ToolButton.BeckonGold, 2, true);
+        DrawColoredPolygon(head3, ToolButton.BeckonGold);
     }
 }

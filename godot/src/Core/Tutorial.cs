@@ -4,8 +4,9 @@ namespace SpaceGarden.Core;
 // each passed once it's done: by a check on the garden (a bud started, a part out, the core in a pot, an upgrade
 // affordable or bought), or by the player (Continue, Research opened: see Act). It keeps the player on the rails:
 // until the lab is planted only the step's own action is open (see Allows). No skip.
-// (Grove, Stem, Lab, Pot, Wait, Research and Done keep their names from the first build, whose saves hold them.)
-public enum TutorialStep { Welcome, Grove, GroveWait, Stem, StemWait, Lab, Pot, Tools, Genes, Wait, Research, Done }
+// (Grove, Stem, Lab, Pot, Wait, Research and Done keep their names from the first build, whose saves hold them. A save
+// holds the step by name, so a step can be added anywhere: Core came Dec 1, after the beta testers.)
+public enum TutorialStep { Welcome, Core, Grove, GroveWait, Stem, StemWait, Lab, Pot, Tools, Genes, Wait, Research, Done }
 
 // What the player tries that a step may hold back.
 public enum TutorialAction { Bud, CancelBud, Prune, Build, Research, Shaping, MoveGarden, Tie }
@@ -13,13 +14,13 @@ public enum TutorialAction { Bud, CancelBud, Prune, Build, Research, Shaping, Mo
 public static class Tutorial
 {
     // The header's pips: a step and its wait share one (Grove and Wait for the Grove; both Tending Mode steps; both
-    // Wait for Genes steps), and the welcome and the send-off have none (Jeremy, Nov 3).
+    // Wait for Genes steps), and the welcome, the core and the send-off have none (Jeremy, Nov 3).
     public const int Pips = 6;
 
     // The pip a step lights: 0 to Pips - 1, or -1 before the first (the welcome), Pips after the last (the send-off).
     public static int Pip(TutorialStep step) => step switch
     {
-        TutorialStep.Welcome => -1,
+        TutorialStep.Welcome or TutorialStep.Core => -1,
         TutorialStep.Grove or TutorialStep.GroveWait => 0,
         TutorialStep.Stem or TutorialStep.StemWait => 1,
         TutorialStep.Lab => 2,
@@ -32,6 +33,7 @@ public static class Tutorial
     public static string Title(TutorialStep step) => step switch
     {
         TutorialStep.Welcome => "Welcome to Space Garden!",
+        TutorialStep.Core => "Meet your core",
         TutorialStep.Grove => "Grow a grove",
         TutorialStep.GroveWait => "Wait for the grove",
         TutorialStep.Stem => "Grow a stem",
@@ -47,6 +49,7 @@ public static class Tutorial
     public static string Text(TutorialStep step) => step switch
     {
         TutorialStep.Welcome => "Guide your garden's growth and watch it bloom, expand and flourish.",
+        TutorialStep.Core => "This is your core, the heart of your garden. It makes power that flows out along the stems.",
         TutorialStep.Grove or TutorialStep.GroveWait => "Groves send growth {Growth} that helps your garden grow faster.",
         TutorialStep.Stem or TutorialStep.StemWait => "Stems give you more space to grow flowers, and carry power between them.",
         TutorialStep.Lab => "Labs send genes {Genes} to the core, which are used to buy upgrades.",
@@ -72,7 +75,7 @@ public static class Tutorial
 
     // Whether the step waits for the player (Continue, or opening Research) rather than a check on the garden.
     // (Tools: build mode closed.)
-    public static bool ByAct(TutorialStep step) => step is TutorialStep.Welcome or TutorialStep.Tools or TutorialStep.Genes or TutorialStep.Done;
+    public static bool ByAct(TutorialStep step) => step is TutorialStep.Welcome or TutorialStep.Core or TutorialStep.Tools or TutorialStep.Genes or TutorialStep.Done;
 
     // Whether the step is done in this garden (a step passed by the player never is: see Act).
     public static bool Done(Garden garden, TutorialStep step) => step switch
@@ -89,7 +92,7 @@ public static class Tutorial
     };
 
     // Whether a step holds this back. Through the lab: only the step's own bud (none while waiting for one, or at the
-    // welcome), no cancelling, no pruning, no build mode, no Research. Tending Mode (both its steps): build mode for the pot alone (no
+    // welcome and the core), no cancelling, no pruning, no build mode, no Research. Tending Mode (both its steps): build mode for the pot alone (no
     // other tool, no moving the garden, only the core potted), still no pruning. From then on, nothing.
     public static bool Allows(TutorialStep? step, TutorialAction action, NodeKind? kind = null, ShapingKind? shaping = null)
     {

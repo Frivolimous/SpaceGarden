@@ -456,7 +456,11 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
 - **Tutorial:** `Panel()` with the border in `Accent @ 0.50`, the one panel allowed a coloured edge because it asks
   for attention. "GETTING STARTED" in `FontLabel` `Accent`; step dots 5 px, the current one `Accent`, the rest
   `TextFaint`; `EdgeSoft` divider; step title `FontTitle` `Text`; body `FontBody` `Text` at 260 wide; Continue is a
-  Primary button in `Accent`, right-aligned, 10 px above the bottom.
+  Primary button in `Accent`, right-aligned, 10 px above the bottom. The core's step has a small picture of the core
+  (as the garden draws it at full power, radius 14) between its title and text. **Arrow** (Dec 1): from the panel's
+  edge to the beckoned thing, a 2 px Beckon-gold quadratic curve on a 4 px `BeckonShade` edge with a 9 px head, the
+  head nudging 4 px in on `MotionBreath`. It stops 10 px short of the target and keeps 8 px off the core, open cards
+  and windows, and every other button: the shortest way that crosses none of them.
 - **Tool-gained note:** a `Panel()` (padding 12 / 6) with the text in `FontBodyStrong` `Tool`. The 14 px text with a
   5 px outline goes.
 

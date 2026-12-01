@@ -107,7 +107,10 @@ public partial class Main : Node2D
         if (save == null)
         {
             PlantAtHome();
-            if (!args.ContainsKey("notutorial")) Garden.StartTutorial(); // (--notutorial: none, for screenshots)
+            // (--notutorial: none, for screenshots; --tutorial=STEP: start at that step, such as Core or Grove)
+            if (!args.ContainsKey("notutorial"))
+                Garden.StartTutorial(args.TryGetValue("tutorial", out var at) && Enum.TryParse<TutorialStep>(at, true, out var step)
+                    ? step : TutorialStep.Welcome);
         }
         else widget.KeepOnScreen();
         // Dev aid: a new garden with its first grove and lab already planted (nothing grows passively without a grove).
