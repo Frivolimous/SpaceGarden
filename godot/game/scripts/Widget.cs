@@ -135,7 +135,8 @@ public partial class Widget : Node
     readonly TutorialArrow tutorialArrow = new();
     VBoxContainer tutorialChecklist = null!; // (the step's checklist: see ShowChecklist)
     // A checklist item's popup, when it ticks (see ShowPopup): over the windows, one at a time.
-    readonly PanelContainer checkPopup = new() { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
+    readonly PanelContainer checkPopup = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move, Visible = false };
+    Vector2? popupGrab, popupAt; // held: where on the popup the pointer took it; and where it was left, once dragged
     const float TutorialFlashSeconds = 1.2f;
     static float TutorialWidth => UiStyle.Px(260);
     static float TutorialGap => UiStyle.Px(8);
@@ -398,6 +399,12 @@ public partial class Widget : Node
         BuildTutorial();
         toolbarLayer.AddChild(tutorialArrow); // (under the panel, over the windows: it may point into one)
         toolbarLayer.AddChild(tutorialPanel);
+        checkPopup.GuiInput += e =>
+        {
+            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
+            popupGrab = press.Position;
+            checkPopup.AcceptEvent();
+        };
         toolbarLayer.AddChild(checkPopup);
 
         tray.Icon = TrayIcon();
@@ -940,7 +947,7 @@ public partial class Widget : Node
         bool catchMouse = pressed || overToolbar || overUndo || overMenu || under != null || overBar || onBackdrop
             || underTool != null || movingTool != null || gardenGrab != null || overAlmanac || almanac.Dragging
             || overResearch || research.Dragging || overHub || hubPanel.Dragging || overInfo || infoGrab != null
-            || overTutorial || tutorialGrab != null || overNote || overPopup;
+            || overTutorial || tutorialGrab != null || overNote || overPopup || popupGrab != null;
         if (ClickThrough.Supported) ClickThrough.Set(!catchMouse);
         else UpdateRegion(delta);
         bool active = catchMouse || fading || tutorialPanel.Visible || checkPopup.Visible || toolbar.Visible || coreMenu.Visible || evolutionMenu.Visible || Garden.Held != null
@@ -1582,7 +1589,16 @@ public partial class Widget : Node
         var screen = GetViewport().GetVisibleRect().Size / Dpi;
         var size = checkPopup.GetCombinedMinimumSize();
         Vector2 at;
-        if (tutorialPanel.Visible)
+        // Dragged by hand (on its own, the tutorial's panel staying put), it stays where it was left, the next
+        // popups too (Jeremy, Dec 1).
+        if (!Input.IsMouseButtonPressed(MouseButton.Left)) popupGrab = null;
+        if (popupGrab is { } grab)
+        {
+            at = PointerInViewport() / Dpi - grab;
+            popupAt = at;
+        }
+        else if (popupAt is { } left) at = left;
+        else if (tutorialPanel.Visible)
         {
             var panel = tutorialPanel.GetGlobalRect();
             at = new Vector2(panel.Position.X, panel.Position.Y - size.Y - TutorialGap);

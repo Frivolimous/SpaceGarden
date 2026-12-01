@@ -469,7 +469,8 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
 - **Checklist popup** (Dec 1): as the tutorial's panel (`Accent @ 0.50` border): "COMPLETED" in `FontLabel` `Accent`,
   `EdgeSoft` divider, the item's part icon (16 px, its kind's ink) and name in `FontTitle` `Text`, its text in
   `FontBody` at 260 wide, OK as a Primary button right-aligned. Just above the tutorial's panel (below if no room), or
-  beside the plant once the tutorial is over; one at a time.
+  beside the plant once the tutorial is over; one at a time. Draggable on its own (the move cursor); once dragged it
+  stays where it was left, the next popups too.
 - **Tool-gained note:** a `Panel()` (padding 12 / 6) with the text in `FontBodyStrong` `Tool`. The 14 px text with a
   5 px outline goes.
 
