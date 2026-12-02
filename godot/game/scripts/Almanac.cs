@@ -355,7 +355,8 @@ public partial class Almanac : FloatingWindow
                 delete.Ignore = DragNotClick;
             }
             var card = EntryCard(evolution.Name, NodeSpecs.All[spec.Becomes].Shape, GardenView.Rgb(spec.Rgb),
-                spec.Effect.At(evolution.Level).Text + ".",
+                // (Its flower named, as the choice menu does: Jeremy, Dec 2.)
+                spec.Effect.At(evolution.Level).Text + ".\n" + BloomsInto(spec.Becomes),
                 $"Chosen day {Tracking.DayOf(evolution.ChosenAt)}, {Tracking.ClockOf(evolution.ChosenAt)}", delete,
                 // (Chosen, its seedling still filling: its effect waits for the bloom. Jeremy, Dec 1.)
                 evolution.Bloomed ? null : "Not active yet: fill its seedling to max power.");
@@ -365,6 +366,13 @@ public partial class Almanac : FloatingWindow
     }
 
     (Garden, int, int)? evolutionsShown;
+
+    // "Blooms into a Buffer." (an evolution's card).
+    static string BloomsInto(NodeKind flower)
+    {
+        string name = NodeSpecs.All[flower].Name;
+        return $"Blooms into {Tracking.Article(name).ToLowerInvariant()} {name}.";
+    }
 
     // Cards two to a row, each half the page wide.
     static GridContainer Cards()

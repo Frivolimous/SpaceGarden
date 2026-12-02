@@ -79,3 +79,27 @@ public class DragScrollTests
         Assert.Null(drag.Move(203));
     }
 }
+
+// The evolutions' effect lines, in the Codex's words (Jeremy, Dec 2).
+public class EvolutionTextTests
+{
+    static string Text(EvolutionKind kind, int level = 1) => Evolutions.All[kind].Effect.At(level).Text;
+
+    [Fact]
+    public void Effect_lines_read_as_agreed()
+    {
+        Assert.Equal("Core makes ×2 power, sends it ×2 faster and holds ×1.5 more", Text(EvolutionKind.BuildYourCore));
+        Assert.Equal("+1 core link, core sends power ×2 faster", Text(EvolutionKind.SecondPath));
+        Assert.Equal("Stems send power ×2 faster and hold ×2 more", Text(EvolutionKind.LongStemmed));
+        Assert.Equal("Motes avoid dead-end branches 50% of the time (always at II)", Text(EvolutionKind.SmartParticles));
+        Assert.Equal("Motes always avoid dead-end branches", Text(EvolutionKind.SmartParticles, 2));
+        Assert.Equal("Labs' gene motes carry ×1.5 genes, labs drain ×1.5 power", Text(EvolutionKind.RapidEvolution));
+        Assert.Equal("+2 generator slots, generators send power ×2 faster", Text(EvolutionKind.MorePower));
+        Assert.Equal("All generators, wild ones too, make ×2 power", Text(EvolutionKind.PulsarPower));
+        Assert.Equal("+2 wildflower slots, wildflower output +25%", Text(EvolutionKind.WildBloom));
+        Assert.Equal("Buffs from the Buffer Flower and Glow Fruit give +50% output", Text(EvolutionKind.ResonantFrequency));
+        // Higher levels give the totals.
+        Assert.Equal("Core makes ×3 power, sends it ×3 faster and holds ×2 more", Text(EvolutionKind.BuildYourCore, 2));
+        Assert.Equal("Buffs from the Buffer Flower and Glow Fruit give +100% output", Text(EvolutionKind.ResonantFrequency, 2));
+    }
+}

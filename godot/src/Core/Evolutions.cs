@@ -57,43 +57,48 @@ public sealed record EvolutionLevel
         };
     }
 
-    // What it does, for the choice menu and the Almanac: "Core power gen x2, core transfer x2, core max power x1.5".
+    // What it does, for the choice menu and the Almanac, in the words the Codex uses (send power, slots; Jeremy, Dec 2):
+    // "Core makes ×2 power, sends it ×2 faster and holds ×1.5 more".
     public string Text
     {
         get
         {
             var parts = new List<string>();
-            void Times(string what, float by)
-            {
-                if (by != 1) parts.Add($"{what} ×{by:0.##}");
-            }
-            void Plus(string what, int by)
-            {
-                if (by != 0) parts.Add($"{what} +{by}");
-            }
-            Times("Core power gen", CoreGen);
-            Plus("Core link", CoreLinks);
-            Times("core transfer", CoreTransfer);
-            Times("core max power", CoreStore);
-            Times("All stem transfer", StemTransfer);
-            Times("their max power", StemStore);
-            if (StemFruits != 0) parts.Add($"Stems hold +{StemFruits} leaf");
-            if (SmartChance >= 1) parts.Add("Motes always avoid dead ends");
-            else if (SmartChance > 0) parts.Add($"Motes avoid dead ends {SmartChance * 100:0}% of the time");
-            Times("All gene motes' size", LabBlobSize);
-            Times("their drain", LabUpkeep);
-            Plus("Generator cap", Generators);
-            Times("Every generator kind's power gen", GeneratorGen);
-            Times("All generator transfer", GeneratorTransfer);
-            Times("Generator transfer", AllGeneratorTransfer);
-            Plus("Wildflower limit", WildFlowers);
-            if (WildEffect != 1) parts.Add($"Wildflower output +{(WildEffect - 1) * 100:0}%");
-            if (BuffBonus > 0) parts.Add($"Buffs {(1 + Tuning.BuffBonus + BuffBonus) * 100:0}% of the output");
+            static string X(float by) => $"×{by:0.##}";
+            static string Slots(int n, string what) => n == 1 ? $"+1 {what} slot" : $"+{n} {what} slots";
+            if (CoreLinks != 0) parts.Add(CoreLinks == 1 ? "+1 core link" : $"+{CoreLinks} core links");
+            // The core's: "Core makes ×2 power, sends it ×2 faster and holds ×1.5 more".
+            var core = new List<string>();
+            if (CoreGen != 1) core.Add($"makes {X(CoreGen)} power");
+            if (CoreTransfer != 1) core.Add(core.Count > 0 ? $"sends it {X(CoreTransfer)} faster" : $"sends power {X(CoreTransfer)} faster");
+            if (CoreStore != 1) core.Add($"holds {X(CoreStore)} more");
+            if (core.Count > 0) parts.Add("core " + And(core));
+            var stems = new List<string>();
+            if (StemTransfer != 1) stems.Add($"send power {X(StemTransfer)} faster");
+            if (StemStore != 1) stems.Add($"hold {X(StemStore)} more");
+            if (stems.Count > 0) parts.Add("stems " + And(stems));
+            if (StemFruits != 0) parts.Add($"stems hold +{StemFruits} leaf");
+            if (SmartChance >= 1) parts.Add("motes always avoid dead-end branches");
+            else if (SmartChance > 0) parts.Add($"motes avoid dead-end branches {SmartChance * 100:0}% of the time (always at II)");
+            if (LabBlobSize != 1) parts.Add($"labs' gene motes carry {X(LabBlobSize)} genes");
+            if (LabUpkeep != 1) parts.Add($"labs drain {X(LabUpkeep)} power");
+            if (Generators != 0) parts.Add(Slots(Generators, "generator"));
+            if (GeneratorGen != 1) parts.Add($"all generators, wild ones too, make {X(GeneratorGen)} power");
+            if (GeneratorTransfer != 1) parts.Add($"generators send power {X(GeneratorTransfer)} faster");
+            if (AllGeneratorTransfer != 1) parts.Add($"generators send power {X(AllGeneratorTransfer)} faster");
+            if (WildFlowers != 0) parts.Add(Slots(WildFlowers, "wildflower"));
+            if (WildEffect != 1) parts.Add($"wildflower output +{(WildEffect - 1) * 100:0}%");
+            // (What it adds to every buff: Jeremy, Dec 2.)
+            if (BuffBonus > 0) parts.Add($"buffs from the Buffer Flower and Glow Fruit give +{BuffBonus * 100:0}% output");
             if (parts.Count == 0) return "";
             parts[0] = char.ToUpperInvariant(parts[0][0]) + parts[0][1..];
             return string.Join(", ", parts);
         }
     }
+
+    // "a", "a and b", "a, b and c".
+    static string And(List<string> items) =>
+        items.Count == 1 ? items[0] : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
 }
 
 // An evolution: its name, the wild flower its seedling becomes, its theme's role hue (its slot in the choice menu, its
