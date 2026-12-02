@@ -18,13 +18,13 @@ static class WildFlowers
 
         yield return new NodeSpec(NodeKind.Wood)
         {
-            Name = "Wood", Description = "Raises output by 10%.",
+            Name = "Wood", Description = NodeBase.FruitText,
             Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Square, Rgb = 0x9A6232,
             PowerStore = NodeBase.FruitStore, FlowerBonus = 0.1f,
         };
         yield return new NodeSpec(NodeKind.Glow)
         {
-            Name = "Glow", Description = "Sends 1 buff mote every 60s.",
+            Name = "Glow", Description = "Sends 1 buff mote every 60s up to 6 links away, increasing flower output by +50% for 30s.",
             Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Burst8, Rgb = 0xF6F6F0,
             PowerStore = NodeBase.FruitStore, Sends = BlobKind.Buff, BlobsPerHour = Tuning.GlowBlobs,
         };
@@ -57,7 +57,7 @@ static class WildFlowers
         // The stem kinds. The Amplifier and the Resistor take only a wild flower slot, and are white, the specialists'
         // hue (Jeremy, Oct 30).
         var amplifier = Wild(stem, NodeKind.Amplifier, "Amplifier", Shape.Plus, 0xF2F2F2, WildUnlock.Start,
-            "Gene and growth motes passing through have a 25% chance to double in value, buff motes move +3 steps.", "Chance to double motes.");
+            "Gene and growth motes passing through have a 25% chance to double in value. Buff motes travel 3 links further.\nFruit: 1 Glow", "Chance to double motes.");
         yield return amplifier with
         {
             Radius = 11, MaxLinks = 2, Fruit = NodeKind.Glow, MaxFruits = 1, DoublesBlobs = true,
@@ -65,7 +65,7 @@ static class WildFlowers
             Wild = amplifier.Wild! with { BaseSlot = false },
         };
         var resistor = Wild(stem, NodeKind.Resistor, "Resistor", Shape.Minus, 0xF2F2F2, WildUnlock.Start,
-            "Motes bounce off it from both sides.", "Motes can't go through.");
+            "Motes cannot pass through from either side.\nFruit: 1 Glow", "Motes can't go through.");
         yield return resistor with
         {
             Radius = 7, MaxLinks = 2, Fruit = NodeKind.Glow, MaxFruits = 1, BlocksBlobs = true,
@@ -73,14 +73,14 @@ static class WildFlowers
             Wild = resistor.Wild! with { BaseSlot = false },
         };
         yield return Wild(stem, NodeKind.Tendril, "Tendril", Shape.Trefoil, 0x78E010, WildUnlock.Start,
-            "High max power and a fast, steady transfer. Takes a wildflower and a stem slot.", "Fast, steady transfer.") with
+            "A stem with high max power and fast, steady power transfer.\nFruit: 3 Leaves\nTakes a wildflower and stem slot.", "Fast, steady transfer.") with
         {
             Radius = 8, LinkScale = Tuning.TendrilLink, MaxFruits = 3,
             PowerStore = 300, PowerPerSecond = -6, PowerWeight = 1.1f, PowerTransferPerSecond = 60,
             TransferSplits = Tuning.TendrilSplits,
         };
         yield return Wild(stem, NodeKind.BigStem, "Big Stem", Shape.Quatrefoil, 0x10C838, WildUnlock.Start,
-            "Biggest stem with 4 links but slow transfer. Takes a wildflower and a stem slot.", "4 links.") with
+            "A stem with room for 3 new parts instead of 2, but slow power transfer.\nFruit: 2 Leaves\nTakes a wildflower and stem slot.", "4 links.") with
         {
             Radius = 13, Mass = 1.5f, MaxLinks = 4,
             PowerStore = 250, PowerPerSecond = -6, PowerWeight = 1.1f, PowerTransferPerSecond = 25,
@@ -88,7 +88,7 @@ static class WildFlowers
 
         // The generator kinds, each taking a generator slot too.
         yield return Wild(generator, NodeKind.Pulsar, "Pulsar", Shape.Star5, 0xF2D84A, WildUnlock.Start,
-            "About twice a generator's power gen, released in bursts. Takes a wildflower and a generator slot.", "Power released in bursts.") with
+            "A generator that makes way more power, released in bursts.\nFruit: 2 Burrs\nTakes a wildflower and generator slot.", "Power released in bursts.") with
         {
             // (20, not the table's 24, Jeremy, Nov 3-4: it works at full output all the way to 150%, past full, so it
             // beats a generator, which slows as it fills, by more than the numbers say; 21, then 19, then 20 after the
@@ -97,13 +97,13 @@ static class WildFlowers
             BurstShare = Tuning.PulsarBurst, BurstFill = Tuning.PulsarBurstFill,
         };
         yield return Wild(generator, NodeKind.TwinStar, "Twin Star", Shape.Star10, 0xE8EE8C, WildUnlock.Start,
-            "A generator that continues the branch: 2 links. Takes a wildflower and a generator slot.", "Generator with 2 links.") with
+            "A generator with an extra link, allowing the branch to grow past.\nFruit: 2 Berries\nTakes a wildflower and generator slot.", "Generator with 2 links.") with
         {
             MaxLinks = 2, Fruit = NodeKind.Berry,
             PowerStore = 200, PowerPerSecond = 14, PowerWeight = 1.3f, PowerTransferPerSecond = 42, // (Nov 4, the balance test: was 12; weight 1.1 before)
         };
         yield return Wild(generator, NodeKind.Ember, "Ember", Shape.Flame, 0xF0BE50, WildUnlock.Start,
-            "Starts with a high power gen that fades over 24h. Takes a wildflower and a generator slot.",
+            "A generator with massive power that fades over 24 hours until it burns out and frees the slot.\nFruit: None\nTakes a wildflower and generator slot.",
             "Powerful, but burns out after 24h.") with
         {
             LifeSeconds = Tuning.EmberLifeSeconds, Dims = true, Fruit = null, MaxFruits = 0,
@@ -112,13 +112,13 @@ static class WildFlowers
 
         // The grove kinds. A growth blob of BlobValue 2 carries 0.2 growth, twice a grove's.
         yield return Wild(grove, NodeKind.LumberGrove, "Lumber Grove", Shape.Star8, 0xC8661E, WildUnlock.Start,
-            "Growth motes twice a grove's size.", "Double growth motes.") with
+            "A grove that produces way more growth.\nFruit: 5 Wood", "Double growth motes.") with
         {
             Fruit = NodeKind.Wood, MaxFruits = 5, BlobsPerHour = 3600 / 3.5f, BlobValue = 2,
             PowerStore = 300, PowerPerSecond = -7, PowerTransferPerSecond = 15,
         };
         yield return Wild(grove, NodeKind.SeedPod, "Seed Pod", Shape.Oval, 0xEA8A34, WildUnlock.Start,
-            "A big burst of growth motes every 60s.", "Big bursts of growth every minute.") with
+            "A grove that sends out a huge burst of growth at once each minute, with a higher chance of producing wildflowers.\nFruit: 3 Berries", "Big bursts of growth every minute.") with
         {
             BlobsPerHour = 1200, BlobBurst = 20, BlobValue = 2,
             PowerStore = 400, PowerPerSecond = -5, PowerTransferPerSecond = 15,
@@ -126,13 +126,13 @@ static class WildFlowers
 
         // The lab kinds. A gene blob of BlobValue 2 carries 2 genes.
         yield return Wild(lab, NodeKind.WildLab, "Wild Lab", Shape.Star6, 0xA478F0, WildUnlock.Start,
-            "Has up to 6 fruit reaching twice the gene output of a lab.", "More fruit gives more genes.") with
+            "A lab that drains more power but produces many more genes.\nFruit: 6 Notes", "More fruit gives more genes.") with
         {
             MaxFruits = 6, BlobsPerHour = 600, BlobValue = 2,
             PowerStore = 300, PowerPerSecond = -12, PowerTransferPerSecond = 15,
         };
         yield return Wild(lab, NodeKind.Lichen, "Lichen", Shape.Lobes6, 0x8C84D4, WildUnlock.Start,
-            "Slightly higher output than a lab, and its 4 leaves bring its drain to 0.", "Leaves reduce its drain to 0.") with
+            "Slightly higher gene output than a basic lab, its leaves bring its drain down to 0.\nFruit: 4 Leaves", "Leaves reduce its drain to 0.") with
         {
             Radius = stem.Radius, Fruit = NodeKind.Leaf, MaxFruits = 4, BlobsPerHour = 600, BlobValue = 2,
             PowerStore = 150, PowerPerSecond = -6, PowerTransferPerSecond = 0,
@@ -140,25 +140,25 @@ static class WildFlowers
 
         // The passive-only kinds.
         yield return Wild(passive, NodeKind.Buffer, "Buffer", Shape.Burst8, 0xF2F2F2, WildUnlock.Start,
-            "Buffed flowers have 50% increased output for 30s. Sends one buff mote every 4s.", "Buffs nearby flowers.") with
+            "Sends a buff mote every 4s up to 6 links away, increasing flower output by +50% for 30s.\nFruit: 2 Glows", "Buffs nearby flowers.") with
         {
             Sends = BlobKind.Buff, BlobsPerHour = Tuning.BufferBlobs, MaxFruits = 2, PowerPerSecond = -5, // (Jeremy, Nov 4: was -10)
         };
         yield return Wild(passive, NodeKind.CometBloom, "Comet Bloom", Shape.Gear, 0xFFFFFF, WildUnlock.Start,
-            "10 minutes of double-value gene and growth motes, and buffs last twice as long.",
+            "For its first 10 minutes, every gene and growth mote in the garden is worth double and buffs last twice as long. Then it lies dormant for 6h until it disappears and frees the slot.\nFruit: 2 Glows",
             "Doubles all motes for 10m.") with
         {
             MaxFruits = 2, PowerStore = 200, Dims = true,
             LifeSeconds = Tuning.CometActiveSeconds + Tuning.CometFadeSeconds, ActiveSeconds = Tuning.CometActiveSeconds,
         };
         yield return Wild(passive, NodeKind.Moonflower, "Moonflower", Shape.Rose, 0xE6ECFA, WildUnlock.Start,
-            "Buds nearby grow wild twice as often; wildflowers near it have a 25% higher output.", "Boosts wildflowers nearby.") with
+            "Buds within 5 links are twice as likely to grow wild, and wildflowers within 5 links have +25% output.\nFruit: 3 Glows", "Boosts wildflowers nearby.") with
         {
             WildBoost = Tuning.MoonflowerBoost, MaxFruits = 3, PowerStore = 400, PowerPerSecond = -10,
         };
         // Retired (Jeremy, Nov 3): it no longer grows; one in an older garden keeps working.
         yield return Wild(passive, NodeKind.NebulaBloom, "Nebula Bloom", Shape.Swirl, 0xF4EEFA, WildUnlock.Start,
-            "Power reaching a seedling within 5 links counts double.", "Retired: no longer grows.") with
+            "No longer grows. Power reaching a seedling within 5 links counts double.\nFruit: 3 Glows", "Retired: no longer grows.") with
         {
             MaxFruits = 3, SeedlingBoost = Tuning.NebulaFill, Retired = true,
         };

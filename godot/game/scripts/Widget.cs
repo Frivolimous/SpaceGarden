@@ -1181,6 +1181,8 @@ public partial class Widget : Node
             SetAlmanac(true);
             if (page == "codex") almanac.ShowPage(Almanac.Page.Codex);
             else if (page == "evolutions") almanac.ShowPage(Almanac.Page.Evolutions);
+            // --almanacsize=W,H: its size (at 100%), to see a whole page in one shot.
+            if (Value("almanacsize")?.Split(',') is [var w, var h]) almanac.Resize(new Vector2(float.Parse(w), float.Parse(h)));
         }
         if (Value("research") is { } shown)
         {

@@ -168,6 +168,13 @@ public partial class Almanac : FloatingWindow
         scroll.ScrollVertical = 0; // the newest at the top
     }
 
+    // Dev aid (--almanacsize): its size, at 100% text.
+    public void Resize(Vector2 to)
+    {
+        size = (to * UiStyle.Scale).Max(MinSize);
+        sizeScale = UiStyle.Scale;
+    }
+
     protected override void LetGo()
     {
         base.LetGo();
@@ -280,10 +287,25 @@ public partial class Almanac : FloatingWindow
             if (kinds.Count == 0) return;
             codex.AddChild(Heading(title, null, codex.GetChildCount() == 0, 0));
             var grid = Cards();
+            bool sharedShown = false;
             foreach (var (spec, age) in kinds)
+            {
+                string when = spec.Kind == NodeKind.Core ? "From the start" : $"Found day {Tracking.DayOf(age)}, {Tracking.ClockOf(age)}";
+                // The fruits that all do the same (burr, note, berry, wood) share one card, where the first of them
+                // found would be: all four named, each one's shape in its hue (Jeremy, Dec 2).
+                if (spec.Description == NodeBase.FruitText)
+                {
+                    if (sharedShown) continue;
+                    sharedShown = true;
+                    var same = NodeSpecs.All.Values.Where(s => s.Description == NodeBase.FruitText).OrderBy(s => s.Name).ToList();
+                    grid.AddChild(EntryCard(string.Join(", ", same.Select(s => s.Name)), spec.Shape, UiStyle.Text,
+                        spec.Description, when, icons: same.Select(s => (s.Shape, GardenView.Rgb(s.Rgb))).ToList()));
+                    continue;
+                }
                 grid.AddChild(EntryCard(spec.Name, spec.Shape, GardenView.Rgb(spec.Rgb),
                     spec.Description, // (a wildflower's quirk is its card's alone: Jeremy, Nov 4)
-                    spec.Kind == NodeKind.Core ? "From the start" : $"Found day {Tracking.DayOf(age)}, {Tracking.ClockOf(age)}"));
+                    when));
+            }
             codex.AddChild(grid);
         }
         // (Jeremy, Dec 1: the parts split in two, structure and flowers.)
@@ -355,9 +377,10 @@ public partial class Almanac : FloatingWindow
 
     // One entry as a small card (the Codex's and Evolutions' pages; ui-style.md 3.10): its shape and name in its
     // kind's ink, then a few words on what it does, then when (faint), pinned to the card's foot with its action (an
-    // evolution's bin) at the right. A note (an evolution not active yet) goes under the words, small and dim.
+    // evolution's bin) at the right. A note (an evolution not active yet) goes under the words, small and dim. Icons:
+    // several shapes, each in its own hue, in place of the one (the fruits' shared card).
     static PanelContainer EntryCard(string name, Shape shape, Color hue, string text, string when, Control? action = null,
-        string? note = null)
+        string? note = null, IReadOnlyList<(Shape Shape, Color Hue)>? icons = null)
     {
         var ink = UiStyle.KindInk(hue);
         var card = new PanelContainer
@@ -372,7 +395,15 @@ public partial class Almanac : FloatingWindow
         card.AddChild(column);
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         top.AddThemeConstantOverride("separation", UiStyle.Px(8));
-        top.AddChild(new ShapeIcon(shape, ink));
+        if (icons == null) top.AddChild(new ShapeIcon(shape, ink));
+        else
+        {
+            // (Side by side, closer than the name's gap.)
+            var shapes = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            shapes.AddThemeConstantOverride("separation", UiStyle.Px(2));
+            foreach (var (s, h) in icons) shapes.AddChild(new ShapeIcon(s, UiStyle.KindInk(h)));
+            top.AddChild(shapes);
+        }
         top.AddChild(new Label
         {
             Text = name,

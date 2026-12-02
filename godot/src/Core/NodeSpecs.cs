@@ -140,6 +140,11 @@ public static class NodeBase
     public const float PowerTransfer = 30f;
     public const float PowerTransferSub = 15f;
     public const float PowerToFruit = 15f;
+
+    // The Codex's one card for the fruits that all add a tenth to their flower's output (burr, note, berry, wood):
+    // each of their specs carries it (Jeremy, Dec 2).
+    public const string FruitText =
+        "Fruit grow only from growth motes, produced by Groves. Each adds 10% to the flower's output (power, genes or growth).";
 }
 
 // Ported from the TS game's data/NodeData.ts and data/Colors.ts (radius, mass, force, links, shape, colour) and its
@@ -167,14 +172,14 @@ public static class NodeSpecs
         {
             [NodeKind.Core] = new(NodeKind.Core)
             {
-                Name = "Core", Description = "The heart: makes power, and takes in genes.",
+                Name = "Core", Description = "The heart of the garden. Generates power and sends it along its links, absorbs gene motes to be spent in Expansions.",
                 Radius = 30, Mass = 30, Force = 30, MaxLinks = Tuning.StartCoreLinks, Shape = Shape.Circle, Rgb = 0xE5E570,
                 PowerStore = NodeBase.PowerStore * 4, PowerPerSecond = NodeBase.CoreGen, PowerWeight = 1.5f,
                 PowerTransferPerSecond = NodeBase.CoreGen * 1.8f, TakesBuffs = true,
             },
             [NodeKind.Stem] = new(NodeKind.Stem)
             {
-                Name = "Stem", Description = "Structure: carries power and motes. Low drain, less with leaves.",
+                Name = "Stem", Description = "Gives the plant more room to grow by allowing 2 links for new parts. Carries power and motes between parts.\nFruit: 2 Leaves, that reduce its power drain.",
                 Radius = 10, Mass = 1, Force = 1, MaxLinks = 3, Shape = Shape.Circle, Rgb = 0x07E000,
                 Fruit = NodeKind.Leaf, MaxFruits = 2, PowerToFruitPerSecond = NodeBase.PowerToFruit,
                 PowerStore = NodeBase.PowerStore * 3/4, PowerPerSecond = NodeBase.StemDrain, PowerWeight = 1.1f,
@@ -182,7 +187,7 @@ public static class NodeSpecs
             },
             [NodeKind.Generator] = new(NodeKind.Generator)
             {
-                Name = "Generator", Description = "Makes power for its branch.",
+                Name = "Generator", Description = "Generates power to keep other flowers healthy. Place it close to withering parts to maintain them.\nFruit: 2 Burrs, that increase its power generation.",
                 Radius = 15, Mass = 3, Force = 3, MaxLinks = 1, Shape = Shape.Pentagon, Rgb = 0xE5E570,
                 Fruit = NodeKind.Burr, MaxFruits = 2, PowerToFruitPerSecond = NodeBase.PowerToFruit,
                 PowerStore = NodeBase.PowerStore, PowerPerSecond = NodeBase.SmallGen, PowerWeight = 1.3f, // (Jeremy, Nov 4: was 1)
@@ -190,7 +195,7 @@ public static class NodeSpecs
             },
             [NodeKind.Lab] = new(NodeKind.Lab)
             {
-                Name = "Lab", Description = "Sends gene motes; only those that find the core count.",
+                Name = "Lab", Description = "Makes gene motes that wander your garden. Motes that make it to your core help you unlock the next expansion.\nFruit: 3 Notes, that increase gene generation.",
                 Radius = 15, Mass = 2, Force = 1.5f, MaxLinks = 1, Shape = Shape.Hexagon, Rgb = 0x9370E0,
                 Fruit = NodeKind.Research, MaxFruits = 3, PowerToFruitPerSecond = NodeBase.PowerToFruit,
                 PowerStore = NodeBase.PowerStore, PowerPerSecond = NodeBase.PowerDrain * 1.5f,
@@ -199,7 +204,7 @@ public static class NodeSpecs
             },
             [NodeKind.Grove] = new(NodeKind.Grove)
             {
-                Name = "Grove", Description = "Sends growth motes that grow fruit and new parts.",
+                Name = "Grove", Description = "Sends growth motes that help your garden grow. Growth motes can do 3 things: start the formation of new buds, speed up growing buds or grow fruit on stems and flowers.\nFruit: 3 Berries, that increase growth generation.",
                 Radius = 15, Mass = 2, Force = 1.5f, MaxLinks = 1, Shape = Shape.Square, Rgb = 0xE07000,
                 Fruit = NodeKind.Berry, MaxFruits = 3, PowerToFruitPerSecond = NodeBase.PowerToFruit,
                 PowerStore = NodeBase.PowerStore, PowerPerSecond = NodeBase.PowerDrain,
@@ -214,19 +219,19 @@ public static class NodeSpecs
             },
             [NodeKind.Burr] = new(NodeKind.Burr)
             {
-                Name = "Burr", Description = "Raises output by 10%.",
+                Name = "Burr", Description = NodeBase.FruitText,
                 Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Triangle, Rgb = 0xE02323,
                 PowerStore = NodeBase.FruitStore, FlowerBonus = 0.1f,
             },
             [NodeKind.Research] = new(NodeKind.Research)
             {
-                Name = "Note", Description = "Raises output by 10%.",
+                Name = "Note", Description = NodeBase.FruitText,
                 Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Pentagon, Rgb = 0x9370E0,
                 PowerStore = NodeBase.FruitStore, FlowerBonus = 0.1f,
             },
             [NodeKind.Berry] = new(NodeKind.Berry)
             {
-                Name = "Berry", Description = "Raises output by 10%.",
+                Name = "Berry", Description = NodeBase.FruitText,
                 Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Circle, Rgb = 0xF0A040,
                 PowerStore = NodeBase.FruitStore, FlowerBonus = 0.1f,
             },
@@ -237,7 +242,7 @@ public static class NodeSpecs
         // is the choice's; once an evolution is chosen, the evolution's target (see PlantNode.Store).
         all[NodeKind.Seedling] = new(NodeKind.Seedling)
         {
-            Name = "Seedling", Description = "Takes in power, then blooms into its chosen evolution's wildflower.",
+            Name = "Seedling", Description = "Must be manually planted. Choose an evolution then, when its power reaches maximum, it activates the evolution and transforms into a wildflower.",
             Radius = 11, Mass = 1.5f, Force = 1.5f, MaxLinks = 1, Shape = Shape.Sprout, Rgb = 0xB4F08C,
             PowerStore = NodeBase.PowerStore, PowerPerSecond = 0, PowerWeight = 1.5f, // (weight: Jeremy, Dec 1, kept after play; 1.2 from Nov 4)
             PowerTransferPerSecond = 0,
@@ -246,7 +251,7 @@ public static class NodeSpecs
         // the core does, into a pool of its own. Its upkeep rises with every level bought on it (see Garden.UpdateBoosts).
         all[NodeKind.Hub] = new(NodeKind.Hub)
         {
-            Name = "Hub", Description = "Catches gene motes for points of its own, which boost each kind of part. Each boost increases the Hub's drain.",
+            Name = "Hub", Description = "Must be manually planted. Absorbs gene motes, like the core, to earn Hub points. Each boost increases the Hub's drain.",
             Radius = 25, Mass = 20, Force = 20, MaxLinks = 3, Shape = Shape.Wheel, Rgb = 0x2ED89A,
             PowerStore = NodeBase.PowerStore * 10f, PowerPerSecond = -Tuning.HubUpkeep, PowerWeight = 1.1f,
             PowerTransferPerSecond = Tuning.HubTransfer,
