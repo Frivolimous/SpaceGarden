@@ -24,7 +24,7 @@ static class WildFlowers
         };
         yield return new NodeSpec(NodeKind.Glow)
         {
-            Name = "Glow", Description = "Sends 1 buff mote every 60s up to 6 links away, increasing flower output by +50% for 30s.",
+            Name = "Glow", Description = "Sends 1 buff mote every 60s up to 6 links away, increasing flower output for 30s.",
             Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Burst8, Rgb = 0xF6F6F0,
             PowerStore = NodeBase.FruitStore, Sends = BlobKind.Buff, BlobsPerHour = Tuning.GlowBlobs,
         };
@@ -118,7 +118,7 @@ static class WildFlowers
             PowerStore = 300, PowerPerSecond = -7, PowerTransferPerSecond = 15,
         };
         yield return Wild(grove, NodeKind.SeedPod, "Seed Pod", Shape.Oval, 0xEA8A34, WildUnlock.Start,
-            "A grove that sends out a huge burst of growth at once each minute, with a higher chance of producing wildflowers.\nFruit: 3 Berries", "Big bursts of growth every minute.") with
+            "A grove that sends out a huge burst of growth at once each minute.\nFruit: 3 Berries", "Big bursts of growth every minute.") with
         {
             BlobsPerHour = 1200, BlobBurst = 20, BlobValue = 2,
             PowerStore = 400, PowerPerSecond = -5, PowerTransferPerSecond = 15,
@@ -140,7 +140,7 @@ static class WildFlowers
 
         // The passive-only kinds.
         yield return Wild(passive, NodeKind.Buffer, "Buffer", Shape.Burst8, 0xF2F2F2, WildUnlock.Start,
-            "Sends a buff mote every 4s up to 6 links away, increasing flower output by +50% for 30s.\nFruit: 2 Glows", "Buffs nearby flowers.") with
+            "Sends a buff mote every 4s up to 6 links away, increasing flower output for 30s.\nFruit: 2 Glows", "Buffs nearby flowers.") with
         {
             Sends = BlobKind.Buff, BlobsPerHour = Tuning.BufferBlobs, MaxFruits = 2, PowerPerSecond = -5, // (Jeremy, Nov 4: was -10)
         };
