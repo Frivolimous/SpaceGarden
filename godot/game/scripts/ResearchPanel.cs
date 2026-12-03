@@ -90,6 +90,17 @@ public partial class ResearchPanel : FloatingWindow
     readonly Dictionary<Track, (Button Buy, BuyFill Fill)> smallBuys = new();
     Track? smallHovered;
 
+    // When a track's next upgrade is affordable at the rate genes reach the core now ("25m"; under a minute counted
+    // down live, steadily: Countdown, one a track), or null with no genes coming.
+    readonly Dictionary<Track, Countdown> countdowns = new();
+
+    string? Wait(Track track, double lacking, double perSecond)
+    {
+        if (!countdowns.TryGetValue(track, out var countdown)) countdowns[track] = countdown = new Countdown();
+        return countdown.Track(perSecond > 0 ? lacking / perSecond : null, SpaceGarden.Card.Clock) is { } wait
+            ? SpaceGarden.Card.Eta(wait) : null;
+    }
+
     public bool Minimised { get; private set; }
 
     public void SetMinimised(bool value)
@@ -295,7 +306,7 @@ public partial class ResearchPanel : FloatingWindow
             double lacking = next.Cost - garden.GeneBalance;
             card.Buy.Text = card.Affordable ? "Buy"
                 : !card.Hovered ? $"{UiStyle.NumShort(Math.Ceiling(lacking))} more"
-                : perSecond > 0 ? $"in {SpaceGarden.Card.Eta(lacking / perSecond)}" : "no genes coming";
+                : Wait(track, lacking, perSecond) is { } wait ? $"in {wait}" : "no genes coming";
             card.Fill.Progress = card.Affordable ? 1 : (float)Math.Clamp(garden.GeneBalance / next.Cost, 0, 1);
             card.Fill.Visible = !card.Affordable;
         }
@@ -306,7 +317,7 @@ public partial class ResearchPanel : FloatingWindow
             buy.Disabled = next == null || !garden.CanSpend(next.Cost);
             double lacking = next == null ? 0 : next.Cost - garden.GeneBalance;
             buy.Text = next == null ? $"{name}: done" : !buy.Disabled ? $"{name}: Buy"
-                : smallHovered == track ? (perSecond > 0 ? $"{name}: in {SpaceGarden.Card.Eta(lacking / perSecond)}" : $"{name}: no genes coming")
+                : smallHovered == track ? (Wait(track, lacking, perSecond) is { } wait ? $"{name}: in {wait}" : $"{name}: no genes coming")
                 : $"{name}: {UiStyle.NumShort(Math.Ceiling(lacking))} more";
             fill.Visible = next != null && buy.Disabled;
             fill.Progress = next == null ? 1 : (float)Math.Clamp(garden.GeneBalance / next.Cost, 0, 1);

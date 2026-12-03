@@ -413,18 +413,14 @@ public partial class ToolButton : Control
 
 // Build mode's bar (DESIGN.md, Shaping the garden; its look: ui-style.md 3.13): one row of the Move garden handle, a
 // pot, a trellis and a well to place, each with how many more the caps allow (greyed, with the garden size that brings
-// it, until then), the two views' switches, and Done. Pressing a tool starts carrying a new one off the bar: it
-// follows the pointer until let go.
+// it, until then), and Done. Pressing a tool starts carrying a new one off the bar: it follows the pointer until let
+// go. (The two views' switches moved to the Garden card on Dec 3: ViewSwitches.)
 public partial class ShapingBar : PanelContainer
 {
     public event Action<ShapingKind>? Started;
     public event Action? Done;
-    // The special views (Jeremy, Nov 3), switches after the tools: one at a time, or none.
-    public event Action<HeatView>? HeatPicked;
     // Move garden (Jeremy, Nov 3): a handle; dragging it moves the whole garden, tools and all.
     public event Action? MoveStarted;
-
-    readonly Dictionary<HeatView, Button> heatButtons = new();
 
     readonly Dictionary<ShapingKind, ToolButton> buttons = new();
     MoveHandle handle = null!;
@@ -440,28 +436,23 @@ public partial class ShapingBar : PanelContainer
         Build();
     }
 
-    // At a new text size: built again, as it was (the view switched on).
+    // At a new text size: built again.
     public void Restyle()
     {
-        var on = heatButtons.FirstOrDefault(b => b.Value.ButtonPressed).Key;
         foreach (var child in GetChildren())
         {
             RemoveChild(child);
             child.QueueFree();
         }
         buttons.Clear();
-        heatButtons.Clear();
         Build();
-        if (heatButtons.TryGetValue(on, out var pressed)) pressed.SetPressedNoSignal(true);
-        DressViews();
         Size = Vector2.Zero;
     }
 
     void Build()
     {
         AddThemeStyleboxOverride("panel", UiStyle.BuildBar());
-        // One row (ui-style.md 3.13): the Move garden handle, the tools, the two views' switches, Done; a divider
-        // between each group.
+        // One row (ui-style.md 3.13): the Move garden handle, the tools, Done; a divider between each group.
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         row.AddThemeConstantOverride("separation", 0);
         AddChild(row);
@@ -480,43 +471,9 @@ public partial class ShapingBar : PanelContainer
         }
         row.AddChild(UiStyle.PillDivider());
 
-        var views = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        views.AddThemeConstantOverride("separation", UiStyle.Space1);
-        row.AddChild(views);
-        foreach (var (view, text, tip) in new[]
-        {
-            (HeatView.Power, "Power", "Show each part's power on a heat map"),
-            (HeatView.Blobs, "Mote paths", "Show where gene, growth and buff motes have been going"),
-        })
-        {
-            var toggle = new Button
-            {
-                Text = text, TooltipText = tip, ToggleMode = true,
-                FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand,
-                SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            };
-            UiStyle.Style(toggle, UiStyle.ButtonKind.Quiet);
-            toggle.Toggled += on =>
-            {
-                foreach (var (other, button) in heatButtons) if (other != view) button.SetPressedNoSignal(false);
-                DressViews();
-                HeatPicked?.Invoke(on ? view : HeatView.None);
-            };
-            heatButtons[view] = toggle;
-            views.AddChild(toggle);
-        }
-        row.AddChild(UiStyle.PillDivider());
-
         done = new ToolButton(Tool.Done) { TooltipText = "Done tending" };
         done.Pressed += () => Done?.Invoke();
         row.AddChild(done);
-    }
-
-    // Each view's switch in its look: Toggle-on while its view shows, Quiet otherwise.
-    void DressViews()
-    {
-        foreach (var button in heatButtons.Values)
-            UiStyle.Style(button, button.ButtonPressed ? UiStyle.ButtonKind.ToggleOn : UiStyle.ButtonKind.Quiet);
     }
 
     // The tutorial's beckon on a tool's button (or none).
@@ -550,11 +507,6 @@ public partial class ShapingBar : PanelContainer
     {
         if (show == showing) return;
         showing = show;
-        if (!show)
-        {
-            foreach (var button in heatButtons.Values) button.SetPressedNoSignal(false); // (they end with build mode)
-            DressViews();
-        }
         fade?.Kill();
         if (show)
         {
@@ -638,5 +590,55 @@ public partial class BeckonFrame : Control
         var rect = new Rect2(Vector2.Zero, Size).Grow(beat * 2);
         DrawRect(rect, UiStyle.BeckonShade, false, 4);
         DrawRect(rect, ToolButton.BeckonGold with { A = 0.5f + 0.5f * beat }, false, 2);
+    }
+}
+
+// The two special views' switches (Jeremy, Nov 3; DESIGN.md, Shaping the garden), "Power" and "Mote paths": one at a
+// time, or none. On the Garden card since Dec 3 (Jeremy, from the beta; until then on Build mode's bar), so they're
+// found with the garden's other numbers. Quiet buttons, Toggle-on while their view shows (ui-style.md 3.2).
+public partial class ViewSwitches : HBoxContainer
+{
+    public event Action<HeatView>? Picked;
+    readonly Dictionary<HeatView, Button> buttons = new();
+
+    // The view switched on now.
+    public HeatView View { get; private set; }
+
+    public ViewSwitches(HeatView view = HeatView.None)
+    {
+        MouseFilter = MouseFilterEnum.Pass;
+        AddThemeConstantOverride("separation", UiStyle.Space1);
+        foreach (var (kind, text, tip) in new[]
+        {
+            (HeatView.Power, "Power", "Show each part's power on a heat map"),
+            (HeatView.Blobs, "Mote paths", "Show where gene, growth and buff motes have been going"),
+        })
+        {
+            var toggle = new Button
+            {
+                Text = text, TooltipText = tip, ToggleMode = true,
+                FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand,
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            };
+            toggle.Toggled += on =>
+            {
+                Set(on ? kind : HeatView.None);
+                Picked?.Invoke(View);
+            };
+            buttons[kind] = toggle;
+            AddChild(toggle);
+        }
+        Set(view);
+    }
+
+    // Switched to this view (or none), without telling anyone.
+    public void Set(HeatView view)
+    {
+        View = view;
+        foreach (var (kind, button) in buttons)
+        {
+            button.SetPressedNoSignal(kind == view);
+            UiStyle.Style(button, kind == view ? UiStyle.ButtonKind.ToggleOn : UiStyle.ButtonKind.Quiet);
+        }
     }
 }

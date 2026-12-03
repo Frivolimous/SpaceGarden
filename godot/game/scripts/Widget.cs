@@ -324,11 +324,8 @@ public partial class Widget : Node
         {
             if (Garden.TutorialAllows(TutorialAction.MoveGarden)) gardenGrab = ToSim(ToWorld(PointerInViewport()));
         };
-        shapingBar.HeatPicked += view =>
-        {
-            main.View.Heat = view;
-            Garden.TrackTraffic = view == HeatView.Blobs;
-        };
+        // The special views, switched on the Garden card (Jeremy, Dec 3: from Build mode's bar); they end as it closes.
+        gardenCard.ViewPicked += ShowView;
         // A click anywhere off the plant lands in another window, which takes the focus: close the toolbar, the
         // core's menu and the card then (but not for the garden's own settings or dialog).
         window.FocusExited += () =>
@@ -627,12 +624,7 @@ public partial class Widget : Node
         Building = on;
         barAt = null;
         shapingBar.Appear(on);
-        if (!on)
-        {
-            gardenGrab = null;
-            main.View.Heat = HeatView.None;
-            Garden.TrackTraffic = false;
-        }
+        if (!on) gardenGrab = null;
         if (toolbar.TargetTool != null) toolbar.HideAway(); // a part's (the core's, under its menu) stays
         movingTool = null;
         fromBar = false;
@@ -1441,6 +1433,18 @@ public partial class Widget : Node
     }
 
     // The part's card, or with none, no part card (and the garden's goes with it).
+    // Dev aid (screenshots): "--info" turns Info on and selects a part (the first lab, else the core), so the garden's
+    // card shows above the part's; "--view=power" or "--view=motes" switches on a special view there.
+    public void DevShowInfo(string? view)
+    {
+        gardenInfo = true;
+        coreMenu.SetActive(Tool.Info, true);
+        Select(Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Lab) ?? Garden.Core);
+        var heat = view switch { "power" => HeatView.Power, "motes" => HeatView.Blobs, _ => HeatView.None };
+        gardenCard.SetView(heat);
+        ShowView(heat);
+    }
+
     void Select(PlantNode? node)
     {
         if (node != null) partCard.ShowPart(node);
@@ -1496,7 +1500,24 @@ public partial class Widget : Node
     void ShowGardenCard()
     {
         if (gardenInfo && (selected != null || coreMenu.IsOpen)) gardenCard.ShowGarden();
-        else gardenCard.Close();
+        else
+        {
+            gardenCard.Close();
+            // A special view switched on there ends with it.
+            if (gardenCard.View != HeatView.None)
+            {
+                gardenCard.SetView(HeatView.None);
+                ShowView(HeatView.None);
+            }
+        }
+    }
+
+    // A special view (Power, Mote paths) drawn over the plant, or none; Mote paths counts the motes' traffic while on.
+    void ShowView(HeatView view)
+    {
+        main.View.Heat = view;
+        Garden.TrackTraffic = view == HeatView.Blobs;
+        activeTime = SettleSeconds;
     }
 
     void OpenSettings(Vector2I at)

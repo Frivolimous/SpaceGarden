@@ -189,6 +189,7 @@ public partial class Main : Node2D
             awayNote = CatchUp((awayFor == "" ? 8 : double.Parse(awayFor)) * 3600) ?? awayNote;
 
         ShowGarden();
+        if (args.ContainsKey("info")) widget.DevShowInfo(args.GetValueOrDefault("view")); // (once the view is made)
         if (awayNote != null) ShowAwayNote(awayNote);
         ShowToolsGained();
 

@@ -269,7 +269,7 @@ Number format, one helper `UiStyle.Num`:
 - **A tilde marks any estimated value** ("Reaching the core | ~87%").
 - **Compact inside buttons and pills** (`UiStyle.NumShort`): from 100,000 up, "465K more" (K with no decimal) and
   "1.2M more" (M with one). Cards, headers and the cost under an offer keep full numbers.
-- Durations "3h 22m", "8h 0m".
+- Durations "3h 22m", "8h 0m"; under a minute "45s" (Dec 3: it read "under 1m").
 
 ## 3. Components
 
@@ -306,6 +306,13 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
   why.)
 - **Genes** on the Garden card is `Gene`. **Next** shows the offer in `Text` and its cost in `Gene` ("+1 stem,
   100"); when the balance covers the cost the whole value is `Room`.
+- **Made : used** (Dec 3, from the beta): two joined rows after `Gen : drain`, the same colon form, rates per
+  minute, the used rate an estimate with its tilde: `Genes made : used | 26/min : ~20/min` (the made rate in `Gene`,
+  as the balance) and `Growth made : used | 85/min : ~70/min` (all `Text`). No state colour.
+- **View switches** (Dec 3, from Build mode's bar): "Power" and "Mote paths" at the foot of the Garden card, a group
+  gap (8 px) under the last row, as Quiet / Toggle-on buttons 4 px apart, left-aligned. Only on the Garden card.
+- **Countdowns:** an ETA under a minute reads in whole seconds, rounded up, and counts down live ("ETA 12s"), never
+  under "1s" (`Card.Eta`; steadied by `Countdown`). From a minute it reads in minutes as before ("1m", "25m").
 - Groups are separated by 8 px. Where the Garden card and a part card share a panel, an `EdgeSoft` divider with 8 px
   above and below splits them.
 
@@ -479,8 +486,7 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
 ### 3.13 Build mode
 - **Bar:** one `Pill()` row, 40 high, in this order: move handle (32 × 32, icon in the 20 px area like the rest;
   it is oversized today), an `EdgeSoft` vertical divider (20 high, 4 px either side), the shaping-tool buttons,
-  another divider, the two switches "Power" and "Mote paths" as Quiet / Toggle-on buttons 4 px apart, a divider, the
-  Done check.
+  another divider, the Done check. (The two view switches moved to the Garden card on Dec 3: 3.2.)
 - **Tool count:** a 14 px `SurfaceSunken` disc at the button's bottom-right corner with the count in `FontLabel`
   `Text`. A tool with none left: icon and count in `TextFaint`.
 - **Links badges on parts:** the count ("3 / 3" stays "3/3" here, for width) in `FontLabel` on a soft patch, not a

@@ -1460,6 +1460,22 @@ public sealed class Garden
         return Walk(lab, genes: true, ref counts, null) == Core;
     }
 
+    // One growth blob's walk from this grove, with nothing fed or shown: whether a part took it in (tests check
+    // GardenStats.GrowthTaken against it).
+    internal bool WalkGrowth(PlantNode grove)
+    {
+        var counts = CountKinds();
+        return Walk(grove, genes: false, ref counts, null) != null;
+    }
+
+    // For the growth estimate (GardenStats.GrowthTaken): the chance a part takes in a growth blob that reaches it now,
+    // as Absorbs rolls it (with the caps as they stand).
+    internal Func<PlantNode, double> GrowthTakes()
+    {
+        var counts = CountKinds();
+        return node => node.Forming != null ? 1 : CanStartFruit(node) || CanBud(node, counts) ? Tuning.AbsorbChance : 0;
+    }
+
     // The parts that take gene blobs in: the core, and the Hub (into its own pool) until every path is complete; then
     // gene blobs pass through it as through any part.
     public bool CatchesGenes(PlantNode part) => part == Core || (part.IsHub && !HubComplete);

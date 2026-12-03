@@ -4,12 +4,19 @@ namespace SpaceGarden.Core;
 // its caps, its flowers, what's forming, its genes to spend and how fast more reach the core. Worked out from the
 // garden as it is now; it changes nothing. Seedlings counts the seedlings growing, and SeedlingPower and SeedlingStore
 // sum their power and stores (kept apart from PowerHeld and PowerStore: their power goes to their evolutions).
+// Made against used (Jeremy, Dec 3, from the beta: there was no overall growth figure, and the gene rate was only in
+// Expansions), per growth hour, on average, now. Genes made are what the labs' blobs carry as they leave (the lab cards'
+// Genes, summed); genes used are those that reach the core (GenesPerHour, with the faded share from the labs' Hub
+// milestones) and the Hub. Growth is counted in basic growth blobs (one of BlobGrowth; a Lumber Grove's are worth
+// less): made is what the groves send, used what parts take in (GrowthTaken). The rest fades on the way. An Amplifier's
+// doubling counts in used, so used can top made. (A Comet Bloom's mixed burst is left out, as in the gene rate.)
 public sealed record GardenStats(
     float PowerHeld, float PowerStore, float Production, float Upkeep, float FullProduction, float FullUpkeep,
     int Stems, int Generators, int Groves, int Labs, int CoreLinksUsed, Capacity Capacity,
     int Fruit, int FruitRoom, IReadOnlyDictionary<NodeKind, int> BudsForming,
     double Genes, double GeneBalance, double GenesPerHour, Upgrade? Cheapest, int WildFlowers = 0,
-    int Seedlings = 0, float SeedlingPower = 0, float SeedlingStore = 0)
+    int Seedlings = 0, float SeedlingPower = 0, float SeedlingStore = 0,
+    double GenesMadePerHour = 0, double GenesUsedPerHour = 0, double GrowthMadePerHour = 0, double GrowthUsedPerHour = 0)
 {
     public float PowerFill => PowerStore > 0 ? PowerHeld / PowerStore : 0;
 
@@ -33,7 +40,9 @@ public sealed record GardenStats(
         int stems = 0, generators = 0, groves = 0, labs = 0, fruit = 0, fruitRoom = 0;
         int seedlings = 0;
         float seedlingPower = 0, seedlingStore = 0;
-        double genesPerHour = 0;
+        double genesPerHour = 0, genesMade = 0, hubGenes = 0, growthMade = 0, growthUsed = 0;
+        var takes = garden.GrowthTakes();
+        bool hubCatches = garden.Nodes.Any(n => n.IsHub && garden.CatchesGenes(n));
         var buds = new Dictionary<NodeKind, int>();
         foreach (var n in garden.Nodes)
         {
@@ -66,12 +75,27 @@ public sealed record GardenStats(
                 case NodeKind.Stem: stems++; break;
                 case NodeKind.Generator: generators++; break;
             }
-            // Wild labs (a Wild Lab, Lichen) send genes too.
-            if (n.Spec.Sends == BlobKind.Genes) genesPerHour += GenesPerHourFrom(garden, n);
+            // Wild labs (a Wild Lab, Lichen) send genes too; a Lumber Grove or a Seed Pod growth.
+            if (n.Spec.Sends == BlobKind.Genes)
+            {
+                double made = Garden.BlobsPerHour(n) * Tuning.BlobGenes * Garden.ValueOf(n) * Comet(garden);
+                var worth = GeneWorth(garden, n); // (one walk for both: as GenesPerHourFrom, and the Hub's share)
+                genesMade += made;
+                genesPerHour += made * (worth.Core + worth.Faded * garden.FadedGenes);
+                if (hubCatches) hubGenes += made * worth.Hub;
+            }
+            else if (n.Spec.Sends == BlobKind.Growth)
+            {
+                double made = Garden.BlobsPerHour(n) * Garden.ValueOf(n) * Comet(garden);
+                if (made <= 0) continue;
+                growthMade += made;
+                growthUsed += made * GrowthTaken(garden, n, takes);
+            }
         }
         return new GardenStats(held, store, production, upkeep, fullProduction, fullUpkeep, stems, generators, groves, labs,
             garden.Core.Branches.Count, garden.Caps, fruit, fruitRoom, buds, garden.Genes, garden.GeneBalance, genesPerHour,
-            garden.Cheapest, garden.WildCount, seedlings, seedlingPower, seedlingStore);
+            garden.Cheapest, garden.WildCount, seedlings, seedlingPower, seedlingStore,
+            genesMade, genesPerHour + hubGenes, growthMade, growthUsed);
     }
 
     // The genes a lab gets to the core per growth hour, on average: the blobs it makes now, times what each brings the
@@ -86,6 +110,68 @@ public sealed record GardenStats(
     }
 
     static double Comet(Garden garden) => garden.CometActive ? Tuning.CometBlobValue : 1;
+
+    // ==== GROWTH TAKEN ==== \\
+
+    // What a growth blob leaving this grove is worth where a part takes it in, on average (the chance it's taken, an
+    // Amplifier's doubling weighed in): the blob's walk as odds, as for genes (Walk), but every part on the way may take
+    // it, at its chance now (Garden.GrowthTakes: always while something forms in it, AbsorbChance with room to start
+    // something). Growth blobs go BlobMaxHops links (the labs' reach milestone is theirs alone).
+    public static double GrowthTaken(Garden garden, PlantNode grove) => GrowthTaken(garden, grove, garden.GrowthTakes());
+
+    static double GrowthTaken(Garden garden, PlantNode grove, Func<PlantNode, double> takes)
+    {
+        var (amplifyChance, amplifiedWorth) = garden.Amplify;
+        // The worth of being at a part, having come from another (null: still at the grove), and whether amplified.
+        var now = new Dictionary<(PlantNode At, PlantNode? From, bool Amplified), double> { [(grove, null, false)] = 1 };
+        var next = new Dictionary<(PlantNode At, PlantNode? From, bool Amplified), double>();
+        double taken = 0;
+        for (int hop = 0; hop < Tuning.BlobMaxHops && now.Count > 0; hop++)
+        {
+            next.Clear();
+            foreach (var ((at, from, amplified), worth) in now)
+            {
+                if (garden.SmartAt(at, BlobKind.Growth))
+                {
+                    Spread(at, from, amplified, worth * garden.SmartChance, smart: true);
+                    Spread(at, from, amplified, worth * (1 - garden.SmartChance), smart: false);
+                }
+                else Spread(at, from, amplified, worth, smart: false);
+            }
+            (now, next) = (next, now);
+        }
+        return taken;
+
+        void Spread(PlantNode at, PlantNode? from, bool amplified, double worth, bool smart)
+        {
+            if (worth <= 0) return;
+            int options = 0;
+            foreach (var branch in at.Branches) if (garden.Wanders(at, branch, BlobKind.Growth, smart)) options++;
+            if (at.Parent is { } parent && garden.Wanders(at, parent, BlobKind.Growth, smart)) options++;
+            if (options == 0) return; // (walled in: it fades)
+            var skip = options > 1 && from != null && garden.Wanders(at, from, BlobKind.Growth, smart) ? from : null;
+            double each = worth / (skip != null ? options - 1 : options);
+            void Go(PlantNode to)
+            {
+                if (to == skip || !garden.Wanders(at, to, BlobKind.Growth, smart)) return;
+                // (As Garden.Walk: taken in first, then an Amplifier may amplify what passes on.)
+                double chance = takes(to);
+                taken += each * chance;
+                double on = each * (1 - chance);
+                if (on <= 0) return;
+                if (!amplified && to.Spec.DoublesBlobs && amplifyChance > 0)
+                {
+                    Add((to, at, true), on * amplifyChance * amplifiedWorth);
+                    Add((to, at, false), on * (1 - amplifyChance));
+                }
+                else Add((to, at, amplified), on);
+            }
+            foreach (var branch in at.Branches) Go(branch);
+            if (at.Parent != null) Go(at.Parent);
+        }
+
+        void Add((PlantNode, PlantNode?, bool) key, double worth) => next[key] = next.GetValueOrDefault(key) + worth;
+    }
 
     // The chance a gene blob leaving this lab finds the core before it fades (DESIGN.md, Economy, Blobs): the blob's
     // walk (Garden.Walk) followed exactly, as odds instead of dice. At each part it takes any link but the one it came

@@ -26,11 +26,24 @@ public partial class Card : PanelContainer
     static int GroupGap => UiStyle.Space2; // between groups of rows
 
     Label heading = null!;
-    VBoxContainer column = null!;
+    VBoxContainer column = null!, body = null!;
     // Each row: [0] the label (or a note across the card), [1] the gap, [2..] the value's pieces.
     readonly List<HBoxContainer> rows = new();
     double refreshTimer;
     Tween? fade;
+
+    // The two special views' switches, under the Garden card's rows (Jeremy, Dec 3: moved from Build mode's bar), and
+    // their row; Picked passes on a switch's view (or none).
+    ViewSwitches? views;
+    Control viewsRow = null!;
+    public event Action<HeatView>? ViewPicked;
+
+    // The view switched on now; and switched without telling anyone (the widget ends it as the card closes).
+    public HeatView View => views?.View ?? HeatView.None;
+    public void SetView(HeatView view) => views?.Set(view);
+
+    // The waits counted down live under a minute (Countdown): the next upgrade's, and the Hub's next point's.
+    readonly Countdown nextCountdown = new(), hubCountdown = new();
 
     // What it shows: a part, or the garden (null) while ShowsGarden.
     public PlantNode? Part { get; private set; }
@@ -93,6 +106,15 @@ public partial class Card : PanelContainer
         top.AddChild(moonlit);
         column.AddChild(top);
         column.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, UiStyle.Space1) });
+        body = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        body.AddThemeConstantOverride("separation", 0);
+        column.AddChild(body);
+        // The views' switches, a group gap under the rows (as they were, the view switched on).
+        views = new ViewSwitches(views?.View ?? HeatView.None);
+        views.Picked += view => ViewPicked?.Invoke(view);
+        viewsRow = UiStyle.Padded(views, 0, GroupGap, 0, 0);
+        viewsRow.Visible = ShowsGarden;
+        column.AddChild(viewsRow);
     }
 
     Label buffTime = null!;
@@ -123,6 +145,7 @@ public partial class Card : PanelContainer
         bool wasOpen = IsOpen;
         Part = part;
         ShowsGarden = garden;
+        viewsRow.Visible = garden;
         refreshTimer = 0;
         if (wasOpen) return;
         if (!covered) Appear(true);
@@ -250,7 +273,7 @@ public partial class Card : PanelContainer
             Row(ref used, "Hub points", (UiStyle.Num(garden.HubPoints), HubInk));
             Row(ref used, "Next point", $"{UiStyle.Num(Math.Ceiling(garden.NextPointCost - garden.HubPool))} genes");
             // (" (in 25m)" from the Hub's panel, as an aside without its brackets.)
-            string when = HubPanel.NextPointIn(garden, speed).Trim().TrimStart('(').TrimEnd(')');
+            string when = HubPanel.NextPointIn(garden, speed, hubCountdown).Trim().TrimStart('(').TrimEnd(')');
             if (when != "") Note(ref used, when);
         }
         // On the core: an evolution whose seedling was pruned before it bloomed, which the next one planted takes up.
@@ -287,6 +310,15 @@ public partial class Card : PanelContainer
         // aside, as on the parts' "sends" rows): the state colour on the power gen alone.
         Row(ref used, "Gen : drain", (PerSecond(stats.Production * speed), GenInk(stats.Production, stats.Upkeep)),
             ($" : {PerSecond(stats.Upkeep * speed)}", Ink));
+        // Genes and growth, made against used, the same way (Jeremy, Dec 3, from the beta): what the labs and groves
+        // send, and what reaches the core and the Hub, or a part that takes it in; the rest fades on the way. Used is an
+        // estimate (a tilde, 2.8). Shown once there's a lab, or a grove.
+        if (stats.GenesMadePerHour > 0 || stats.Labs > 0)
+            Row(ref used, "Genes made : used", (PerMinute(stats.GenesMadePerHour, speed), GeneInk),
+                ($" : ~{PerMinute(stats.GenesUsedPerHour, speed)}", Ink));
+        if (stats.GrowthMadePerHour > 0 || stats.Groves > 0)
+            Row(ref used, "Growth made : used", PerMinute(stats.GrowthMadePerHour, speed)
+                + $" : ~{PerMinute(stats.GrowthUsedPerHour, speed)}");
         // The balance to spend, in the genes' purple; then the cheapest next upgrade, its cost in purple (the whole
         // value green once the balance covers it), and when the balance will (or that it does: waiting in Expansions).
         if (stats.Cheapest is { } next)
@@ -295,7 +327,8 @@ public partial class Card : PanelContainer
             bool affordable = stats.GeneBalance >= next.Cost;
             Row(ref used, "Next", ($"{next.Name}, ", affordable ? RoomGreen : Ink),
                 (UiStyle.Num(next.Cost), affordable ? RoomGreen : GeneInk));
-            string? when = stats.SecondsToNext is { } eta ? eta <= 0 ? "in Expansions" : $"ETA {Eta(eta / speed)}"
+            double? wait = nextCountdown.Track(stats.SecondsToNext / speed, Clock);
+            string? when = wait is { } eta ? eta <= 0 ? "in Expansions" : $"ETA {Eta(eta)}"
                 : stats.Labs == 0 ? "grow a lab" : null;
             if (when != null) Note(ref used, when);
         }
@@ -322,6 +355,12 @@ public partial class Card : PanelContainer
     static string Whole(double value) => UiStyle.Num(Math.Round(value));
 
     static string PerSecond(double rate) => $"{UiStyle.Rate(rate)}/s";
+
+    // A rate per growth hour, as a real one a minute.
+    static string PerMinute(double perHour, double speed) => $"{UiStyle.Rate(perHour / 60 * speed)}/min";
+
+    // The real clock, in seconds, for the countdowns.
+    public static double Clock => Time.GetTicksMsec() / 1000.0;
 
     void Row(ref int used, string label, string value) => Row(ref used, label, (value, Ink));
 
@@ -372,7 +411,7 @@ public partial class Card : PanelContainer
             made.AddThemeConstantOverride("separation", 0);
             made.AddChild(new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = LabelLook });
             made.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(ColumnGap, 0) });
-            column.AddChild(made);
+            body.AddChild(made);
             rows.Add(made);
         }
         var row = rows[used++];
@@ -408,10 +447,11 @@ public partial class Card : PanelContainer
     // Room under a cap: green while any is left, however much, white at the cap. A step, not a ramp.
     static Color RoomInk(int used, int cap) => cap == int.MaxValue || cap <= 0 || used >= cap ? Ink : RoomGreen;
 
-    // A short time to wait, in real seconds: "under 1m", "25m", "4h 47m", "2d 3h".
+    // A short time to wait, in real seconds: "45s", "25m", "4h 47m", "2d 3h". Under a minute in whole seconds, rounded
+    // up, so a countdown (Countdown) ticks once a second and reads "1s" last (Dec 3; it read "under 1m").
     public static string Eta(double seconds)
     {
-        if (seconds < 60) return "under 1m";
+        if (seconds < Countdown.Range) return $"{Math.Max(1, Math.Ceiling(seconds)):0}s";
         double minutes = Math.Round(seconds / 60);
         if (minutes < 60) return $"{minutes:0}m";
         double hours = Math.Floor(minutes / 60);
