@@ -6,11 +6,12 @@ namespace SpaceGarden;
 // slot in the core's menu or its ✕, moved by dragging its header and resized by the grip in its corner. It keeps its
 // place and size until the garden quits.
 //
-// Tabs across the top: the Journal, the Codex (step 5d) and Evolutions (5c), Stats if player-facing graphs come. The Journal is the
+// Tabs across the top: the Journal, Basics, the Codex (step 5d) and Evolutions (5c), Stats if player-facing graphs come. The Journal is the
 // garden's moments, newest first, under a heading for each day of its life ("Day 2"), each with the time on that day.
 // The Codex lists the kinds the garden has discovered (only those: a kind is discovered the first time it grows), each
 // with what it does and when it was first found, under Structure, Flowers, Wildflowers and Fruit. Evolutions lists the
-// garden's evolutions (see RefreshEvolutions). The page scrolls under the wheel, by its bar, or dragged from anywhere on
+// garden's evolutions (see RefreshEvolutions). Basics is the garden's general rules, a heading and a paragraph each
+// (Core's Basics, Jeremy's words of Dec 3), the same for every garden. The page scrolls under the wheel, by its bar, or dragged from anywhere on
 // it (Jeremy, Dec 1; see DragScroll).
 public partial class Almanac : FloatingWindow
 {
@@ -25,9 +26,9 @@ public partial class Almanac : FloatingWindow
     public static readonly Color DiscoveryInk = UiStyle.Accent;
     static readonly Color EvolutionInk = UiStyle.KindInk(NodeKind.Seedling); // a seedling's green
 
-    VBoxContainer list = null!, codex = null!, evolutions = null!;
+    VBoxContainer list = null!, basics = null!, codex = null!, evolutions = null!;
     ScrollContainer scroll = null!;
-    Button journalTab = null!, codexTab = null!, evolutionsTab = null!;
+    Button journalTab = null!, basicsTab = null!, codexTab = null!, evolutionsTab = null!;
     Page page;
     Tracking? shownFor; // whose journal it shows (a new garden has a new one), and how much of it
     int shownEntries, shownKinds = -1;
@@ -68,6 +69,7 @@ public partial class Almanac : FloatingWindow
         AddTabs(UiStyle.Padded(tabs, HeaderLeft - WindowTab.Pad, 0, HeaderRight, 0));
         var group = new ButtonGroup();
         tabs.AddChild(journalTab = Tab("Journal", group, () => ShowPage(Page.Journal)));
+        tabs.AddChild(basicsTab = Tab("Basics", group, () => ShowPage(Page.Basics)));
         tabs.AddChild(codexTab = Tab("Codex", group, () => ShowPage(Page.Codex)));
         tabs.AddChild(evolutionsTab = Tab("Evolutions", group, () => ShowPage(Page.Evolutions)));
         journalTab.SetPressedNoSignal(true);
@@ -92,6 +94,10 @@ public partial class Almanac : FloatingWindow
         list = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         list.AddThemeConstantOverride("separation", EntryGap);
         pages.AddChild(list);
+        basics = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
+        basics.AddThemeConstantOverride("separation", 0);
+        pages.AddChild(basics);
+        BuildBasics();
         codex = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
         codex.AddThemeConstantOverride("separation", 0);
         pages.AddChild(codex);
@@ -134,17 +140,36 @@ public partial class Almanac : FloatingWindow
         return box;
     }
 
-    public enum Page { Journal, Codex, Evolutions }
+    public enum Page { Journal, Basics, Codex, Evolutions }
+
+    // Basics: each topic's heading, then its paragraph in the body text. Built once; it never changes.
+    void BuildBasics()
+    {
+        foreach (var (title, text) in Basics.Topics)
+        {
+            basics.AddChild(Heading(title, null, basics.GetChildCount() == 0, 0));
+            basics.AddChild(new Label
+            {
+                Text = text,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                MouseFilter = MouseFilterEnum.Pass,
+                LabelSettings = UiStyle.FontBody(Ink),
+            });
+        }
+    }
 
     // Shows a page, its tab chosen.
     public void ShowPage(Page page)
     {
         this.page = page;
         list.Visible = page == Page.Journal;
+        basics.Visible = page == Page.Basics;
         codex.Visible = page == Page.Codex;
         evolutions.Visible = page == Page.Evolutions;
         // (Set quietly, so the others are let go by hand: the group only does that for a click.)
         journalTab.SetPressedNoSignal(page == Page.Journal);
+        basicsTab.SetPressedNoSignal(page == Page.Basics);
         codexTab.SetPressedNoSignal(page == Page.Codex);
         evolutionsTab.SetPressedNoSignal(page == Page.Evolutions);
         scroll.ScrollVertical = 0;
@@ -198,6 +223,7 @@ public partial class Almanac : FloatingWindow
         refreshTimer = RefreshSeconds;
         var tracking = garden.Tracking;
         Note.Text = $"Day {Tracking.DayOf(tracking.Age)}, {Tracking.ClockOf(tracking.Age)}";
+        if (basics.Visible) return; // (the same always)
         if (codex.Visible)
         {
             RefreshCodex(tracking);

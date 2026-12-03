@@ -103,3 +103,24 @@ public class EvolutionTextTests
         Assert.Equal("Buffs from the Buffer Flower and Glow Fruit give +100% output", Text(EvolutionKind.ResonantFrequency, 2));
     }
 }
+
+// The Basics page (Jeremy, Dec 3): flat text, and its numbers the rules' own.
+public class BasicsTests
+{
+    [Fact]
+    public void Topics_are_flat_text_with_the_rules_numbers()
+    {
+        Assert.Equal(9, Basics.Topics.Count);
+        Assert.Equal(Basics.Topics.Count, Basics.Topics.Select(t => t.Title).Distinct().Count());
+        foreach (var (title, text) in Basics.Topics)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(text), title);
+            Assert.DoesNotContain("*", text);
+            Assert.DoesNotContain("[", text); // no bbcode
+            Assert.DoesNotContain("  ", text);
+        }
+        string motes = Basics.Topics.Single(t => t.Title == "Motes").Text;
+        Assert.Contains($"take {Tuning.BlobMaxHops} steps", motes);
+        Assert.Contains($"only take {Tuning.BufferReach} steps", motes);
+    }
+}

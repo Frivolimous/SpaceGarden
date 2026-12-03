@@ -407,7 +407,8 @@ for the core menu's slot label, the prune confirm, and any future label that sit
   8 px, name in `FontBodyStrong` in the kind's ink; description `FontBody` `Text`; date `FontSmall` `TextFaint`
   pinned to the bottom of the card.
 - The delete bin: `TextFaint`, `Danger` on hover, then the Armed look.
-- Section headings inside the Codex (Parts, Wildflowers, Fruit) are `FontLabel`.
+- Section headings inside the Codex (Structure, Flowers, Wildflowers, Fruit) are `FontLabel`.
+- Basics: each topic a `FontLabel` heading (spaced as the Codex's) over one `FontBody` `Text` paragraph, no cards.
 
 ### 3.11 Settings menu and tooltips
 Both are native popups today in Godot's default theme. They stay native (right-click opens Settings at the pointer,
