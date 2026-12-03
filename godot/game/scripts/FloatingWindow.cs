@@ -261,6 +261,8 @@ public partial class FloatingWindow : PanelContainer
 public partial class ConfirmButton : Button
 {
     public event Action? Confirmed;
+    // Whether to ignore a press (the Almanac's: let go after a drag that scrolled its page).
+    public Func<bool>? Ignore;
 
     const double ConfirmSeconds = 3;
     static float BinSize => UiStyle.Px(24);
@@ -282,6 +284,7 @@ public partial class ConfirmButton : Button
         MouseExited += QueueRedraw;
         Pressed += () =>
         {
+            if (Ignore?.Invoke() == true) return;
             if (armed > 0)
             {
                 Disarm();

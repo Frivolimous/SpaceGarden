@@ -6,11 +6,13 @@ namespace SpaceGarden;
 // slot in the core's menu or its ✕, moved by dragging its header and resized by the grip in its corner. It keeps its
 // place and size until the garden quits.
 //
-// Tabs across the top: the Journal, the Codex (step 5d) and Evolutions (5c), Stats if player-facing graphs come. The Journal is the
+// Tabs across the top: the Journal, Basics, the Codex (step 5d) and Evolutions (5c), Stats if player-facing graphs come. The Journal is the
 // garden's moments, newest first, under a heading for each day of its life ("Day 2"), each with the time on that day.
 // The Codex lists the kinds the garden has discovered (only those: a kind is discovered the first time it grows), each
-// with what it does and when it was first found, under Parts, Wild flowers and Fruit. Evolutions lists the garden's
-// evolutions (see RefreshEvolutions). The page scrolls under the wheel.
+// with what it does and when it was first found, under Structure, Flowers, Wildflowers and Fruit. Evolutions lists the
+// garden's evolutions (see RefreshEvolutions). Basics is the garden's general rules, a heading and a paragraph each
+// (Core's Basics, Jeremy's words of Dec 3), the same for every garden. The page scrolls under the wheel, by its bar, or dragged from anywhere on
+// it (Jeremy, Dec 1; see DragScroll).
 public partial class Almanac : FloatingWindow
 {
     const double RefreshSeconds = 1;
@@ -24,9 +26,9 @@ public partial class Almanac : FloatingWindow
     public static readonly Color DiscoveryInk = UiStyle.Accent;
     static readonly Color EvolutionInk = UiStyle.KindInk(NodeKind.Seedling); // a seedling's green
 
-    VBoxContainer list = null!, codex = null!, evolutions = null!;
+    VBoxContainer list = null!, basics = null!, codex = null!, evolutions = null!;
     ScrollContainer scroll = null!;
-    Button journalTab = null!, codexTab = null!, evolutionsTab = null!;
+    Button journalTab = null!, basicsTab = null!, codexTab = null!, evolutionsTab = null!;
     Page page;
     Tracking? shownFor; // whose journal it shows (a new garden has a new one), and how much of it
     int shownEntries, shownKinds = -1;
@@ -35,8 +37,13 @@ public partial class Almanac : FloatingWindow
     Vector2 size = new(Width, Height);
     float sizeScale = UiStyle.Scale; // the text size its size was set at
 
-    // Being moved or resized: it takes the pointer even off its edge.
-    public override bool Dragging => base.Dragging || resize != null;
+    // Drag to scroll: a press on the page (not its bar) that moves past DragThreshold scrolls it; less is a click.
+    DragScroll pageDrag = new(DragThreshold);
+    static float DragThreshold => UiStyle.Px(6);
+    bool wasDown; // the left button, last frame (polled, as the pointer is)
+
+    // Being moved, resized or its page dragged: it takes the pointer even off its edge.
+    public override bool Dragging => base.Dragging || resize != null || pageDrag.Dragging;
 
     public Almanac() : base("Almanac", "Close the Almanac") { }
 
@@ -45,6 +52,7 @@ public partial class Almanac : FloatingWindow
     {
         size = (size * UiStyle.Scale / sizeScale).Round().Max(MinSize);
         sizeScale = UiStyle.Scale;
+        pageDrag = new DragScroll(DragThreshold);
         shownFor = null;
         codexFor = null;
         evolutionsShown = null;
@@ -61,6 +69,7 @@ public partial class Almanac : FloatingWindow
         AddTabs(UiStyle.Padded(tabs, HeaderLeft - WindowTab.Pad, 0, HeaderRight, 0));
         var group = new ButtonGroup();
         tabs.AddChild(journalTab = Tab("Journal", group, () => ShowPage(Page.Journal)));
+        tabs.AddChild(basicsTab = Tab("Basics", group, () => ShowPage(Page.Basics)));
         tabs.AddChild(codexTab = Tab("Codex", group, () => ShowPage(Page.Codex)));
         tabs.AddChild(evolutionsTab = Tab("Evolutions", group, () => ShowPage(Page.Evolutions)));
         journalTab.SetPressedNoSignal(true);
@@ -85,6 +94,10 @@ public partial class Almanac : FloatingWindow
         list = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         list.AddThemeConstantOverride("separation", EntryGap);
         pages.AddChild(list);
+        basics = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
+        basics.AddThemeConstantOverride("separation", 0);
+        pages.AddChild(basics);
+        BuildBasics();
         codex = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
         codex.AddThemeConstantOverride("separation", 0);
         pages.AddChild(codex);
@@ -127,17 +140,36 @@ public partial class Almanac : FloatingWindow
         return box;
     }
 
-    public enum Page { Journal, Codex, Evolutions }
+    public enum Page { Journal, Basics, Codex, Evolutions }
+
+    // Basics: each topic's heading, then its paragraph in the body text. Built once; it never changes.
+    void BuildBasics()
+    {
+        foreach (var (title, text) in Basics.Topics)
+        {
+            basics.AddChild(Heading(title, null, basics.GetChildCount() == 0, 0));
+            basics.AddChild(new Label
+            {
+                Text = text,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                MouseFilter = MouseFilterEnum.Pass,
+                LabelSettings = UiStyle.FontBody(Ink),
+            });
+        }
+    }
 
     // Shows a page, its tab chosen.
     public void ShowPage(Page page)
     {
         this.page = page;
         list.Visible = page == Page.Journal;
+        basics.Visible = page == Page.Basics;
         codex.Visible = page == Page.Codex;
         evolutions.Visible = page == Page.Evolutions;
         // (Set quietly, so the others are let go by hand: the group only does that for a click.)
         journalTab.SetPressedNoSignal(page == Page.Journal);
+        basicsTab.SetPressedNoSignal(page == Page.Basics);
         codexTab.SetPressedNoSignal(page == Page.Codex);
         evolutionsTab.SetPressedNoSignal(page == Page.Evolutions);
         scroll.ScrollVertical = 0;
@@ -161,10 +193,18 @@ public partial class Almanac : FloatingWindow
         scroll.ScrollVertical = 0; // the newest at the top
     }
 
+    // Dev aid (--almanacsize): its size, at 100% text.
+    public void Resize(Vector2 to)
+    {
+        size = (to * UiStyle.Scale).Max(MinSize);
+        sizeScale = UiStyle.Scale;
+    }
+
     protected override void LetGo()
     {
         base.LetGo();
         resize = null;
+        pageDrag.Release();
     }
 
     // Every frame: follows the pointer while its header or grip is held, keeps it on the screen, and refreshes its
@@ -177,11 +217,13 @@ public partial class Almanac : FloatingWindow
             sizeScale = UiStyle.Scale;
         }
         Place(pointer, screen, size);
+        FollowDrag(pointer);
 
         if (!IsOpen || (refreshTimer -= delta) > 0) return;
         refreshTimer = RefreshSeconds;
         var tracking = garden.Tracking;
         Note.Text = $"Day {Tracking.DayOf(tracking.Age)}, {Tracking.ClockOf(tracking.Age)}";
+        if (basics.Visible) return; // (the same always)
         if (codex.Visible)
         {
             RefreshCodex(tracking);
@@ -232,7 +274,30 @@ public partial class Almanac : FloatingWindow
         }
     }
 
-    // The Codex: the kinds discovered, under Parts, Wild flowers and Fruit, each in the order first found, as cards two
+    // Drag to scroll: a press that starts on the page (not its bar, the header or the grip) holds it; past the
+    // threshold the page follows the pointer until it's let go.
+    void FollowDrag(Vector2 pointer)
+    {
+        bool down = Input.IsMouseButtonPressed(MouseButton.Left);
+        if (down && !wasDown && IsOpen && Visible && resize == null && !base.Dragging && OnPage(pointer))
+            pageDrag.Press(pointer.Y, scroll.ScrollVertical);
+        else if (!down && pageDrag.Held)
+            pageDrag.Release();
+        wasDown = down;
+        if (pageDrag.Move(pointer.Y) is not float to) return;
+        scroll.ScrollVertical = Mathf.RoundToInt(to);
+        // (At the page's top or foot it stops short: held from there, so turning back moves it at once.)
+        if (Math.Abs(scroll.ScrollVertical - to) > 1) pageDrag.Stopped(pointer.Y, scroll.ScrollVertical);
+    }
+
+    bool OnPage(Vector2 point) =>
+        scroll.GetGlobalRect().HasPoint(point)
+        && !(scroll.GetVScrollBar() is { Visible: true } bar && bar.GetGlobalRect().HasPoint(point));
+
+    // A press on the page that turned into a drag isn't a click (a card's bin, let go over it after a drag).
+    bool DragNotClick() => pageDrag.Dragging;
+
+    // The Codex: the kinds discovered, under Structure, Flowers, Wildflowers and Fruit (NodeSpecs.SectionOf), each in the order first found, as cards two
     // to a row (see EntryCard): its shape and name in its hue, what it does (and a wild flower's quirk), and when it was
     // first found.
     void RefreshCodex(Tracking tracking)
@@ -242,21 +307,38 @@ public partial class Almanac : FloatingWindow
         shownKinds = tracking.Discovered.Count;
         foreach (var child in codex.GetChildren()) child.QueueFree();
         var found = tracking.Discovered.OrderBy(d => d.Value).ThenBy(d => d.Key).Select(d => (Spec: NodeSpecs.All[d.Key], Age: d.Value)).ToList();
-        void Section(string title, Func<NodeSpec, bool> which)
+        void Section(string title, CodexSection section)
         {
-            var kinds = found.Where(f => which(f.Spec)).ToList();
+            var kinds = found.Where(f => NodeSpecs.SectionOf(f.Spec) == section).ToList();
             if (kinds.Count == 0) return;
             codex.AddChild(Heading(title, null, codex.GetChildCount() == 0, 0));
             var grid = Cards();
+            bool sharedShown = false;
             foreach (var (spec, age) in kinds)
+            {
+                string when = spec.Kind == NodeKind.Core ? "From the start" : $"Found day {Tracking.DayOf(age)}, {Tracking.ClockOf(age)}";
+                // The fruits that all do the same (burr, note, berry, wood) share one card, where the first of them
+                // found would be: all four named, each one's shape in its hue (Jeremy, Dec 2).
+                if (spec.Description == NodeBase.FruitText)
+                {
+                    if (sharedShown) continue;
+                    sharedShown = true;
+                    var same = NodeSpecs.All.Values.Where(s => s.Description == NodeBase.FruitText).OrderBy(s => s.Name).ToList();
+                    grid.AddChild(EntryCard(string.Join(", ", same.Select(s => s.Name)), spec.Shape, UiStyle.Text,
+                        spec.Description, when, icons: same.Select(s => (s.Shape, GardenView.Rgb(s.Rgb))).ToList()));
+                    continue;
+                }
                 grid.AddChild(EntryCard(spec.Name, spec.Shape, GardenView.Rgb(spec.Rgb),
                     spec.Description, // (a wildflower's quirk is its card's alone: Jeremy, Nov 4)
-                    spec.Kind == NodeKind.Core ? "From the start" : $"Found day {Tracking.DayOf(age)}, {Tracking.ClockOf(age)}"));
+                    when));
+            }
             codex.AddChild(grid);
         }
-        Section("Parts", s => !s.IsFruit && !s.IsWild);
-        Section("Wildflowers", s => s.IsWild);
-        Section("Fruit", s => s.IsFruit);
+        // (Jeremy, Dec 1: the parts split in two, structure and flowers.)
+        Section("Structure", CodexSection.Structure);
+        Section("Flowers", CodexSection.Flowers);
+        Section("Wildflowers", CodexSection.Wildflowers);
+        Section("Fruit", CodexSection.Fruit);
     }
 
     Tracking? codexFor;
@@ -296,9 +378,11 @@ public partial class Almanac : FloatingWindow
                 delete = new ConfirmButton("", "Delete?",
                     "Take this evolution back: grow a new seedling to choose a different evolution");
                 delete.Confirmed += () => RespecPressed?.Invoke(evolution);
+                delete.Ignore = DragNotClick;
             }
             var card = EntryCard(evolution.Name, NodeSpecs.All[spec.Becomes].Shape, GardenView.Rgb(spec.Rgb),
-                spec.Effect.At(evolution.Level).Text + ".",
+                // (Its flower named, as the choice menu does: Jeremy, Dec 2.)
+                spec.Effect.At(evolution.Level).Text + ".\n" + BloomsInto(spec.Becomes),
                 $"Chosen day {Tracking.DayOf(evolution.ChosenAt)}, {Tracking.ClockOf(evolution.ChosenAt)}", delete,
                 // (Chosen, its seedling still filling: its effect waits for the bloom. Jeremy, Dec 1.)
                 evolution.Bloomed ? null : "Not active yet: fill its seedling to max power.");
@@ -308,6 +392,13 @@ public partial class Almanac : FloatingWindow
     }
 
     (Garden, int, int)? evolutionsShown;
+
+    // "Blooms into a Buffer." (an evolution's card).
+    static string BloomsInto(NodeKind flower)
+    {
+        string name = NodeSpecs.All[flower].Name;
+        return $"Blooms into {Tracking.Article(name).ToLowerInvariant()} {name}.";
+    }
 
     // Cards two to a row, each half the page wide.
     static GridContainer Cards()
@@ -320,9 +411,10 @@ public partial class Almanac : FloatingWindow
 
     // One entry as a small card (the Codex's and Evolutions' pages; ui-style.md 3.10): its shape and name in its
     // kind's ink, then a few words on what it does, then when (faint), pinned to the card's foot with its action (an
-    // evolution's bin) at the right. A note (an evolution not active yet) goes under the words, small and dim.
+    // evolution's bin) at the right. A note (an evolution not active yet) goes under the words, small and dim. Icons:
+    // several shapes, each in its own hue, in place of the one (the fruits' shared card).
     static PanelContainer EntryCard(string name, Shape shape, Color hue, string text, string when, Control? action = null,
-        string? note = null)
+        string? note = null, IReadOnlyList<(Shape Shape, Color Hue)>? icons = null)
     {
         var ink = UiStyle.KindInk(hue);
         var card = new PanelContainer
@@ -337,7 +429,15 @@ public partial class Almanac : FloatingWindow
         card.AddChild(column);
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         top.AddThemeConstantOverride("separation", UiStyle.Px(8));
-        top.AddChild(new ShapeIcon(shape, ink));
+        if (icons == null) top.AddChild(new ShapeIcon(shape, ink));
+        else
+        {
+            // (Side by side, closer than the name's gap.)
+            var shapes = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            shapes.AddThemeConstantOverride("separation", UiStyle.Px(2));
+            foreach (var (s, h) in icons) shapes.AddChild(new ShapeIcon(s, UiStyle.KindInk(h)));
+            top.AddChild(shapes);
+        }
         top.AddChild(new Label
         {
             Text = name,

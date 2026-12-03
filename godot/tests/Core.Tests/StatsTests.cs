@@ -25,9 +25,39 @@ public class StatsTests
             Assert.True(NodeSpecs.All.TryGetValue(kind, out var info), $"{kind} has no spec");
             Assert.False(string.IsNullOrWhiteSpace(info.Name), $"{kind} has no name");
             Assert.False(string.IsNullOrWhiteSpace(info.Description), $"{kind} has no description");
-            Assert.DoesNotContain('\n', info.Description);
-            // (The Codex's text, which wraps on its card: kept short, not to one line. Jeremy's text pass, Nov 4.)
-            Assert.True(info.Description.Length <= 120, $"{kind}'s description is too long for the Codex");
+            // (The Codex's text, which wraps on its card: kept short. Jeremy's text pass, Nov 4; since Dec 2 a few lines,
+            // what it does, then its fruit and the slots it takes.)
+            Assert.True(info.Description.Length <= 260, $"{kind}'s description is too long for the Codex");
+        }
+    }
+
+    // The Codex's "Fruit: 2 Burrs" and "Takes a wildflower and generator slot." lines (Jeremy, Dec 2) say what the
+    // part's spec does: its fruit and how many, and the base slot a wildflower takes.
+    [Fact]
+    public void DescriptionsNameTheirFruitAndSlotsAsTheSpecHasThem()
+    {
+        static string Plural(NodeKind fruit, int n) => n == 1 ? NodeSpecs.All[fruit].Name : fruit switch
+        {
+            NodeKind.Leaf => "Leaves",
+            NodeKind.Berry => "Berries",
+            NodeKind.Wood => "Wood",
+            _ => NodeSpecs.All[fruit].Name + "s",
+        };
+        foreach (var spec in NodeSpecs.All.Values.Where(s => !s.IsFruit))
+        {
+            var lines = spec.Description.Split('\n');
+            var fruitLine = lines.FirstOrDefault(l => l.StartsWith("Fruit: "));
+            if (spec.Fruit is { } fruit && spec.MaxFruits > 0)
+            {
+                Assert.NotNull(fruitLine);
+                Assert.StartsWith($"Fruit: {spec.MaxFruits} {Plural(fruit, spec.MaxFruits)}", fruitLine);
+            }
+            else if (spec.IsWild) Assert.Equal("Fruit: None", fruitLine);
+            else Assert.Null(fruitLine);
+            var slotLine = lines.FirstOrDefault(l => l.StartsWith("Takes a wildflower"));
+            if (spec.Wild?.BaseSlot == true)
+                Assert.Equal($"Takes a wildflower and {spec.Wild.Base!.Value.ToString().ToLowerInvariant()} slot.", slotLine);
+            else Assert.Null(slotLine);
         }
     }
 
