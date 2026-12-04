@@ -394,11 +394,13 @@ public static class Tuning
     public const double CrawlerEatRatio = 0.0065;
     public const double CrawlerEatBelow = 0.5;
     public const double CrawlerBreedAbove = 1.25;
-    // The lifespan clock: health lost a second, a full crawler emptying in CrawlerLifeSeconds. The old 0.0002 a tick
-    // (0.012 a second, 83 s) is slowed in the food-gate sim (FoodGateTests), keeping the eating ratio above, so a crawler
-    // eats a Berry about every 25 minutes: see DESIGN.md, Crawlers > Built in 7b. 1 hour is PROVISIONAL, waiting on
-    // Jeremy's pick. (A colony can run another: Colony.DrainPerSecond, for the sim.)
-    public const double CrawlerLifeSeconds = 3600;
+    // The lifespan clock: health lost a second, a full crawler emptying in CrawlerLifeSeconds (the old 0.0002 a tick was
+    // 0.012 a second, 83 s). Tuned so one grove feeds one crawler with a margin (Jeremy, Dec 4): a grove grows 43 to 92
+    // Berries an hour for a Home a few links away (63 on average), and a crawler living 4 minutes eats about 23 an hour
+    // (+0.65 each), so about 1.9x to 4x over (FoodGateTests.OneGroveFoodGate; DESIGN.md, Crawlers > Built in 7b). Only
+    // the drain moved: the eating line, EatRatio and breeding keep the old values. (A colony can run another clock:
+    // Colony.DrainPerSecond, for the sim.)
+    public const double CrawlerLifeSeconds = 240;
     public const double CrawlerDrainPerSecond = 1 / CrawlerLifeSeconds;
     public const double OldCrawlerDrainPerSecond = 0.0002 * TicksPerSecond;
     // A fruit is ripe (harvestable) once more than this full (the old FRUIT_THRESHOLD); grabbing it takes

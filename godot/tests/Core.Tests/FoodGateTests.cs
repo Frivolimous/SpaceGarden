@@ -5,7 +5,8 @@ using System.Text.Json;
 
 namespace SpaceGarden.Core.Tests;
 
-// Step 7b's gate (DESIGN.md, Crawlers > Built in 7b): a stable garden feeds its crawlers, away time included. Berries
+// Step 7b's gate (DESIGN.md, Crawlers > Built in 7b): one grove feeds one crawler with a margin (Jeremy, Dec 4: the
+// tuning target; see OneGrove), and a stable garden feeds its crawlers, away time included. Berries
 // grow only from growth blobs (a Berry needs FruitGrowth ÷ BlobGrowth = 10 of them absorbed), so supply is set by the
 // groves and where the Homes stand; demand by the lifespan clock (Tuning.CrawlerDrainPerSecond) and a Berry's worth
 // (power × EatRatio, 0.65 full).
@@ -150,6 +151,24 @@ public class FoodGateTests
         Assert.True(result.BerriesGrown >= result.Eaten);
     }
 
+    // The tuning target (Jeremy, Dec 4): one grove feeds one crawler, with a margin. The tended garden cut down to its
+    // first grove, a Home two links from it: three days away (caught up), then a day lived through, noting its lowest
+    // health. The crawler eats as it drains and never goes hungry for long.
+    [Fact]
+    public void OneGroveFeedsOneCrawler()
+    {
+        var garden = OneGrove(1, 0, Spot.Near, 1);
+        var away = Leave(garden, Tuning.CatchUpCapSeconds / Hour, coarse: true);
+        Assert.Equal(0, away.Starved);
+        Assert.Equal(1, away.Alive);
+        Assert.InRange(away.EatenPerCrawlerHour, 0.9 * Demand(), 1.2 * Demand());
+        var lived = Leave(garden, 24, coarse: false);
+        Assert.Equal(1, lived.Alive);
+        Assert.True(lived.LowestHealth > 0.25, $"lowest health {lived.LowestHealth:0.00}");
+        // The margin: the same Home, its Berries picked as they ripen, grows at least 1.5 times what a crawler eats.
+        Assert.True(Ceiling(OneGrove(1, 0, Spot.Near, 1), 6) > 1.5 * Demand());
+    }
+
     // A garden with no grove grows no Berries: its crawlers eat what's there and starve, live or caught up, at the
     // same time give or take a meal.
     [Fact]
@@ -164,11 +183,12 @@ public class FoodGateTests
                 garden.GrowFruit(home)!.Power = 100; // one Berry each
             Assert.Equal(3, garden.Colony.Crawlers.Count);
             double hours = 0;
+            double chunk = Tuning.CrawlerLifeSeconds / Hour / 20;
             while (garden.Colony.Crawlers.Count > 0 && hours < 10)
             {
-                if (coarse) garden.CatchUp(Hour / 4);
-                else garden.Grow(Hour / 4);
-                hours += 0.25;
+                if (coarse) garden.CatchUp(chunk * Hour);
+                else garden.Grow(chunk * Hour);
+                hours += chunk;
             }
             Assert.Equal(3, garden.Colony.Deaths[DeathCause.Starved]);
             Assert.Equal(3, garden.Colony.Eaten);
@@ -184,7 +204,7 @@ public class FoodGateTests
     // tuned lifespan and at the old 83 s (a meal a minute, the hardest case for the catch-up). Survivors and deaths
     // agree exactly; Berries eaten within 5%.
     [Theory]
-    [InlineData(3600.0)]
+    [InlineData(Tuning.CrawlerLifeSeconds)]
     [InlineData(83.0)]
     public void ACatchUpAgreesWithLivingThroughIt(double lifeSeconds)
     {
@@ -316,6 +336,79 @@ public class FoodGateTests
         Assert.Skip(text.ToString());
     }
 
+    // ==== ONE GROVE ==== \\
+
+    // The tuning target (Jeremy, Dec 4): one grove feeds one crawler, with a margin. The tended garden cut down to one
+    // grove: every other part that sends growth blobs or bears Berries (other groves, Seed Pods, Lumber Groves...) is
+    // replaced by a lab, so the passive growth of an untended garden can't bring a second grove; the grove kept is the
+    // keep-th basic Grove. Then K Homes in labs' places, nearest the grove ("near") or farthest from it ("far").
+    static Garden OneGrove(int seed, int keep, Spot spot, int homes, double drain = Tuning.CrawlerDrainPerSecond)
+    {
+        var garden = Tended(seed);
+        garden.Colony.DrainPerSecond = drain;
+        garden.CoreBought = Math.Max(garden.CoreBought, Tuning.HomeStep + 1);
+        var groves = garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Grove).ToList();
+        var grove = groves[keep % groves.Count];
+        foreach (var other in garden.Nodes.Where(n => n != grove && n.Parent != null
+                     && (n.Spec.Sends is BlobKind.Growth or BlobKind.All || Colony.BearsFood(n))).ToList())
+        {
+            var parent = other.Parent!;
+            garden.Prune(other);
+            garden.GrowBranch(parent, NodeKind.Lab);
+        }
+        for (int k = 0; k < homes; k++)
+        {
+            var labs = garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab).ToList();
+            var lab = spot == Spot.Near ? labs.MinBy(n => Hops(garden, n, grove))! : labs.MaxBy(n => Hops(garden, n, grove))!;
+            var parent = lab.Parent!;
+            garden.Prune(lab);
+            var home = garden.GrowBranch(parent, NodeKind.Home) ?? throw new InvalidOperationException("no room for a Home");
+            home.Power = home.Store / 2;
+        }
+        garden.ForgetPrune();
+        foreach (var n in garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
+        return garden;
+    }
+
+    static int Groves(int seed) => Tended(seed).Nodes.Count(n => n.Spec.Kind == NodeKind.Grove);
+
+    // FOODGATE=3: Berries one grove can grow for one Home (the ceiling), every grove of seeds 1-3, near and far; then
+    // a day alone with one grove and one or two crawlers, at several lifespans.
+    [Fact]
+    public void OneGroveFoodGate()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("FOODGATE") == "3", "a tuning aid, run by hand (FOODGATE=3)");
+        var text = new StringBuilder();
+        int[] seeds = [1, 2, 3];
+        Parallel.ForEach(seeds, seed => Tended(seed));
+        var cases = seeds.SelectMany(s => Enumerable.Range(0, Groves(s)).Select(g => (Seed: s, Grove: g))).ToArray();
+        text.AppendLine($"{cases.Length} groves in seeds 1-3; one kept at a time.");
+        foreach (var spot in new[] { Spot.Near, Spot.Far })
+        {
+            var ceilings = cases.AsParallel().AsOrdered().Select(c =>
+            {
+                var g = OneGrove(c.Seed, c.Grove, spot, 1);
+                var grove = g.Nodes.First(n => n.Spec.Kind == NodeKind.Grove);
+                var home = g.Nodes.First(n => n.Spec.Kind == NodeKind.Home);
+                return (Ceiling: Ceiling(g, 12), Hops: Hops(g, home, grove), Fill: grove.Fill);
+            }).ToArray();
+            text.AppendLine($"  {spot}: ceiling {ceilings.Average(c => c.Ceiling):0.0} Berries/h (lowest {ceilings.Min(c => c.Ceiling):0.0}, "
+                + $"highest {ceilings.Max(c => c.Ceiling):0.0}); each: "
+                + string.Join(", ", ceilings.Select(c => $"{c.Ceiling:0.0}@{c.Hops}h{c.Fill:0%}")));
+        }
+        foreach (double lifeMinutes in new[] { 83.0 / 60, 2, 3, 4, 6, 10 })
+            foreach (int k in new[] { 1, 2 })
+                foreach (var spot in new[] { Spot.Near, Spot.Far })
+                {
+                    double drain = 1 / (lifeMinutes * 60);
+                    var results = cases.AsParallel().AsOrdered().Select(c => Leave(OneGrove(c.Seed, c.Grove, spot, k, drain), 24, coarse: true)).ToArray();
+                    text.AppendLine($"life {lifeMinutes,5:0.0} min (demand {Demand(drain),5:0.0}/h), 1 grove : {k} crawler{(k > 1 ? "s" : " ")}, {spot,-4}: "
+                        + $"gardens with a death {results.Count(r => r.Starved > 0)}/{results.Length}, crawlers starved {results.Sum(r => r.Starved)}/{k * results.Length}, "
+                        + $"eaten {results.Average(r => r.Eaten / r.Hours / k):0.0}/h a crawler");
+                }
+        Assert.Skip(text.ToString());
+    }
+
     // ==== A SMALL GARDEN ==== \\
 
     // A small garden for the fast tests: core - stem - stem - stem - stem - stem, a generator and a grove on the first
@@ -375,7 +468,7 @@ public class FoodGateTests
             return garden;
         }
         int steps = (int)(Hour / Tuning.EconomyStepSeconds);
-        foreach (double life in new[] { 83.0, 3600 })
+        foreach (double life in new[] { 83.0, Tuning.CrawlerLifeSeconds })
             foreach (bool coarse in new[] { false, true })
                 foreach (int n in new[] { 0, 10, 30 })
                 {
@@ -401,7 +494,7 @@ public class FoodGateTests
                         + $"a step {Median(whole),6:0.0} µs, the crawlers alone {Median(alone),5:0.00} µs a step");
                 }
         // The catch-up against living through it, in the stable gardens (seeds 1-3, three far Homes), over 72 h.
-        foreach (double life in new[] { 83.0, 3600 })
+        foreach (double life in new[] { 83.0, Tuning.CrawlerLifeSeconds })
             foreach (bool coarse in new[] { false, true })
             {
                 var results = new[] { 1, 2, 3 }.AsParallel().AsOrdered()
