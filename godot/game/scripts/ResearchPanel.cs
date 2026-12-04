@@ -52,10 +52,11 @@ public partial class ResearchPanel : FloatingWindow
         hintText = null;
         hinted = null;
         smallHovered = null;
-        // The balance in the genes' purple, then the rate, dim.
+        // The balance in the genes' purple, then the rate in brackets, as on the Garden card (Jeremy, Dec 4: the dim
+        // grey was hard to see): "1,840 genes (+0.9/s)", the rate in Text.
         Note.LabelSettings = UiStyle.FontSmallStrong(UiStyle.Gene);
         Note.HorizontalAlignment = HorizontalAlignment.Right;
-        rate = AddNote(UiStyle.FontSmall(UiStyle.TextDim));
+        rate = AddNote(UiStyle.FontSmallStrong(UiStyle.Text));
 
         var cardsRow = full = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         cardsRow.AddThemeConstantOverride("separation", CardGap);
@@ -290,7 +291,7 @@ public partial class ResearchPanel : FloatingWindow
         // Genes a real second, reaching the core now (the garden card's rate: GardenStats.GenesPerHour).
         double perSecond = GardenStats.Of(garden).GenesPerHour / 3600 * growthSpeed;
         Note.Text = $"{UiStyle.Num(Math.Floor(garden.GeneBalance))} genes";
-        rate.Text = $"{PerSecond(perSecond)}/s";
+        rate.Text = $"(+{PerSecond(perSecond)}/s)";
         foreach (var (track, card) in cards)
         {
             var next = garden.Next(track);

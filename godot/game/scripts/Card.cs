@@ -310,21 +310,15 @@ public partial class Card : PanelContainer
         // aside, as on the parts' "sends" rows): the state colour on the power gen alone.
         Row(ref used, "Gen : drain", (PerSecond(stats.Production * speed), GenInk(stats.Production, stats.Upkeep)),
             ($" : {PerSecond(stats.Upkeep * speed)}", Ink));
-        // Genes and growth made, with the share lost on the way (Jeremy, Dec 3, from the beta; Dec 4: the waste, not
-        // a second rate). Made is what the labs and groves send; the aside is the estimated share that fades before
-        // it reaches the core or the Hub, or a part that takes it in (a tilde, 2.8). Brackets mark an aside, as on the
-        // part cards' "Gen (sends)". Shown once there's a lab, or a grove.
-        if (stats.GenesMadePerHour > 0 || stats.Labs > 0)
-            Row(ref used, "Genes made (lost)", (PerMinute(stats.GenesMadePerHour, speed), GeneInk),
-                (Lost(stats.GenesLost), Ink));
-        if (stats.GrowthMadePerHour > 0 || stats.Groves > 0)
-            Row(ref used, "Growth made (lost)", PerMinute(stats.GrowthMadePerHour, speed)
-                + Lost(stats.GrowthLost));
-        // The balance to spend, in the genes' purple; then the cheapest next upgrade, its cost in purple (the whole
-        // value green once the balance covers it), and when the balance will (or that it does: waiting in Expansions).
+        // The balance, its rate in brackets as in Expansions (Jeremy, Dec 4): "Genes | 1,840 (+0.9/s)", the genes
+        // reaching the core a real second (GardenStats.GenesPerHour). Before any lab, the balance alone.
+        var genes = (UiStyle.Num(Math.Floor(stats.GeneBalance)), GeneInk);
+        if (stats.Labs > 0) Row(ref used, "Genes", genes, ($" (+{PerSecond(stats.GenesPerHour / 3600 * speed)})", Ink));
+        else Row(ref used, "Genes", genes);
+        // The cheapest next upgrade, its cost in purple (the whole value green once the balance covers it), and when
+        // the balance will (or that it does: waiting in Expansions).
         if (stats.Cheapest is { } next)
         {
-            Row(ref used, "Genes", (UiStyle.Num(Math.Floor(stats.GeneBalance)), GeneInk));
             bool affordable = stats.GeneBalance >= next.Cost;
             Row(ref used, "Next", ($"{next.Name}, ", affordable ? RoomGreen : Ink),
                 (UiStyle.Num(next.Cost), affordable ? RoomGreen : GeneInk));
@@ -333,11 +327,7 @@ public partial class Card : PanelContainer
                 : stats.Labs == 0 ? "grow a lab" : null;
             if (when != null) Note(ref used, when);
         }
-        else
-        {
-            Row(ref used, "Genes", (UiStyle.Num(Math.Floor(stats.GeneBalance)), GeneInk));
-            Row(ref used, "Next", "every upgrade bought");
-        }
+        else Row(ref used, "Next", "every upgrade bought");
         Gap(ref used); // before the caps
         var caps = stats.Capacity;
         Row(ref used, "Stems", (UiStyle.Num(stats.Stems), RoomInk(stats.Stems, caps.Stems)), (Of(caps.Stems), Ink));
@@ -359,8 +349,6 @@ public partial class Card : PanelContainer
 
     // A rate per growth hour, as a real one a minute.
     static string PerMinute(double perHour, double speed) => $"{UiStyle.Rate(perHour / 60 * speed)}/min";
-    // The share lost, whole percent, an estimate: " (~23%)"; nothing with nothing made.
-    static string Lost(double? share) => share is { } s ? $" (~{Math.Round(s * 100)}%)" : "";
 
     // The real clock, in seconds, for the countdowns.
     public static double Clock => Time.GetTicksMsec() / 1000.0;

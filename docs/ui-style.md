@@ -306,10 +306,9 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
   why.)
 - **Genes** on the Garden card is `Gene`. **Next** shows the offer in `Text` and its cost in `Gene` ("+1 stem,
   100"); when the balance covers the cost the whole value is `Room`.
-- **Made (lost)** (Dec 3, from the beta; Dec 4: the waste, not a used rate): two rows after `Gen : drain`, the
-  bracketed-aside form, the made rate per minute and in brackets the share lost on the way, a whole percent with its
-  tilde: `Genes made (lost) | 26/min (~23%)` (the rate in `Gene`, as the balance; the aside `Text`) and
-  `Growth made (lost) | 85/min (~18%)` (all `Text`). No state colour. Never under 0%.
+- **Gene rate** (Dec 4, from the beta): on the Garden card's Genes row, in brackets after the balance, as in
+  Expansions: `Genes | 1,840 (+0.9/s)` (the balance `Gene`, the rate `Text`), the genes reaching the core a real
+  second. Shown once there's a lab; before that the balance alone.
 - **View switches** (Dec 3, from Build mode's bar): "Power" and "Mote paths" at the foot of the Garden card, a group
   gap (8 px) under the last row, as Quiet / Toggle-on buttons 4 px apart, left-aligned. Only on the Garden card.
 - **Countdowns:** an ETA under a minute reads in whole seconds, rounded up, and counts down live ("ETA 12s"), never
@@ -369,8 +368,7 @@ for the core menu's slot label, the prune confirm, and any future label that sit
   to the cap; Expansions has no page to scroll and is short (about 410 px at 130%).
 
 ### 3.8 Expansions
-- Header note: balance in `Gene` `FontSmallStrong` ("200,000 genes"), rate in `TextDim` ("1.1/s"), 6 px apart, no
-  brackets.
+- Header note: balance in `Gene` `FontSmallStrong` ("200,000 genes"), rate in brackets in `Text` `FontSmallStrong` ("(+1.1/s)"; Dec 4, the dim grey was hard to see, and it matches the Garden card's Genes row), 6 px apart.
 - Track card: `Raised(ink)`, 148 wide, 10 px padding, 8 px between cards. Top to bottom, centred: glyph (52 × 46,
   strokes in the ink, its inside filled with the ink at 0.20 alpha, never black), 8 px, label in `FontLabel` in the ink with the drawn info "i" 4 px after it, 8 px, `EdgeSoft`
   divider, 10 px, offer in `FontTitle` `Text`, 4 px, cost in `FontBody` `Gene` with the gene dot, 12 px, the
