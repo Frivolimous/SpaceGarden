@@ -2869,7 +2869,7 @@ public sealed class Garden
         Evolved.Select(e => new EvolutionSave(e.Kind, e.Level, e.Target, e.Bloomed, e.BloomedAt, e.ChosenAt)).ToList(),
         new HubSave(HubPool, HubPoints, HubPointsEarned, HubGenes, new(HubLevels)), Tutorial,
         new ChecklistSave(ticked.ToList(), acted.ToList(), popups.ToList(), ChecklistCollapsed),
-        Colony.Crawlers.Count > 0 ? Colony.ToSave() : null);
+        Colony.Crawlers.Count > 0 ? Colony.ToSave() : null, Colony.Learned.Count > 0 ? Colony.Learned.ToList() : null);
 
     // Parts are saved in the order they grew, so a parent always comes before its children.
     public static Garden FromSave(GardenSave save, int? seed = null)
@@ -2938,7 +2938,8 @@ public sealed class Garden
             foreach (var id in s.Tied)
                 if (byId.TryGetValue(id, out var node)) node.TiedTo = tool;
         }
-        // The crawlers (step 7b), each where it stood (the core, if that part is missing), on Idle.
+        // The crawlers (step 7b), each where it stood (the core, if that part is missing), on Idle; the jobs learned (7d).
+        foreach (var job in save.Jobs ?? []) garden.Colony.Learn(job);
         foreach (var c in save.Crawlers ?? [])
             garden.Colony.Load(c, byId.TryGetValue(c.Node, out var at) && !at.Spec.IsFruit ? at : garden.Core);
         garden.loading = false;
@@ -3053,12 +3054,13 @@ public sealed record NodeSave(int Id, NodeKind Kind, int ParentId, float X, floa
 // (WildUnlocked and WildCaps since step 5d: the Evolution kinds unlocked, and any per-kind caps; see Garden.WildUnlocked.
 // Evolutions since 5c: those chosen, in order; see Garden.Evolved. Hub since the Hub's step: its pool, points and
 // levels. Tutorial since Nov 3: the opening tutorial's step, null when there's none. Crawlers since step 7b, an
-// optional field on version 9 for now (7f settles the version): null when there are none.)
+// optional field on version 9 for now (7f settles the version): null when there are none. Jobs since step 7d, the
+// jobs the colony learned (see Colony.Learn), also optional on 9: null when none.)
 public sealed record GardenSave(Layout Layout, double EconomyClock, Capacity Capacity, List<NodeSave> Nodes,
     double Genes = 0, List<ShapingSave>? Shaping = null, TrackingSave? Tracking = null, double GeneBalance = 0,
     ResearchSave? Research = null, List<NodeKind>? WildUnlocked = null, Dictionary<NodeKind, int>? WildCaps = null,
     List<EvolutionSave>? Evolutions = null, HubSave? Hub = null, TutorialStep? Tutorial = null,
-    ChecklistSave? Checklist = null, List<CrawlerSave>? Crawlers = null);
+    ChecklistSave? Checklist = null, List<CrawlerSave>? Crawlers = null, List<CommandKind>? Jobs = null);
 
 // The tutorial's checklists (Dec 1): the items ticked (in order), the player's acts, the popups waiting, and whether Next
 // steps is minimized.

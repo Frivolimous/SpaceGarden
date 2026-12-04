@@ -4,7 +4,8 @@ namespace SpaceGarden;
 
 // The crawlers on screen (step 7c; DESIGN.md, Crawlers > Display), after the old game's CrawlerView: a small round
 // body, tinted over 500 ms to the colour of what it's doing (CommandLook), walking the stems and looping about the
-// parts, a grabbed fruit pulled along behind it (the old fruitSpeed, 0.95 a tick) and shrinking as it's eaten. A dying
+// parts, a grabbed fruit pulled along behind it (the old fruitSpeed, 0.95 a tick; Research and Power, 7d, carry theirs
+// across the plant) and shrinking as it's eaten or delivered. A dying
 // crawler darkens and fades over a second. While the Crawlers view is on each has the old soft yellow halo; the one
 // hovered in the list or under the pointer, and the selected one, are ringed.
 //
@@ -53,6 +54,7 @@ public partial class GardenView
         public float Reach, Angle;
         public CommandKind Command;
         public PlantNode? Carrying;
+        public bool UsesUp;
     }
 
     sealed class Body
@@ -100,6 +102,7 @@ public partial class GardenView
             T = time, At = c.At, Next = phase?.Kind == PhaseKind.Walk ? c.Next : null, Progress = c.Progress,
             Kind = phase?.Kind, Elapsed = phase == null ? 0 : phase.Seconds - phase.Left, Seconds = phase?.Seconds ?? 0,
             Reach = phase?.Reach ?? 0, Angle = phase?.Angle ?? 0, Command = c.Command, Carrying = c.Carrying,
+            UsesUp = phase?.UsesUp ?? false,
         });
         // (Never more than a few steps' worth: the drawing trims them as it passes, but nothing is drawn while hidden.)
         if (body.Keys.Count > 4 && body.Keys[1].T < time - 4 * Tuning.EconomyStepSeconds) body.Keys.RemoveRange(0, body.Keys.Count - 4);
@@ -176,9 +179,8 @@ public partial class GardenView
                 at = KeyAt(k).Lerp(KeyAt(n), f);
             }
             else at = KeyAt(k);
-            // The meal (the old deliverFruit: the fruit shrinks to nothing over 500 ms, Back.In).
-            if (k.Kind == PhaseKind.Stand && k.Command == CommandKind.Eat && k.Carrying != null
-                && Math.Abs(k.Seconds - Tuning.CrawlerEatSeconds) < 1e-6)
+            // A meal or a delivery (the old deliverFruit: the fruit shrinks to nothing over 500 ms, Back.In).
+            if (k.Kind == PhaseKind.Stand && k.UsesUp && k.Carrying != null && k.Seconds > 0)
                 eaten = (float)Math.Clamp((k.Elapsed + since) / k.Seconds, 0, 1);
         }
         // Frustrated: a small tremble on top of its quick loops (the old jitter), so it reads as upset, not busy.

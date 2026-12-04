@@ -39,12 +39,15 @@ public sealed record CrawlerType(CrawlerKind Kind)
     public int WanderRepeat { get; init; } = 2;
     public int IdleRepeat { get; init; } = 3;
     public int FrustratedRepeat { get; init; } = 3;
+    // Whether the jobs the colony learns (7d) join its commands and its preference pool (the Shaman's are its own, 7e).
+    public bool LearnsJobs { get; init; } = true;
 }
 
 public static class CrawlerTypes
 {
     // The base crawler (the old 'crawler'): health 1, drain 0.0002 a tick (retuned: Tuning.CrawlerDrainPerSecond),
-    // speed 0.01 a tick, breeding past 1.25. Its preference pool starts as Wander only; each job learned (7d) joins it.
+    // speed 0.01 a tick, breeding past 1.25. Its preference pool starts as Wander only; each job learned joins it, as its
+    // command joins Commands (see Colony.Learn).
     public static readonly CrawlerType Crawler = new(CrawlerKind.Crawler)
     {
         Commands = [CommandKind.Wander, CommandKind.Idle, CommandKind.Eat, CommandKind.Frustrated, CommandKind.Starving],
@@ -70,6 +73,8 @@ public sealed class Phase
     public double Seconds, Left;
     // A loop's reach (0.3 to 1, in the old magnitude's units) and heading, for drawing.
     public float Reach, Angle;
+    // A stand that uses up the fruit carried (eating it, or handing it over: drawn shrinking to nothing).
+    public bool UsesUp;
     // What happens as it ends.
     public Action? Then;
 }
@@ -176,6 +181,7 @@ public abstract class Command
     public static readonly Dictionary<CommandKind, Command> All = new Command[]
     {
         new WanderCommand(), new IdleCommand(), new EatCommand(), new FrustratedCommand(), new StarvingCommand(),
+        new ResearchCommand(), new PowerCommand(),
     }.ToDictionary(c => c.Kind);
 }
 
@@ -279,7 +285,144 @@ sealed class EatCommand : Command
         }
         colony.Claim(crawler, fruit);
         colony.Grab(crawler, fruit);
-        colony.Stand(crawler, Tuning.CrawlerGrabSeconds, () => colony.Stand(crawler, Tuning.CrawlerEatSeconds, () => colony.Eat(crawler)));
+        colony.Stand(crawler, Tuning.CrawlerGrabSeconds,
+            () => colony.Stand(crawler, Tuning.CrawlerEatSeconds, () => colony.Eat(crawler), usesUp: true));
+    }
+}
+
+// The carrying jobs (step 7d), as the old ResearchCommand and PowerCommand: walk to the nearest part bearing a ripe
+// fruit of its kind, claiming one there as it sets off; grab it (GrabSeconds: it leaves the plant, so its part loses
+// its +10% until another grows); carry it to the nearest part it may be delivered to; hand it over
+// (CrawlerDeliverSeconds) and deliver. No fruit in reach: Frustrated. Whatever cuts the carry short (a death, a path
+// cut, no place to take it) loses the fruit. Its scores have no jitter (as the old ones).
+abstract class CarryCommand : Command
+{
+    // The fruit it carries.
+    protected abstract NodeKind Fruit { get; }
+    // Where it may take it.
+    protected abstract bool TakesTo(PlantNode node, Colony colony);
+    // What the fruit gives there.
+    protected abstract void Deliver(Crawler crawler, Colony colony, PlantNode fruit);
+    // With nowhere to take it, it hands it over where it stands (Power's old cancelPath) rather than losing it.
+    protected virtual bool DeliverWhereItStands => false;
+
+    public override void Start(Crawler crawler, Colony colony)
+    {
+        bool bears(PlantNode n) => Colony.HasRipe(n, Fruit);
+        if (bears(crawler.At))
+        {
+            Harvest(crawler, colony);
+            return;
+        }
+        if (colony.FindPath(crawler.At, bears) is not { } path)
+        {
+            colony.Frustrate(crawler, Kind);
+            return;
+        }
+        colony.Claim(crawler, Colony.Harvest(path[^1], Fruit, colony.Dice));
+        colony.Walk(crawler, path, 1, () => Harvest(crawler, colony));
+    }
+
+    void Harvest(Crawler crawler, Colony colony)
+    {
+        var fruit = crawler.Claimed ?? Colony.Harvest(crawler.At, Fruit, colony.Dice);
+        if (fruit == null || fruit.Removed)
+        {
+            colony.Frustrate(crawler, Kind);
+            return;
+        }
+        colony.Claim(crawler, fruit);
+        colony.Grab(crawler, fruit);
+        colony.Stand(crawler, Tuning.CrawlerGrabSeconds, () => Carry(crawler, colony));
+    }
+
+    void Carry(Crawler crawler, Colony colony)
+    {
+        if (TakesTo(crawler.At, colony))
+        {
+            HandOver(crawler, colony);
+            return;
+        }
+        if (colony.FindPath(crawler.At, n => TakesTo(n, colony)) is { } path) colony.Walk(crawler, path, 1, () => HandOver(crawler, colony));
+        else if (DeliverWhereItStands) HandOver(crawler, colony);
+        else colony.Frustrate(crawler, Kind);
+    }
+
+    void HandOver(Crawler crawler, Colony colony) => colony.Stand(crawler, Tuning.CrawlerDeliverSeconds, () =>
+    {
+        if (colony.UseUp(crawler) is { } fruit) Deliver(crawler, colony, fruit);
+    }, usesUp: true);
+}
+
+// Research (purple; the Librarians): 20 with no ripe Note; else 1.15 − min(1, ripe Notes ÷ the Notes the garden's
+// parts can hold) × 0.5, −0.10 loved. Carries a Note to the core: its power × ResearchRatio as genes, to the core's gene
+// balance only (DESIGN.md, Decided Dec 4), counted as any gene reaching the core is. (The old one carried it to the
+// seedling and scored 20 without one; here it goes to the core, which is always there.)
+sealed class ResearchCommand : CarryCommand
+{
+    public override CommandKind Kind => CommandKind.Research;
+    protected override NodeKind Fruit => NodeKind.Research;
+
+    public override double Score(Crawler crawler, Colony colony)
+    {
+        int ripe = 0, holds = 0;
+        foreach (var node in colony.Garden.Nodes)
+        {
+            if (node.Spec.IsFruit || node.Spec.Fruit != NodeKind.Research) continue;
+            holds += node.MaxFruits;
+            foreach (var fruit in node.Fruits)
+                if (Colony.Ripe(fruit, NodeKind.Research)) ripe++;
+        }
+        if (ripe == 0) return Tuning.CrawlerNotNow;
+        return Tuning.CrawlerResearchBase - Math.Min(1, (double)ripe / Math.Max(1, holds)) * Tuning.CrawlerResearchPull
+            - Love(crawler, Kind, Tuning.CrawlerLoveBonus);
+    }
+
+    protected override bool TakesTo(PlantNode node, Colony colony) => node == colony.Garden.Core;
+
+    protected override void Deliver(Crawler crawler, Colony colony, PlantNode fruit)
+    {
+        double genes = fruit.Power * Tuning.CrawlerResearchRatio;
+        colony.Garden.Deliver(genes);
+        colony.GenesCarried += genes;
+        colony.Researched++;
+    }
+}
+
+// Power (yellow; the Wattkeepers): 20 with no ripe Watts; else the lower of the nearest seedling's 0.25 + 0.85 × its
+// fill and the nearest part under 50% weighted fill's 0.5 + that fill (20 for either it can't find), −0.10 loved.
+// Carries a Watts to the nearest seedling at 120% or less, or part (not a stem) under 70% weighted fill: its power ×
+// PowerRatio as power there.
+sealed class PowerCommand : CarryCommand
+{
+    public override CommandKind Kind => CommandKind.Power;
+    protected override NodeKind Fruit => NodeKind.Watts;
+    protected override bool DeliverWhereItStands => true;
+
+    // A part's fill for its weight (the old powerPercent × powerWeight).
+    static double Weighted(PlantNode node) => node.Fill * node.Spec.PowerWeight;
+
+    public override double Score(Crawler crawler, Colony colony)
+    {
+        if (!colony.Garden.Nodes.Any(n => Colony.Ripe(n, NodeKind.Watts))) return Tuning.CrawlerNotNow;
+        var seedling = colony.FindNearest(crawler.At, n => n.IsSeedling);
+        var low = colony.FindNearest(crawler.At, n => Weighted(n) < Tuning.CrawlerPowerLowFill);
+        return Math.Min(
+                seedling != null ? Tuning.CrawlerPowerSeedlingBase + Tuning.CrawlerPowerSeedlingPull * seedling.Fill : Tuning.CrawlerNotNow,
+                low != null ? Tuning.CrawlerPowerPartBase + Weighted(low) : Tuning.CrawlerNotNow)
+            - Love(crawler, Kind, Tuning.CrawlerLoveBonus);
+    }
+
+    protected override bool TakesTo(PlantNode node, Colony colony) =>
+        (node.Spec.Kind != NodeKind.Stem && Weighted(node) < Tuning.CrawlerPowerDeliverFill)
+        || (node.IsSeedling && node.Fill <= Tuning.CrawlerPowerSeedlingFill);
+
+    protected override void Deliver(Crawler crawler, Colony colony, PlantNode fruit)
+    {
+        double power = fruit.Power * Tuning.CrawlerPowerRatio;
+        crawler.At.Power += (float)power;
+        colony.PowerCarried += power;
+        colony.Powered++;
     }
 }
 
@@ -333,8 +476,39 @@ public sealed class Colony
     // walked, a phase run to its end or to the step's end), with the colony time it happened at. The view keeps these
     // as keyframes and eases between them a step behind, so bodies move smoothly though the rules run in steps.
     public Action<Crawler, double>? Moved;
-    // Totals, for tests and the sim (7f takes them into Tracking).
-    public int Born, Eaten;
+    // Totals, for tests and the sim (7f takes them into Tracking): crawlers born, Berries eaten, Notes and Watts
+    // delivered, and the genes and power they brought.
+    public int Born, Eaten, Researched, Powered;
+    public double GenesCarried, PowerCarried;
+
+    internal Garden Garden => garden;
+
+    // The jobs learned (7d; DESIGN.md, Wisdom and the skill map), in the order learned. Saved.
+    readonly List<CommandKind> learned = new();
+    public IReadOnlyList<CommandKind> Learned => learned;
+
+    // The jobs a colony can learn: those with a command so far (Breed, Dance, Tend and Ponder come later in 7d).
+    public static bool IsJob(CommandKind kind) =>
+        kind is CommandKind.Research or CommandKind.Power or CommandKind.Breed or CommandKind.Dance or CommandKind.Tend
+            or CommandKind.Ponder
+        && Command.All.ContainsKey(kind);
+
+    // Learning a job (the skill map will call this): its command joins every crawler's (that learns jobs), and the
+    // preference pool, so crawlers born from now on may love it (those alive keep theirs). Returns whether it was new.
+    public bool Learn(CommandKind job)
+    {
+        if (!IsJob(job) || learned.Contains(job)) return false;
+        learned.Add(job);
+        return true;
+    }
+
+    // What a crawler can do: its type's commands, then the jobs learned (ties go to the first, so the base ones).
+    public IEnumerable<CommandKind> CommandsOf(CrawlerType type) =>
+        type.LearnsJobs ? type.Commands.Concat(learned) : type.Commands;
+
+    // What a newborn may love: its type's pool, then the jobs learned.
+    public CommandKind[] PreferencesOf(CrawlerType type) =>
+        type.LearnsJobs && learned.Count > 0 ? [.. type.Preferences, .. learned] : type.Preferences;
     public readonly Dictionary<DeathCause, int> Deaths = new();
     public int Died => Deaths.Values.Sum();
 
@@ -350,8 +524,8 @@ public sealed class Colony
     public Crawler Spawn(PlantNode at, CrawlerType? type = null, double? health = null, CommandKind? preference = null)
     {
         type ??= CrawlerTypes.Crawler;
-        var crawler = new Crawler(nextId++, type, at, health ?? type.Health,
-            preference ?? type.Preferences[Dice.Next(type.Preferences.Length)]);
+        var pool = PreferencesOf(type);
+        var crawler = new Crawler(nextId++, type, at, health ?? type.Health, preference ?? pool[Dice.Next(pool.Length)]);
         Crawlers.Add(crawler);
         Born++;
         SetCommand(crawler, CommandKind.Idle);
@@ -442,7 +616,7 @@ public sealed class Colony
     {
         CommandKind best = c.Type.Commands[0];
         double bestScore = double.MaxValue;
-        foreach (var kind in c.Type.Commands)
+        foreach (var kind in CommandsOf(c.Type))
         {
             double score = Command.All[kind].Score(c, this);
             if (score < bestScore)
@@ -489,8 +663,8 @@ public sealed class Colony
         c.Plan.Enqueue(new Phase { Kind = PhaseKind.Loop, Pace = pace, Reach = reach, Angle = angle, Then = then });
     }
 
-    internal void Stand(Crawler c, double seconds, Action? then) =>
-        c.Plan.Enqueue(new Phase { Kind = PhaseKind.Stand, Seconds = seconds, Then = then });
+    internal void Stand(Crawler c, double seconds, Action? then, bool usesUp = false) =>
+        c.Plan.Enqueue(new Phase { Kind = PhaseKind.Stand, Seconds = seconds, Then = then, UsesUp = usesUp });
 
     public static double LoopSeconds(Crawler c, PlantNode at, double pace, float reach) =>
         2 * reach * at.Spec.Radius / (Tuning.CrawlerLoopScale * c.Speed * pace);
@@ -614,22 +788,33 @@ public sealed class Colony
 
     // ==== FOOD ==== \\
 
-    // A fruit a crawler can take: a Berry more than RipeFill full (the old FRUIT_THRESHOLD), not claimed, still on the plant.
-    public static bool Ripe(PlantNode fruit) =>
-        fruit.Spec.Kind == NodeKind.Berries && fruit.Fill > (float)Tuning.CrawlerRipeFill && fruit.ClaimedBy == null && !fruit.Removed;
+    // A fruit a crawler can take: one of its kind (a Berry, unless told) more than RipeFill full (the old
+    // FRUIT_THRESHOLD), not claimed, still on the plant.
+    public static bool Ripe(PlantNode fruit) => Ripe(fruit, NodeKind.Berries);
+    public static bool Ripe(PlantNode fruit, NodeKind kind) =>
+        fruit.Spec.Kind == kind && fruit.Fill > (float)Tuning.CrawlerRipeFill && fruit.ClaimedBy == null && !fruit.Removed;
 
     // A part bearing Berries (a Home, a Lumber Grove), and one with a ripe Berry now.
     public static bool BearsFood(PlantNode node) => node.Spec.Fruit == NodeKind.Berries;
     public static bool HasFood(PlantNode node) => BearsFood(node) && node.Fruits.Any(Ripe);
 
-    // A ripe Berry on this part, at random (the old harvestFruit), or null.
-    internal static PlantNode? Harvest(PlantNode node, Random dice)
+    // A part with a ripe fruit of this kind now.
+    public static bool HasRipe(PlantNode node, NodeKind kind)
     {
-        int ripe = node.Fruits.Count(Ripe);
+        foreach (var fruit in node.Fruits)
+            if (Ripe(fruit, kind)) return true;
+        return false;
+    }
+
+    // A ripe fruit of its kind (a Berry, unless told) on this part, at random (the old harvestFruit), or null.
+    internal static PlantNode? Harvest(PlantNode node, Random dice) => Harvest(node, NodeKind.Berries, dice);
+    internal static PlantNode? Harvest(PlantNode node, NodeKind kind, Random dice)
+    {
+        int ripe = node.Fruits.Count(f => Ripe(f, kind));
         if (ripe == 0) return null;
         int pick = dice.Next(ripe);
         foreach (var fruit in node.Fruits)
-            if (Ripe(fruit) && pick-- == 0) return fruit;
+            if (Ripe(fruit, kind) && pick-- == 0) return fruit;
         return null;
     }
 
@@ -657,11 +842,18 @@ public sealed class Colony
     // It eats what it carries: the fruit's power × EatRatio, and the fruit is used up (its +10% gone until it regrows).
     internal void Eat(Crawler c)
     {
-        Unclaim(c);
-        if (c.Carrying is not { } fruit) return;
+        if (UseUp(c) is not { } fruit) return;
         c.Health += fruit.Power * Tuning.CrawlerEatRatio;
-        c.Carrying = null;
         Eaten++;
+    }
+
+    // The fruit it carries is used up (eaten or delivered): gone for good. Returns it, or null if it had none.
+    internal PlantNode? UseUp(Crawler c)
+    {
+        Unclaim(c);
+        var fruit = c.Carrying;
+        c.Carrying = null;
+        return fruit;
     }
 
     // ==== PATHS ==== \\
@@ -705,6 +897,10 @@ public sealed class Colony
         }
         return null;
     }
+
+    // The nearest part, by links, that meets the condition (this one, if it does), or null (the old findNode).
+    public PlantNode? FindNearest(PlantNode from, Func<PlantNode, bool> goal) =>
+        FindPath(from, goal) is { } path ? path.Count == 0 ? from : path[^1] : null;
 
     // ==== SAVES ==== \\
 
