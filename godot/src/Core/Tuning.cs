@@ -398,9 +398,10 @@ public static class Tuning
     // 0.012 a second, 83 s). Tuned so one grove feeds one crawler with a margin (Jeremy, Dec 4): a grove grows 43 to 92
     // Berries an hour for a Home a few links away (63 on average), and a crawler living 3 minutes eats about 31 an hour
     // (+0.65 each), so about 1.4x to 3x over (FoodGateTests.OneGroveFoodGate; DESIGN.md, Crawlers > Built in 7b). Jeremy
-    // chose 3 minutes over 4. Only the drain moved: the eating line, EatRatio and breeding keep the old values. (A colony
+    // chose 3 minutes over 4, then 140 s (Dec 4): about 40 an hour, so 2 of the 7 well-powered groves no longer keep
+    // their one crawler alive for a day (the sweep at 140 s). Only the drain moved: the eating line, EatRatio and breeding keep the old values. (A colony
     // can run another clock: Colony.DrainPerSecond, for the sim.)
-    public const double CrawlerLifeSeconds = 180;
+    public const double CrawlerLifeSeconds = 140;
     public const double CrawlerDrainPerSecond = 1 / CrawlerLifeSeconds;
     public const double OldCrawlerDrainPerSecond = 0.0002 * TicksPerSecond;
     // A fruit is ripe (harvestable) once more than this full (the old FRUIT_THRESHOLD); grabbing it takes

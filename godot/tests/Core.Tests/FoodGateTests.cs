@@ -396,7 +396,7 @@ public class FoodGateTests
                 + $"highest {ceilings.Max(c => c.Ceiling):0.0}); each: "
                 + string.Join(", ", ceilings.Select(c => $"{c.Ceiling:0.0}@{c.Hops}h{c.Fill:0%}")));
         }
-        foreach (double lifeMinutes in new[] { 83.0 / 60, 2, 3, 4, 6, 10 })
+        foreach (double lifeMinutes in new[] { 83.0 / 60, 2, Tuning.CrawlerLifeSeconds / 60, 3, 4, 6, 10 })
             foreach (int k in new[] { 1, 2 })
                 foreach (var spot in new[] { Spot.Near, Spot.Far })
                 {
