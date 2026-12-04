@@ -413,6 +413,18 @@ public static class Tuning
     public const double CrawlerLoopScale = 50;
     // Scores (lowest wins): the jitter's size (rand × 0.15), a loved command's bonus, and "not now" (20).
     public const double CrawlerScoreJitter = 0.15, CrawlerLoveBonus = 0.10, CrawlerNotNow = 20;
+    // The carrying jobs (step 7d; the old commandConfig): Research delivers a Note's power × CrawlerResearchRatio as
+    // genes to the core (a full Note: 50, a draft known to be small: DESIGN.md, Crawlers > Open), Power a Watts' power ×
+    // CrawlerPowerRatio as power (a full one: 200). Handing it over takes CrawlerDeliverSeconds (the old 500 ms tween).
+    public const double CrawlerResearchRatio = 0.5, CrawlerPowerRatio = 2;
+    public const double CrawlerDeliverSeconds = 0.5;
+    // Research's score: 1.15 less the share of the Notes the garden can hold that are ripe, × 0.5.
+    public const double CrawlerResearchBase = 1.15, CrawlerResearchPull = 0.5;
+    // Power's score: the nearest seedling's 0.25 + 0.85 × its fill, or the nearest part under PowerLowFill weighted fill's
+    // 0.5 + that fill. It delivers to a seedling at PowerSeedlingFill or less, or a part (not a stem) under
+    // PowerDeliverFill weighted fill (a part's fill × its PowerWeight).
+    public const double CrawlerPowerSeedlingBase = 0.25, CrawlerPowerSeedlingPull = 0.85, CrawlerPowerPartBase = 0.5;
+    public const double CrawlerPowerLowFill = 0.5, CrawlerPowerDeliverFill = 0.7, CrawlerPowerSeedlingFill = 1.2;
 
     // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; see SkillMap.Cost). A draft: the base
     // cost c in wisdom, 2 crawler-hours (a living crawler earns 1 wisdom a minute), to be tuned in the sim. The nth

@@ -77,7 +77,7 @@ public class FoodGateTests
     // ==== MEASURING ==== \\
 
     public sealed record Result(int Groves, int Homes, int Crawlers, int Alive, int Starved, int Eaten, int BerriesGrown,
-        double Hours, double LowestHealth, double Seconds)
+        double Hours, double LowestHealth, double Seconds, int Researched = 0, int Powered = 0)
     {
         public double BerriesPerHomeHour => BerriesGrown / (Hours * Homes);
         public double EatenPerCrawlerHour => Eaten / (Hours * Crawlers);
@@ -89,6 +89,7 @@ public class FoodGateTests
         int crawlers = garden.Colony.Crawlers.Count, homes = Count(garden, NodeKind.Home);
         int berries0 = garden.Tracking.Grown.GetValueOrDefault(NodeKind.Berries), eaten0 = garden.Colony.Eaten;
         int starved0 = garden.Colony.Deaths.GetValueOrDefault(DeathCause.Starved);
+        int researched0 = garden.Colony.Researched, powered0 = garden.Colony.Powered;
         double lowest = garden.Colony.Crawlers.Select(c => c.Health).DefaultIfEmpty(1).Min();
         var clock = Stopwatch.StartNew();
         if (coarse) garden.CatchUp(hours * Hour);
@@ -106,7 +107,7 @@ public class FoodGateTests
         return new Result(garden.Nodes.Count(n => n.Spec.Sends == BlobKind.Growth), homes, crawlers,
             garden.Colony.Crawlers.Count, garden.Colony.Deaths.GetValueOrDefault(DeathCause.Starved) - starved0,
             garden.Colony.Eaten - eaten0, garden.Tracking.Grown.GetValueOrDefault(NodeKind.Berries) - berries0, hours, lowest,
-            clock.Elapsed.TotalSeconds);
+            clock.Elapsed.TotalSeconds, garden.Colony.Researched - researched0, garden.Colony.Powered - powered0);
     }
 
     // The Berries the Homes could grow if every ripe one were taken at once (the supply's ceiling): no crawlers, and
@@ -214,6 +215,50 @@ public class FoodGateTests
         Assert.Equal(fine.Sum(r => r.Starved), coarse.Sum(r => r.Starved));
         double eatenFine = fine.Sum(r => r.Eaten), eatenCoarse = coarse.Sum(r => r.Eaten);
         Assert.InRange(eatenCoarse, 0.95 * eatenFine, 1.05 * eatenFine);
+    }
+
+    // The same with the carrying jobs learned (step 7d): the small garden with a lab, Research and Power taught.
+    // As it is, nothing there falls under half full, so only Research works: survivors and deaths agree exactly, Berries
+    // eaten and Notes delivered within 5%. With a seedling that won't fill soon (a 1,000,000 target) as a sink, Power
+    // has work too; the sink drains the Homes' power and their Berries stop ripening, so there the crawlers never tire
+    // (no drain: survival is the first case's) and Notes and Watts delivered agree within 5%.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACatchUpAgreesWithLivingThroughItWhileCarrying(bool sink)
+    {
+        var fine = Enumerable.Range(1, 4).AsParallel().AsOrdered().Select(s => Leave(Carrying(s, sink), 72, coarse: false)).ToArray();
+        var coarse = Enumerable.Range(1, 4).AsParallel().AsOrdered().Select(s => Leave(Carrying(s, sink), 72, coarse: true)).ToArray();
+        string Say(Result[] r) => $"alive {r.Sum(x => x.Alive)}, starved {r.Sum(x => x.Starved)}, eaten {r.Sum(x => x.Eaten)}, "
+            + $"researched {r.Sum(x => x.Researched)}, powered {r.Sum(x => x.Powered)}";
+        string both = $"fine: {Say(fine)}; coarse: {Say(coarse)}";
+        Console.WriteLine(both);
+        Assert.Equal(fine.Sum(r => r.Alive), coarse.Sum(r => r.Alive));
+        Assert.Equal(fine.Sum(r => r.Starved), coarse.Sum(r => r.Starved));
+        var counts = sink ? new Func<Result, int>[] { r => r.Researched, r => r.Powered } : [r => r.Eaten, r => r.Researched];
+        foreach (var count in counts)
+        {
+            double f = fine.Sum(count), c = coarse.Sum(count);
+            Assert.True(f > 1000, both);
+            Assert.True(c >= 0.95 * f && c <= 1.05 * f, both);
+        }
+    }
+
+    // The small garden with a stem from the core bearing a lab (its Notes grown, full), and Research and Power learned;
+    // with a sink, a seedling beside the lab whose evolution needs 1,000,000 power, and crawlers that never tire.
+    internal static Garden Carrying(int seed, bool sink)
+    {
+        var garden = Small(seed, drain: sink ? 0 : Tuning.CrawlerDrainPerSecond);
+        garden.Capacity = Capacity.Unlimited;
+        var stem = garden.GrowBranch(garden.Core, NodeKind.Stem) ?? throw new InvalidOperationException();
+        var lab = garden.GrowBranch(stem, NodeKind.Lab) ?? throw new InvalidOperationException();
+        while (garden.GrowFruit(lab) is { } note) note.Power = 100;
+        if (sink) (garden.PlantSeedling() ?? throw new InvalidOperationException()).Evolution = new Evolution { Target = 1e6 };
+        foreach (var n in garden.Nodes)
+            if (!n.Spec.IsFruit && !n.IsSeedling) n.Power = n.Store;
+        garden.Colony.Learn(CommandKind.Research);
+        garden.Colony.Learn(CommandKind.Power);
+        return garden;
     }
 
     // ==== THE TUNING AID ==== \\
