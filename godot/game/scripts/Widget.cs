@@ -1165,7 +1165,8 @@ public partial class Widget : Node
         OS.LowProcessorUsageMode = idle;
     }
 
-    // Dev aids for --screenshot runs, once the garden is set up: --inspect (a lab's card, or the core's if it has
+    // Dev aids for --screenshot runs, once the garden is set up: --inspect=home or =crawler (step 7c: a Home's card, or
+    // the first crawler selected and its card), --inspect (a lab's card, or the core's if it has
     // none), --inspect=core or --inspect=garden; --coremenu opens the core's menu (--coremenu=settings with that
     // slot's name showing); --tap=full or --tap=forming taps a stem with every link taken, or a part forming a bud
     // (starting a lab bud on a stem if none is), or --tap=spot the part the tutorial's step asks you to tap, its toolbar
@@ -1533,7 +1534,7 @@ public partial class Widget : Node
 
     // The part's card, or with none, no part card (and the garden's goes with it).
     // Dev aid (screenshots): "--info" turns Info on and selects a part (the first lab, else the core), so the garden's
-    // card shows above the part's; "--view=power" or "--view=motes" switches on a special view there.
+    // card shows above the part's; "--view=power", "--view=motes" or "--view=crawlers" switches on a special view there (--view alone turns Info on too).
     public void DevShowInfo(string? view)
     {
         gardenInfo = true;

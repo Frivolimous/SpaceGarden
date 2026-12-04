@@ -99,7 +99,7 @@ public partial class CrawlerList : MarginContainer
             return label;
         }
         row.Type = Cell(UiStyle.FontBody(UiStyle.TextDim), UiStyle.Px(62));
-        row.Health = Cell(UiStyle.FontBody(), UiStyle.Px(44), HorizontalAlignment.Right);
+        row.Health = Cell(UiStyle.FontBody(), UiStyle.Px(50), HorizontalAlignment.Right); // (room for "150%")
         // (The action takes the room left, so "Loves to X" lines up on the right whatever the action says.)
         row.Action = Cell(UiStyle.FontBody(), UiStyle.Px(96));
         row.Action.SizeFlagsHorizontal = SizeFlags.ExpandFill;

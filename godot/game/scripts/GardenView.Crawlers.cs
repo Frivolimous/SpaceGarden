@@ -16,8 +16,10 @@ namespace SpaceGarden;
 // It's one layer of instanced batches like the rest (see Batch): halos, bodies and carried fruit, a draw call each.
 public partial class GardenView
 {
-    // The old sprite: a circle of radius 4 (5 for the Chieftain); the halo a circle of radius 10, 50% yellow.
-    const float BodyRadius = 4, HaloRadius = 10;
+    // The old sprite: a circle of radius 4 (5 for the Chieftain); the halo a circle of radius 10, 50% yellow. At a small
+    // Size a body never shrinks under MinBodyPixels of radius on the screen, so it still reads at widget size.
+    const float BodyRadius = 4, HaloRadius = 10, MinBodyPixels = 3.5f;
+    float bodyRadius = BodyRadius; // this frame's (garden units)
     static readonly Color HaloTint = new(1, 1, 0, 0.5f);
     const float TintSeconds = 0.5f, DieSeconds = 1, DropSeconds = 1;
     // The old fruitSpeed: each tick (1/60 s) a carried fruit keeps this share of its distance from the crawler.
@@ -247,6 +249,7 @@ public partial class GardenView
 
     void DrawCrawlers()
     {
+        bodyRadius = Mathf.Max(BodyRadius, MinBodyPixels / Mathf.Max(0.01f, GetViewport().GetCanvasTransform().X.Length()));
         crawlerHalos.Begin();
         crawlerBodies.Begin();
         foreach (var batch in carried.Values) batch.Begin();
@@ -277,7 +280,7 @@ public partial class GardenView
     // left, so it reads as a creature rather than another dot of a mote.
     void AddBody(Vector2 at, Color tint, float alpha, CrawlerKind kind)
     {
-        float r = kind == CrawlerKind.Chieftain ? BodyRadius + 1 : BodyRadius;
+        float r = kind == CrawlerKind.Chieftain ? bodyRadius + 1 : bodyRadius;
         crawlerBodies.AddRound(at, Textures.ShapeDiameter(r + EdgeWidth), Edge with { A = Edge.A * alpha });
         crawlerBodies.AddRound(at, Textures.ShapeDiameter(r), tint.Lightened(0.15f) with { A = alpha });
         crawlerBodies.AddRound(at + new Vector2(-0.35f, -0.35f) * r, Textures.ShapeDiameter(r * 0.35f),
@@ -301,7 +304,7 @@ public partial class GardenView
     void DrawCrawlerRing(Crawler? crawler)
     {
         if (crawler == null || ringAlpha <= 0 || !bodies.TryGetValue(crawler, out var body) || !body.Placed) return;
-        float r = BodyRadius + 4 + 2 * (1 - ringAlpha);
+        float r = bodyRadius + 4 + 2 * (1 - ringAlpha);
         crawlerLayer.DrawArc(body.At, r, 0, Mathf.Tau, 32, new Color(0, 0, 0, 0.35f * ringAlpha), 3.5f, true);
         crawlerLayer.DrawArc(body.At, r, 0, Mathf.Tau, 32, UiStyle.Text with { A = ringAlpha }, 1.5f, true);
     }
@@ -311,7 +314,7 @@ public partial class GardenView
     {
         var p = V(point);
         Crawler? best = null;
-        float bestDistance = BodyRadius + slop;
+        float bestDistance = bodyRadius + slop;
         foreach (var body in bodies.Values)
         {
             if (!body.Placed || body.Crawler.Dead) continue;

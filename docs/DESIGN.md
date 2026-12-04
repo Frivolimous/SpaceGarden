@@ -173,6 +173,12 @@ The first draft's aim of "well under 2% idle" isn't met. These benchmarks are th
 
 Targets for the beta: Active at the benchmarks (about 4–5% empty, under 8% for a mid-size garden), Ambient under 5%, hidden under 1%. All are met. **Lever used:** Ambient idles at 20 fps by default (its own setting; a save keeps the rate it has). **Not done:** a window sized to the plant. A smaller window made no difference when tried (see godot/README.md, Performance), and it would touch click-through and drawing. Not explained: the same 300-part garden costs more in Active than in Ambient at 30 fps, though a frame's own work (`--fpslog`) is no larger; worth a look if testers report CPU.
 
+**Crawlers (Dec 4, step 7c).** What moves and draws in each state:
+- **Active:** every crawler moves and draws each frame, at the usual rates (idle 30 fps). Moving crawlers never count as activity, so they don't keep the widget out of its idle rate. The halos, the list and the rings show only while the Crawlers view is on.
+- **Ambient:** the same as Active, at Ambient's 20 fps. The cards close as Ambient starts, so the Crawlers view, its halos and its list end with them.
+- **Hidden or Minimised:** nothing draws and the rules pause, as for the garden. On return the time is caught up with the coarse step (Crawlers > Save and catch-up), so the crawlers keep living, eating and dying while unseen. The view keeps no keyframes from a catch-up.
+- **Expected cost:** small. The drawing adds three instanced batches (halos, bodies, carried fruit) and O(n) work a frame. The rules cost what 7b measured: 10 starving crawlers add about 37 µs a step and 30 add about 118 µs, at 2.7 steps a second. **Not measured yet:** Jeremy deferred the visible CPU runs (0, 10 and 30 crawlers on a 300-part garden, in each state, as in step 6a). The script is in the session notes (`step7c-crawlers-on-screen/cpu7c.ps1`). Until it runs, this split rests on the code, not on numbers.
+
 ## Time model
 
 Implemented in step 1.
@@ -671,6 +677,26 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
 - **Almanac.** Codex entries for Crawler, Chieftain, Shaman and Home, with the fruit card reworded for Watts and Berries; journal lines for the first Home, the first crawler and each skill learned; away note: "N crawlers carried X genes to the core.", births and deaths, wisdom.
 - **Tracking.** Crawlers born and lost, fruit eaten, genes carried, power delivered, wisdom earned and spent.
 
+**Built in 7c** (Dec 4, branch `claude/strange-haibt-25ad02`):
+- **Bodies.** `GardenView.Crawlers.cs` draws a body as the old sprite: a circle of radius 4 (garden units), with the parts' dark edge and a small glint so it reads as a creature, not a mote. At a small Size it never draws under 3.5 screen pixels of radius.
+  - A newborn starts orange, as the old sprite did, then tints to its command's colour over 500 ms (`CommandLook`). Tend's brown and Ponder's deep purple are drafts.
+  - It walks along the stems and loops out and back from its part. While Frustrated it trembles a little on top of its quick loops.
+  - A grabbed Berry is pulled in behind it (0.95 of the gap kept each 1/60 s) and shrinks to nothing as it's eaten (the old 500 ms Back.In). A Berry dropped by a frustrated or dying crawler fades over a second.
+  - A dying crawler darkens and fades over a second where it was last drawn.
+  - Eat is the only base command that carries anything, and it stands while it does: until Research and Power (7d), no crawler walks with a fruit.
+- **Easing.** The rules run in economy steps, so the colony reports each pose change within a step with its exact time (`Colony.Moved`: a phase begun, a link walked, a step's end). The view draws one step (0.375 s) behind, easing between those keyframes. Walks follow the link, loops are worked out exactly, and positions come from the parts' blended positions each frame, so crawlers ride the plant as it sways. A test holds the keyframes in order inside each step, and another shows that watching changes nothing.
+- **The Crawlers view.** A third switch on the Garden card, "Crawlers", shown while a crawler lives (or while the view is on). It works as Power and Mote paths do: one at a time, ending as the card closes.
+  - While it's on, each crawler has the old halo, a circle of radius 10 in 50% yellow with a soft rim.
+  - The list (`CrawlerList`) sits in the info panel under the Garden card, below a divider. Each row: type, health %, action, "Loves to X", lowest health first, refreshed four times a second. Past 12 rows it scrolls.
+  - Hovering a row rings its crawler; tapping it selects the crawler (its row on the pressed ground) and opens its card.
+  - The plant isn't faded. With 6 to 10 crawlers it read fine in screenshots; judging 30 is left to the playtest.
+- **Cards.**
+  - Crawler card (in the part card's place): heading in the preference's ink, then Health (gradient: `Danger` to `Text`), Move, Action (the command's ink), and Loves to (the preference's ink). Command colours in text use their ink (`KindInk`), as kind hues do.
+  - A crawler is tapped in the garden on press: its body plus 2 units, ahead of the part under it, since crawlers stand on parts. Tapping it again puts the card away. A dead crawler's card says it died.
+  - Home card: "Crawlers here", the crawlers on it now (standing, looping round it, or on its stem coming or going) (the model has no owner: a crawler is born at a Home but doesn't belong to it), and "Berries (ripe)": its Berries and, in brackets, the ripe ones a crawler can take.
+  - Garden card: "Crawlers", the living count, once a Home stands or a crawler lives.
+- **Dev aids:** `--crawlers=N[,HEALTH]`, `--view=crawlers` (Info on, the view and its list), `--inspect=crawler` and `--inspect=home` (see godot/README.md).
+
 ### Save and catch-up
 
 - **Save.** A `Crawlers` field, as the old `ICrawlerSave`: type, preference, health and the node it stands on (plus the Execute flag). The current command and a carried fruit are not saved: a loaded crawler starts on Idle. Homes are ordinary parts; also saved: wisdom (balance and earned), the skill map's purchases and the jobs learned. Whether this bumps the version to 10 or adds optional fields to 9 (as steps 5b to 5d did; beta saves aren't kept) is open.
@@ -696,7 +722,7 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
 
 - Save version: 10 or optional fields on 9.
 - **Food supply** (the main balance question): Berries come only from growth blobs landing on Homes and Lumber Groves (about 7 blobs a fruit). The sim must show a stable garden feeding its crawlers indefinitely, away time included, with the retuned lifespan.
-- **Performance:** crawlers' cost per frame, and whether they move and draw in Ambient and while hidden, against the idle CPU targets (see Performance budget).
+- **Performance:** decided in 7c (see Performance budget, Crawlers): they move and draw in Active and Ambient, and nothing runs while hidden (caught up on return). The CPU runs against the idle targets are still to do.
 - **The Home's Hub path and wildflower variants:** to design.
 - Numbers to scale in the sim: the crawlers' lifespan (health drain against `eatRatio`), the research ratio (50 genes a fruit is small against costs in the hundreds of thousands), the power ratio, the Home's upkeep, dance power, the map's base cost c, Wisdom+ (+20%), Ponder's bonus, and Tend's growth per visit; and whether unlimited Homes make wisdom run away.
 - Tend Refresh: exactly what "paused" means for an Ember's 24-hour fade and a Comet Bloom's active and dormant spells, and whether a crawler can hold one forever.

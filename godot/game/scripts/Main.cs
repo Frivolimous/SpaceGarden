@@ -22,7 +22,7 @@ namespace SpaceGarden;
 // Nth offer, --bloom to fill a chosen one so it blooms (its burst showing), --hub to plant the Hub at once, --home to buy the Home Node and grow a Home with its Berries at once, --crawlers=N for N crawlers at once (Homes grown for them: see SpawnCrawlers),
 // --hubpoints=N to give it N points to spend, --hubbuy=KIND[,KIND] to buy levels with them, --alerts=off to turn
 // off the alerts (see GardenView.Alerts; --alertgap=SECONDS of pause between a waiting part's rings, 1.2 by default), plus Screenshot's
-// options and the widget's (--inspect[=core|garden], --coremenu[=SLOT], --almanac, --research, --hubpanel, --newgarden, --ambient, --corehover: see
+// options and the widget's (--inspect[=core|garden|home|crawler], --coremenu[=SLOT], --almanac, --research, --hubpanel, --newgarden, --ambient, --corehover: see
 // Widget.DevFlags), and --textsize=PERCENT (100, 115 or 130) for the Text size setting, over the saved one.
 // --screenshot runs never touch the real save.
 //
