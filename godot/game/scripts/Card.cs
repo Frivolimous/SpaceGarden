@@ -254,7 +254,8 @@ public partial class Card : PanelContainer
             // audit's biggest placement lever, made visible). Its odds, as the garden's gene rate counts them.
             var (core, hub) = GardenStats.GeneReaches(garden, node);
             // (Estimates carry a tilde: ui-style.md 2.8.)
-            Row(ref used, "Reaching the core", $"~{core:0%}");
+            // Coloured as the Mote paths card's share (Jeremy, Dec 4): red at none, orange at 30%, white at 100%.
+            Row(ref used, "Reaching the core", ($"~{core:0%}", ShareInk(core)));
             if (hub >= 0.005) Row(ref used, "Reaching the Hub", $"~{hub:0%}");
         }
         // Links whenever the part can have two or more, whatever it has now: the same rule as Build mode's badges.

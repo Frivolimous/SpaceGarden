@@ -612,7 +612,7 @@ Step 3b, revised in step 3d (Jeremy's decisions, Oct 29). The plant is stupid an
 | Stem | Power, Drain X/s (sends Y/s), Connections |
 | Generator | Power, Gen X/s (sends Y/s) |
 | Grove | Power, Drain X/s, Growth X/min |
-| Lab | Power, Drain X/s, Genes X/min, Reaching the core: X% (and ", the Hub: X%" while a Hub catches some; Jeremy, Nov 9: the odds its gene motes find each, from where it stands, the placement lever made visible) |
+| Lab | Power, Drain X/s, Genes X/min, Reaching the core: X% (and ", the Hub: X%" while a Hub catches some; Jeremy, Nov 9: the odds its gene motes find each, from where it stands, the placement lever made visible; Dec 4: the core's share coloured as the Mote paths card's, red at 0%, orange at 30%, white at 100%) |
 
 - **Power** is held against its store. **Sends** is how fast it sends power on now (its transfer rate times its fill, up to full, since Nov 3), beside Gen or Drain on every power maker and every part that can have 2 or more links (a stem, the core, the inline wildflowers; Oct 31).
 - **Growth** (growth blobs a minute) and **Genes** (genes a minute) are what the flower makes, not what arrives: many of a far lab's genes never find the core.

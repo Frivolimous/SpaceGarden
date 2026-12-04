@@ -301,6 +301,8 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
     under, and to all `Accent` at 125% of max (Oct 29's fades, back Dec 1). (The Garden card's power gen keeps its own colour against the drain, unchanged.)
   - **Counts against a cap** ("have / max": Stems, Generators, Core links, Wildflowers on the Garden card; Links on
     part cards): the first number is `Room` whenever have < max, `Text` at the cap.
+  - **Shares used** (Dec 4): a lab card's "Reaching the core" and the Mote paths card's share fade `Danger` at 0% to
+    `Warn` at 30% to `Text` at 100% (`Card.ShareInk`). ("Reaching the Hub" stays `Text`: a small share there is normal.)
 - **Links** shows (`Links | a / b`) on every part that can have two or more links, whatever it has now: the same
   threshold as Build mode's badges. (Until batch 5 it showed only on parts with two or more links in use, so a stem
   with one link and room for more had no Links row; step 3d wrote it that way and nothing in the code or docs says
