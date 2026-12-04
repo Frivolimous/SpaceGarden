@@ -312,9 +312,10 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
 - **Gene rate** (Dec 4, from the beta): on the Garden card's Genes row, in brackets after the balance, as in
   Expansions: `Genes | 1,840 (+0.9/s)` (the balance `Gene`, the rate `Text`), the genes reaching the core a real
   second. Shown once there's a lab; before that the balance alone.
-- **Mote paths card** (Dec 4): while the Mote paths view is on, a card of its own (`Panel`, as a part card standing
-  alone) beside the info panel: tops level, 8 px apart, on the side away from the plant where the screen has room
-  (else the other); it follows the info panel and hides with it. Heading "Mote paths" in `Accent`. A group per kind
+- **Mote paths window** (Dec 4): open while the Mote paths view is on, a window (3.7: header "Mote paths" with its ✕,
+  dragged by the header; the ✕ ends the view), first beside the info panel: tops level, 8 px apart, on the side away
+  from the plant where the screen has room (else the other); then where it was left. Its body is a headless card's
+  rows, in the card's own padding (12 / 10 px). A group per kind
   sent (Genes, Growth, Buffs), a group gap between: `Genes | 53/min` (the rate `Gene`; Growth and Buffs `Text`),
   `Used | ~39/min`, then the share on a row with no label, `~73%`, fading `Danger` at 0% to `Warn` at 30% to `Text`
   at 100%; then `Amplified | +0.8/min` (a plus, not a tilde: what's added) while an Amplifier adds any (never

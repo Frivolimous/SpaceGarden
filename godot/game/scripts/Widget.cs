@@ -152,8 +152,9 @@ public partial class Widget : Node
     readonly Toolbar toolbar = new();
     readonly CanvasLayer toolbarLayer = new() { Layer = 10 };
     readonly Card partCard = new(), gardenCard = new();
-    // The Mote paths card (Jeremy, Dec 4): a card of its own beside the info panel while that view is on (PlaceMotes).
-    readonly Card motesCard = new();
+    // The Mote paths window (Jeremy, Dec 4): open while that view is on; its ✕ ends the view.
+    readonly MotePathsWindow motesWindow = new();
+    bool motesPending; // switched on: the window opens beside the info panel once that is set down
     readonly VBoxContainer cards = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     // The cards share one panel (Jeremy, Nov 3), dragged anywhere on it; once moved it stays where it was left.
     readonly PanelContainer info = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move };
@@ -284,7 +285,12 @@ public partial class Widget : Node
             info.AcceptEvent();
         };
         toolbarLayer.AddChild(info);
-        toolbarLayer.AddChild(motesCard);
+        toolbarLayer.AddChild(motesWindow);
+        motesWindow.CloseRequested += () =>
+        {
+            gardenCard.SetView(HeatView.None);
+            ShowView(HeatView.None);
+        };
         toolbarLayer.AddChild(almanac);
         toolbarLayer.AddChild(research);
         toolbarLayer.AddChild(hubPanel);
@@ -300,14 +306,14 @@ public partial class Widget : Node
             hubPanel.RefreshNow();
             partCard.RefreshNow();
             gardenCard.RefreshNow();
-            motesCard.RefreshNow();
+            motesWindow.RefreshNow();
         };
         almanac.RespecPressed += evolution =>
         {
             if (!Garden.Respec(evolution)) return;
             partCard.RefreshNow();
             gardenCard.RefreshNow();
-            motesCard.RefreshNow();
+            motesWindow.RefreshNow();
         };
         coreMenu.Picked += PickFromCoreMenu;
         toolbarLayer.AddChild(evolutionMenu);
@@ -539,7 +545,7 @@ public partial class Widget : Node
         barAt = null; // (set down again over the backdrop)
         partCard.Restyle();
         gardenCard.Restyle();
-        motesCard.Restyle();
+        motesWindow.Restyle();
         StyleInfo();
         info.Size = Vector2.Zero;
         almanac.Restyle();
@@ -585,6 +591,7 @@ public partial class Widget : Node
         almanac.SetAway(mode != DisplayMode.Active); // only the core takes clicks outside Active
         research.SetAway(mode != DisplayMode.Active);
         hubPanel.SetAway(mode != DisplayMode.Active);
+        motesWindow.SetAway(mode != DisplayMode.Active);
         if (mode != DisplayMode.Active)
         {
             SetBuilding(false);
@@ -730,7 +737,7 @@ public partial class Widget : Node
         undo.RefreshNow();
         partCard.RefreshNow();
         gardenCard.RefreshNow();
-        motesCard.RefreshNow();
+        motesWindow.RefreshNow();
         activeTime = SettleSeconds;
     }
 
@@ -860,7 +867,6 @@ public partial class Widget : Node
         {
             undo.Visible = false;
             info.Visible = false; // (the cards' panel is Active's only)
-            motesCard.Visible = false;
             bool overCore = devCoreHover || (inWindow && Garden.NodeAt(world, HoverSlop) == Garden.Core);
             main.View.CoreHover = overCore;
             main.View.Highlight = overCore ? Garden.Core : null; // ringed, as a part is in Active
@@ -882,13 +888,13 @@ public partial class Widget : Node
         bool overAlmanac = almanac.Catches(pointer / Dpi);
         bool overResearch = research.Catches(pointer / Dpi);
         bool overHub = hubPanel.Catches(pointer / Dpi);
-        bool overInfo = (info.Visible && info.GetGlobalRect().HasPoint(pointer / Dpi))
-            || (motesCard.Visible && motesCard.GetGlobalRect().HasPoint(pointer / Dpi));
+        bool overInfo = info.Visible && info.GetGlobalRect().HasPoint(pointer / Dpi);
+        bool overMotes = motesWindow.Catches(pointer / Dpi);
         bool overTutorial = tutorialPanel.Visible && tutorialPanel.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overPopup = checkPopup.Visible && checkPopup.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overNote = main.OverNoteClose(pointer / Dpi) || confirmNew.Catches(pointer / Dpi);
         bool free = inWindow && !overNote && !overToolbar && !overUndo && !overBar && !overMenu && !overAlmanac && !overResearch && !overHub
-            && !overInfo && !overTutorial;
+            && !overInfo && !overMotes && !overTutorial;
         var handle = free ? HandleAt(world) : null;
         var under = free && handle == null ? Garden.NodeAt(world, HoverSlop) : null;
         var underTool = handle ?? (Building && free && under == null ? Garden.ShapingAt(world, HoverSlop) : null);
@@ -908,7 +914,7 @@ public partial class Widget : Node
         partCard.Covered = hubPanel.IsOpen && partCard.Part is { IsHub: true };
         partCard.Update(Garden, main.GrowthSpeed, delta);
         gardenCard.Update(Garden, main.GrowthSpeed, delta);
-        motesCard.Update(Garden, main.GrowthSpeed, delta);
+        motesWindow.Update(Garden, main.GrowthSpeed, pointer / Dpi, viewport, delta);
         almanac.Update(Garden, pointer / Dpi, viewport, delta);
         research.Update(Garden, main.GrowthSpeed, pointer / Dpi, viewport, delta);
         if (hubPanel.IsOpen && !Garden.HubPlanted) hubPanel.Close(); // pruned: its levels sleep
@@ -919,6 +925,7 @@ public partial class Widget : Node
         coreMenu.SetDot(Tool.Research, main.View.Alerts && Garden.UpgradeAffordable && !research.IsOpen);
         coreMenu.SetActive(Tool.Build, Building);
         PlaceCard();
+        if (motesPending && info.Visible && info.Size.X > 0) OpenMotesWindow(); // (once the info panel is set down)
         if (coreMenu.IsOpen) coreMenu.Follow(ToViewport(Garden.Core.Position) / Dpi, Garden.Core.Spec.Radius * ViewScale, viewport);
         // A selected seedling that fills while it's selected offers its evolutions as it does, without another tap
         // (Jeremy, Nov 3).
@@ -976,7 +983,7 @@ public partial class Widget : Node
 
         bool catchMouse = pressed || overToolbar || overUndo || overMenu || under != null || overBar || onBackdrop
             || underTool != null || movingTool != null || gardenGrab != null || overAlmanac || almanac.Dragging
-            || overResearch || research.Dragging || overHub || hubPanel.Dragging || overInfo || infoGrab != null
+            || overResearch || research.Dragging || overHub || hubPanel.Dragging || overInfo || infoGrab != null || overMotes || motesWindow.Dragging
             || overTutorial || tutorialGrab != null || overNote || overPopup || popupGrab != null;
         if (ClickThrough.Supported) ClickThrough.Set(!catchMouse);
         else UpdateRegion(delta);
@@ -1048,7 +1055,6 @@ public partial class Widget : Node
         if (!info.Visible)
         {
             if (!infoMoved) cardAnchor = null; // (moved by hand, it opens where it was left)
-            motesCard.Visible = false; // (it goes with the panel)
             return;
         }
         var screen = GetViewport().GetVisibleRect().Size / Dpi;
@@ -1064,25 +1070,6 @@ public partial class Widget : Node
         var at = cardAnchor.Value - new Vector2(cardOnLeft ? size.X : 0, 0);
         info.Position = at.Clamp(new Vector2(4, 4), (screen - size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
         info.Size = size;
-        PlaceMotes(screen);
-    }
-
-    // The Mote paths card beside the info panel, its top level with the panel's, on the side away from the plant (where
-    // the screen has room; else the other side), a group gap between. It follows the panel, dragged or not.
-    void PlaceMotes(Vector2 screen)
-    {
-        if (!motesCard.IsOpen) return;
-        motesCard.Visible = true; // (back after Ambient)
-        var size = motesCard.GetCombinedMinimumSize();
-        float gap = UiStyle.Px(8);
-        float coreX = ToViewport(Garden.Core.Position).X / Dpi;
-        bool left = info.Position.X + info.Size.X / 2 < coreX; // (the panel on the plant's left: further left)
-        float leftX = info.Position.X - gap - size.X, rightX = info.Position.X + info.Size.X + gap;
-        if (left && leftX < 4) left = false;
-        else if (!left && rightX + size.X > screen.X - 4) left = leftX >= 4;
-        var at = new Vector2(left ? leftX : rightX, info.Position.Y);
-        motesCard.Position = at.Clamp(new Vector2(4, 4), (screen - size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
-        motesCard.Size = size;
     }
 
     // Where something this size goes beside the plant and the core's menu (see PlaceCard), its top this far above the
@@ -1409,7 +1396,7 @@ public partial class Widget : Node
         evolutionMenu.Close();
         partCard.RefreshNow();
         gardenCard.RefreshNow();
-        motesCard.RefreshNow();
+        motesWindow.RefreshNow();
     }
 
     void OpenCoreMenu()
@@ -1523,7 +1510,7 @@ public partial class Widget : Node
         if (!Garden.Buy(track)) return;
         research.RefreshNow();
         gardenCard.RefreshNow();
-        motesCard.RefreshNow();
+        motesWindow.RefreshNow();
         partCard.RefreshNow();
     }
 
@@ -1550,10 +1537,26 @@ public partial class Widget : Node
     {
         main.View.Heat = view;
         Garden.TrackTraffic = view == HeatView.Blobs;
-        // Mote paths brings its card, beside the info panel (Jeremy, Dec 4).
-        if (view == HeatView.Blobs) motesCard.ShowMotes();
-        else motesCard.Close();
+        // Mote paths brings its window (Jeremy, Dec 4).
+        motesPending = view == HeatView.Blobs; // (opened once the info panel is set down: see _Process)
+        if (!motesPending) motesWindow.Close();
         activeTime = SettleSeconds;
+    }
+
+    // The Mote paths window opens the first time beside the info panel, tops level, on the side away from the plant
+    // where the screen has room (else the other), 8 px apart; then where it was left.
+    void OpenMotesWindow()
+    {
+        var screen = GetViewport().GetVisibleRect().Size / Dpi;
+        motesPending = false;
+        var size = motesWindow.GetCombinedMinimumSize();
+        float gap = UiStyle.Px(8);
+        float coreX = ToViewport(Garden.Core.Position).X / Dpi;
+        bool left = info.Position.X + info.Size.X / 2 < coreX; // (the panel on the plant's left: further left)
+        float leftX = info.Position.X - gap - size.X, rightX = info.Position.X + info.Size.X + gap;
+        if (left && leftX < 4) left = false;
+        else if (!left && rightX + size.X > screen.X - 4) left = leftX >= 4;
+        motesWindow.Open(new Vector2(left ? leftX : rightX, info.Position.Y));
     }
 
     void OpenSettings(Vector2I at)
@@ -1958,7 +1961,7 @@ public partial class Widget : Node
             confirmed();
             partCard.RefreshNow();
             gardenCard.RefreshNow();
-            motesCard.RefreshNow();
+            motesWindow.RefreshNow();
             toolbar.HideAway();
             return;
         }
@@ -2006,7 +2009,7 @@ public partial class Widget : Node
         }
         partCard.RefreshNow();
         gardenCard.RefreshNow();
-        motesCard.RefreshNow();
+        motesWindow.RefreshNow();
         toolbar.HideAway();
         CloseCoreMenu();
     }

@@ -640,7 +640,7 @@ Groves: 4, Labs: 9
 
 **The gene rate** (Dec 4, Jeremy, from the beta): the Genes row carries the rate genes reach the core, in brackets ("Genes: 1840 (+0.9/s)", `GardenStats.GenesPerHour`), once there's a lab; Expansions' header reads the same way ("1,840 genes (+0.9/s)", no longer dim). (Dec 3 tried two rows on this card, genes and growth made against used, then made with the share lost; both read awkwardly and came off. Those figures went to the Mote paths card.)
 
-**The Mote paths card** (Dec 4, Jeremy): while the Mote paths view is on, a card of its own (its own frame) beside the info panel, its top level with it, on the side away from the plant where the screen has room (else the other side), 8 px apart; it follows the panel when that is dragged, and goes with it. A group per kind of mote the garden sends, each shown once something sends it, a group gap between:
+**The Mote paths window** (Dec 4, Jeremy): open while the Mote paths view is on, a window of its own (`MotePathsWindow`, as Expansions and the Hub's panel: dragged by its header, its ✕ ending the view). It opens the first time beside the info panel, tops level, on the side away from the plant where the screen has room (else the other side), 8 px apart; then wherever it was left. It closes with the view (the view still ends when the Garden card closes). A group per kind of mote the garden sends, each shown once something sends it, a group gap between:
 
 ```
 Mote paths

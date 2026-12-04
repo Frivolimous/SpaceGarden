@@ -51,9 +51,13 @@ public partial class Card : PanelContainer
     public bool ShowsMotes { get; private set; }
     public bool IsOpen => Part != null || ShowsGarden || ShowsMotes;
 
-    public Card()
+    // Headless: no heading (inside a window that has its title: the Mote paths window).
+    readonly bool headless;
+
+    public Card(bool headless = false)
     {
         MouseFilter = MouseFilterEnum.Ignore;
+        this.headless = headless;
         Visible = false;
         Build();
     }
@@ -105,8 +109,9 @@ public partial class Card : PanelContainer
         };
         top.AddChild(buffTime);
         top.AddChild(moonlit);
+        top.Visible = !headless;
         column.AddChild(top);
-        column.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, UiStyle.Space1) });
+        column.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, UiStyle.Space1), Visible = !headless });
         body = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         body.AddThemeConstantOverride("separation", 0);
         column.AddChild(body);
@@ -141,7 +146,7 @@ public partial class Card : PanelContainer
 
     public void ShowGarden() => Open(null, true);
 
-    // The Mote paths card (Jeremy, Dec 4): a card of its own beside the info panel while that view is on.
+    // The Mote paths card (Jeremy, Dec 4): the rows of the Mote paths window (MotePathsWindow) while that view is on.
     public void ShowMotes() => Open(null, false, motes: true);
 
     void Open(PlantNode? part, bool garden, bool motes = false)
