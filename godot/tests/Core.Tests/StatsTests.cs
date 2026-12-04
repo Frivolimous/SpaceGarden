@@ -39,8 +39,8 @@ public class StatsTests
         static string Plural(NodeKind fruit, int n) => n == 1 ? NodeSpecs.All[fruit].Name : fruit switch
         {
             NodeKind.Leaf => "Leaves",
-            NodeKind.Berry => "Berries",
-            NodeKind.Wood => "Wood",
+            NodeKind.Watts => "Watts",
+            NodeKind.Berries => "Berries",
             _ => NodeSpecs.All[fruit].Name + "s",
         };
         foreach (var spec in NodeSpecs.All.Values.Where(s => !s.IsFruit))
@@ -258,8 +258,8 @@ public class StatsTests
         Assert.Equal(360, NodeStats.Of(lab).GenesPerHour, 3); // half full, half as many
 
         Assert.Equal(1200, NodeStats.Of(grove).GrowthBlobsPerHour, 3);
-        Add(garden, grove, NodeKind.Berry);
-        Assert.Equal(1320, NodeStats.Of(grove).GrowthBlobsPerHour, 3); // a berry adds a tenth
+        Add(garden, grove, NodeKind.Watts);
+        Assert.Equal(1320, NodeStats.Of(grove).GrowthBlobsPerHour, 3); // a Watts adds a tenth
         Assert.Equal(0, NodeStats.Of(grove).GenesPerHour);
         Assert.Equal(1, NodeStats.Of(grove).Links);
     }

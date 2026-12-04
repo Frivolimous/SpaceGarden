@@ -11,11 +11,7 @@ public class HubTests
         garden.GrowBranch(parent, kind) ?? throw new InvalidOperationException($"no room for a {kind} on {parent.Spec.Kind}");
 
     // The widget's own save options (SaveFile.Options).
-    static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
+    static readonly JsonSerializerOptions Json = SaveJson.Options;
 
     // core - stem - lab, and a Hub on the stem: the Hub bought, nothing growing on its own.
     static (Garden Garden, PlantNode Stem, PlantNode Lab, PlantNode Hub) Make(int seed = 3)

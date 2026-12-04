@@ -317,7 +317,7 @@ public partial class Almanac : FloatingWindow
             foreach (var (spec, age) in kinds)
             {
                 string when = spec.Kind == NodeKind.Core ? "From the start" : $"Found day {Tracking.DayOf(age)}, {Tracking.ClockOf(age)}";
-                // The fruits that all do the same (burr, note, berry, wood) share one card, where the first of them
+                // The fruits that all do the same (burr, note, Watts, Berries) share one card, where the first of them
                 // found would be: all four named, each one's shape in its hue (Jeremy, Dec 2).
                 if (spec.Description == NodeBase.FruitText)
                 {

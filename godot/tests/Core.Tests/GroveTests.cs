@@ -19,7 +19,7 @@ public class GroveTests
     static int Fruit(Garden garden) => garden.Nodes.Count(n => n.Spec.IsFruit);
     static int Main(Garden garden) => garden.Nodes.Count(n => !n.Spec.IsFruit);
 
-    // core - stem - stem - grove, full of power, no passive buds: room for 7 fruit (2 leaves a stem, 3 berries).
+    // core - stem - stem - grove, full of power, no passive buds: room for 7 fruit (2 leaves a stem, 3 Watts).
     static (Garden Garden, PlantNode Grove) WithAGrove(int seed = 7)
     {
         var garden = NewGarden(new Capacity(2, 0, 1), seed);
@@ -63,10 +63,10 @@ public class GroveTests
     }
 
     [Fact]
-    public void BerriesRaiseAGrovesRate()
+    public void WattsRaiseAGrovesRate()
     {
         var (garden, grove) = WithAGrove();
-        for (int i = 0; i < 3; i++) Add(garden, grove, NodeKind.Berry);
+        for (int i = 0; i < 3; i++) Add(garden, grove, NodeKind.Watts);
         Assert.Equal(NodeSpecs.All[NodeKind.Grove].BlobsPerHour * 1.3f, Garden.BlobsPerHour(grove), 0.01f);
     }
 
@@ -86,7 +86,7 @@ public class GroveTests
     {
         var (garden, grove) = WithAGrove();
         Assert.False(garden.CanSproutFrom(grove, NodeKind.Stem)); // a grove's only link is its parent's
-        Assert.Null(garden.GrowBranch(grove, NodeKind.Berry));
+        Assert.Null(garden.GrowBranch(grove, NodeKind.Watts));
         Assert.Null(garden.GrowBranch(grove.Parent!, NodeKind.Leaf));
         Assert.Equal(0, Fruit(garden));
     }

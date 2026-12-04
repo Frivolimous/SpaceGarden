@@ -10,11 +10,7 @@ public class ResearchTests
     static Garden NewGarden() => Garden.New(Layout.Radial, seed: 7);
 
     // The widget's own save options (SaveFile.Options).
-    static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
+    static readonly JsonSerializerOptions Json = SaveJson.Options;
 
     // Buys every upgrade of a track, delivering its cost first, and returns what each was.
     static List<Upgrade> BuyAll(Garden garden, Track track)
@@ -70,9 +66,9 @@ public class ResearchTests
                 (UpgradeKind.Seedling, 34_000), (UpgradeKind.WildFlower, 48_000), (UpgradeKind.Hub, 56_000)],
             core.Take(9).Select(u => (u.Kind, u.Cost)));
         Assert.Equal(189_500, core.Take(9).Sum(u => u.Cost)); // the core to the Hub (Nov 9: 172,500 before)
-        // After the core link, seedling slots and the wild flower limit by turns (the Hub in among them), each dearer
-        // than the last.
-        var rest = core.Skip(2).Where(u => u.Kind != UpgradeKind.Hub).ToList();
+        // After the core link, seedling slots and the wild flower limit by turns (the Hub and the Home Node in among them),
+        // each dearer than the last.
+        var rest = core.Skip(2).Where(u => u.Kind is not (UpgradeKind.Hub or UpgradeKind.Home)).ToList();
         Assert.Equal(40, rest.Count);
         for (int i = 0; i < rest.Count; i++)
             Assert.Equal(i % 2 == 0 ? UpgradeKind.Seedling : UpgradeKind.WildFlower, rest[i].Kind);

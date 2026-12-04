@@ -11,11 +11,7 @@ public class SeedlingTests
         garden.GrowBranch(parent, kind) ?? throw new InvalidOperationException($"no room for a {kind} on {parent.Spec.Kind}");
 
     // The widget's own save options (SaveFile.Options).
-    static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
+    static readonly JsonSerializerOptions Json = SaveJson.Options;
 
     // A seedling's store before its choice: full, it offers its evolutions.
     static float Choice => NodeSpecs.All[NodeKind.Seedling].PowerStore;
