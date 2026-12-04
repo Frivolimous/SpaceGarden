@@ -149,6 +149,7 @@ These replace white @ 0.9, 0.6, 0.55, 0.5 and 0.25. All are opaque so they never
 | `Gene` | `#D1BDFF` | Genes: balance, costs, gene journal lines, core ripple and alert ring | The three copies of `0.82,0.74,1` and `Card.GeneInk` (`0.62,0.45,1`, wrong today) |
 | `Tool` | `#BDD6FA` | Shaping tools in text: journal tool lines, tool-gained note | `ShapingLook.Tint` stays the art's own constant; this mirrors it for text |
 | `Danger` | `#FF6B5E` | Low numbers, armed confirm buttons, bin hover, prune confirm | Low `1,0.38,0.33` and Alarm `1,0.45,0.4` |
+| `Warn` | `#FFA552` | Orange: a share running low, on its way to `Danger` (the Mote paths card's reaching share; Dec 4) | new |
 | `Room` | `#7EE28A` | A count below its cap; "can afford" on the Garden card's Next row (batch 5) | The card's old room green `0.4,0.95,0.45` |
 
 **Kind hues in UI.** The raw hues in `NodeSpecs` stay as they are for the plant. The UI never uses a raw hue; it
@@ -269,7 +270,7 @@ Number format, one helper `UiStyle.Num`:
 - **A tilde marks any estimated value** ("Reaching the core | ~87%").
 - **Compact inside buttons and pills** (`UiStyle.NumShort`): from 100,000 up, "465K more" (K with no decimal) and
   "1.2M more" (M with one). Cards, headers and the cost under an offer keep full numbers.
-- Durations "3h 22m", "8h 0m".
+- Durations "3h 22m", "8h 0m"; under a minute "45s" (Dec 3: it read "under 1m").
 
 ## 3. Components
 
@@ -300,12 +301,29 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
     under, and to all `Accent` at 125% of max (Oct 29's fades, back Dec 1). (The Garden card's power gen keeps its own colour against the drain, unchanged.)
   - **Counts against a cap** ("have / max": Stems, Generators, Core links, Wildflowers on the Garden card; Links on
     part cards): the first number is `Room` whenever have < max, `Text` at the cap.
+  - **Shares used** (Dec 4): a lab card's "Reaching the core" and the Mote paths card's share fade `Danger` at 0% to
+    `Warn` at 30% to `Text` at 100% (`Card.ShareInk`). ("Reaching the Hub" stays `Text`: a small share there is normal.)
 - **Links** shows (`Links | a / b`) on every part that can have two or more links, whatever it has now: the same
   threshold as Build mode's badges. (Until batch 5 it showed only on parts with two or more links in use, so a stem
   with one link and room for more had no Links row; step 3d wrote it that way and nothing in the code or docs says
   why.)
 - **Genes** on the Garden card is `Gene`. **Next** shows the offer in `Text` and its cost in `Gene` ("+1 stem,
   100"); when the balance covers the cost the whole value is `Room`.
+- **Gene rate** (Dec 4, from the beta): on the Garden card's Genes row, in brackets after the balance, as in
+  Expansions: `Genes | 1,840 (+0.9/s)` (the balance `Gene`, the rate `Text`), the genes reaching the core a real
+  second. Shown once there's a lab; before that the balance alone.
+- **Mote paths window** (Dec 4): open while the Mote paths view is on, a window (3.7: header "Mote paths" with its ✕,
+  dragged by the header; the ✕ ends the view), first beside the info panel: tops level, 8 px apart, on the side away
+  from the plant where the screen has room (else the other); then where it was left. Its body is a headless card's
+  rows, in the card's own padding (12 / 10 px). A group per kind
+  sent (Genes, Growth, Buffs), a group gap between: `Genes | 53/min` (the rate `Gene`; Growth and Buffs `Text`),
+  `Used | ~39/min`, then the share on a row with no label, `~73%`, fading `Danger` at 0% to `Warn` at 30% to `Text`
+  at 100%; then `Amplified | +0.8/min` (a plus, not a tilde: what's added) while an Amplifier adds any (never
+  for buffs). Rates per minute, estimates with their tilde. Nothing sent: one Note, "No flowers send motes yet."
+- **View switches** (Dec 3, from Build mode's bar): "Power" and "Mote paths" at the foot of the Garden card, a group
+  gap (8 px) under the last row, as Quiet / Toggle-on buttons 4 px apart, left-aligned. Only on the Garden card.
+- **Countdowns:** an ETA under a minute reads in whole seconds, rounded up, and counts down live ("ETA 12s"), never
+  under "1s" (`Card.Eta`; steadied by `Countdown`). From a minute it reads in minutes as before ("1m", "25m").
 - Groups are separated by 8 px. Where the Garden card and a part card share a panel, an `EdgeSoft` divider with 8 px
   above and below splits them.
 
@@ -361,8 +379,7 @@ for the core menu's slot label, the prune confirm, and any future label that sit
   to the cap; Expansions has no page to scroll and is short (about 410 px at 130%).
 
 ### 3.8 Expansions
-- Header note: balance in `Gene` `FontSmallStrong` ("200,000 genes"), rate in `TextDim` ("1.1/s"), 6 px apart, no
-  brackets.
+- Header note: balance in `Gene` `FontSmallStrong` ("200,000 genes"), rate in brackets in `Text` `FontSmallStrong` ("(+1.1/s)"; Dec 4, the dim grey was hard to see, and it matches the Garden card's Genes row), 6 px apart.
 - Track card: `Raised(ink)`, 148 wide, 10 px padding, 8 px between cards. Top to bottom, centred: glyph (52 × 46,
   strokes in the ink, its inside filled with the ink at 0.20 alpha, never black), 8 px, label in `FontLabel` in the ink with the drawn info "i" 4 px after it, 8 px, `EdgeSoft`
   divider, 10 px, offer in `FontTitle` `Text`, 4 px, cost in `FontBody` `Gene` with the gene dot, 12 px, the
@@ -479,8 +496,7 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
 ### 3.13 Build mode
 - **Bar:** one `Pill()` row, 40 high, in this order: move handle (32 × 32, icon in the 20 px area like the rest;
   it is oversized today), an `EdgeSoft` vertical divider (20 high, 4 px either side), the shaping-tool buttons,
-  another divider, the two switches "Power" and "Mote paths" as Quiet / Toggle-on buttons 4 px apart, a divider, the
-  Done check.
+  another divider, the Done check. (The two view switches moved to the Garden card on Dec 3: 3.2.)
 - **Tool count:** a 14 px `SurfaceSunken` disc at the button's bottom-right corner with the count in `FontLabel`
   `Text`. A tool with none left: icon and count in `TextFaint`.
 - **Links badges on parts:** the count ("3 / 3" stays "3/3" here, for width) in `FontLabel` on a soft patch, not a

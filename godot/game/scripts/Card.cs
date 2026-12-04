@@ -26,20 +26,38 @@ public partial class Card : PanelContainer
     static int GroupGap => UiStyle.Space2; // between groups of rows
 
     Label heading = null!;
-    VBoxContainer column = null!;
+    VBoxContainer column = null!, body = null!;
     // Each row: [0] the label (or a note across the card), [1] the gap, [2..] the value's pieces.
     readonly List<HBoxContainer> rows = new();
     double refreshTimer;
     Tween? fade;
 
-    // What it shows: a part, or the garden (null) while ShowsGarden.
+    // The two special views' switches, under the Garden card's rows (Jeremy, Dec 3: moved from Build mode's bar), and
+    // their row; Picked passes on a switch's view (or none).
+    ViewSwitches? views;
+    Control viewsRow = null!;
+    public event Action<HeatView>? ViewPicked;
+
+    // The view switched on now; and switched without telling anyone (the widget ends it as the card closes).
+    public HeatView View => views?.View ?? HeatView.None;
+    public void SetView(HeatView view) => views?.Set(view);
+
+    // The waits counted down live under a minute (Countdown): the next upgrade's, and the Hub's next point's.
+    readonly Countdown nextCountdown = new(), hubCountdown = new();
+
+    // What it shows: a part, or the garden (null) while ShowsGarden, or the motes' paths while ShowsMotes.
     public PlantNode? Part { get; private set; }
     public bool ShowsGarden { get; private set; }
-    public bool IsOpen => Part != null || ShowsGarden;
+    public bool ShowsMotes { get; private set; }
+    public bool IsOpen => Part != null || ShowsGarden || ShowsMotes;
 
-    public Card()
+    // Headless: no heading (inside a window that has its title: the Mote paths window).
+    readonly bool headless;
+
+    public Card(bool headless = false)
     {
         MouseFilter = MouseFilterEnum.Ignore;
+        this.headless = headless;
         Visible = false;
         Build();
     }
@@ -91,8 +109,18 @@ public partial class Card : PanelContainer
         };
         top.AddChild(buffTime);
         top.AddChild(moonlit);
+        top.Visible = !headless;
         column.AddChild(top);
-        column.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, UiStyle.Space1) });
+        column.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, UiStyle.Space1), Visible = !headless });
+        body = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        body.AddThemeConstantOverride("separation", 0);
+        column.AddChild(body);
+        // The views' switches, a group gap under the rows (as they were, the view switched on).
+        views = new ViewSwitches(views?.View ?? HeatView.None);
+        views.Picked += view => ViewPicked?.Invoke(view);
+        viewsRow = UiStyle.Padded(views, 0, GroupGap, 0, 0);
+        viewsRow.Visible = ShowsGarden;
+        column.AddChild(viewsRow);
     }
 
     Label buffTime = null!;
@@ -118,11 +146,16 @@ public partial class Card : PanelContainer
 
     public void ShowGarden() => Open(null, true);
 
-    void Open(PlantNode? part, bool garden)
+    // The Mote paths card (Jeremy, Dec 4): the rows of the Mote paths window (MotePathsWindow) while that view is on.
+    public void ShowMotes() => Open(null, false, motes: true);
+
+    void Open(PlantNode? part, bool garden, bool motes = false)
     {
         bool wasOpen = IsOpen;
         Part = part;
         ShowsGarden = garden;
+        ShowsMotes = motes;
+        viewsRow.Visible = garden;
         refreshTimer = 0;
         if (wasOpen) return;
         if (!covered) Appear(true);
@@ -133,6 +166,7 @@ public partial class Card : PanelContainer
         if (!IsOpen) return;
         Part = null;
         ShowsGarden = false;
+        ShowsMotes = false;
         if (!covered) Appear(false);
     }
 
@@ -184,6 +218,7 @@ public partial class Card : PanelContainer
         refreshTimer = RefreshSeconds;
         int used = 0;
         if (Part is { } node) ShowNode(node, garden, growthSpeed, ref used);
+        else if (ShowsMotes) ShowMoteLines(MotePaths.Of(garden), growthSpeed, ref used);
         else ShowGardenLines(GardenStats.Of(garden), growthSpeed, ref used);
         for (int i = used; i < rows.Count; i++) rows[i].Visible = false;
     }
@@ -224,7 +259,8 @@ public partial class Card : PanelContainer
             // audit's biggest placement lever, made visible). Its odds, as the garden's gene rate counts them.
             var (core, hub) = GardenStats.GeneReaches(garden, node);
             // (Estimates carry a tilde: ui-style.md 2.8.)
-            Row(ref used, "Reaching the core", $"~{core:0%}");
+            // Coloured as the Mote paths card's share (Jeremy, Dec 4): red at none, orange at 30%, white at 100%.
+            Row(ref used, "Reaching the core", ($"~{core:0%}", ShareInk(core)));
             if (hub >= 0.005) Row(ref used, "Reaching the Hub", $"~{hub:0%}");
         }
         // Links whenever the part can have two or more, whatever it has now: the same rule as Build mode's badges.
@@ -250,7 +286,7 @@ public partial class Card : PanelContainer
             Row(ref used, "Hub points", (UiStyle.Num(garden.HubPoints), HubInk));
             Row(ref used, "Next point", $"{UiStyle.Num(Math.Ceiling(garden.NextPointCost - garden.HubPool))} genes");
             // (" (in 25m)" from the Hub's panel, as an aside without its brackets.)
-            string when = HubPanel.NextPointIn(garden, speed).Trim().TrimStart('(').TrimEnd(')');
+            string when = HubPanel.NextPointIn(garden, speed, hubCountdown).Trim().TrimStart('(').TrimEnd(')');
             if (when != "") Note(ref used, when);
         }
         // On the core: an evolution whose seedling was pruned before it bloomed, which the next one planted takes up.
@@ -287,23 +323,24 @@ public partial class Card : PanelContainer
         // aside, as on the parts' "sends" rows): the state colour on the power gen alone.
         Row(ref used, "Gen : drain", (PerSecond(stats.Production * speed), GenInk(stats.Production, stats.Upkeep)),
             ($" : {PerSecond(stats.Upkeep * speed)}", Ink));
-        // The balance to spend, in the genes' purple; then the cheapest next upgrade, its cost in purple (the whole
-        // value green once the balance covers it), and when the balance will (or that it does: waiting in Expansions).
+        // The balance, its rate in brackets as in Expansions (Jeremy, Dec 4): "Genes | 1,840 (+0.9/s)", the genes
+        // reaching the core a real second (GardenStats.GenesPerHour). Before any lab, the balance alone.
+        var genes = (UiStyle.Num(Math.Floor(stats.GeneBalance)), GeneInk);
+        if (stats.Labs > 0) Row(ref used, "Genes", genes, ($" (+{PerSecond(stats.GenesPerHour / 3600 * speed)})", Ink));
+        else Row(ref used, "Genes", genes);
+        // The cheapest next upgrade, its cost in purple (the whole value green once the balance covers it), and when
+        // the balance will (or that it does: waiting in Expansions).
         if (stats.Cheapest is { } next)
         {
-            Row(ref used, "Genes", (UiStyle.Num(Math.Floor(stats.GeneBalance)), GeneInk));
             bool affordable = stats.GeneBalance >= next.Cost;
             Row(ref used, "Next", ($"{next.Name}, ", affordable ? RoomGreen : Ink),
                 (UiStyle.Num(next.Cost), affordable ? RoomGreen : GeneInk));
-            string? when = stats.SecondsToNext is { } eta ? eta <= 0 ? "in Expansions" : $"ETA {Eta(eta / speed)}"
+            double? wait = nextCountdown.Track(stats.SecondsToNext / speed, Clock);
+            string? when = wait is { } eta ? eta <= 0 ? "in Expansions" : $"ETA {Eta(eta)}"
                 : stats.Labs == 0 ? "grow a lab" : null;
             if (when != null) Note(ref used, when);
         }
-        else
-        {
-            Row(ref used, "Genes", (UiStyle.Num(Math.Floor(stats.GeneBalance)), GeneInk));
-            Row(ref used, "Next", "every upgrade bought");
-        }
+        else Row(ref used, "Next", "every upgrade bought");
         Gap(ref used); // before the caps
         var caps = stats.Capacity;
         Row(ref used, "Stems", (UiStyle.Num(stats.Stems), RoomInk(stats.Stems, caps.Stems)), (Of(caps.Stems), Ink));
@@ -318,10 +355,50 @@ public partial class Card : PanelContainer
         Row(ref used, "Groves, labs", $"{UiStyle.Num(stats.Groves)}, {UiStyle.Num(stats.Labs)}");
     }
 
+    // The Mote paths card (Jeremy, Dec 4, from the beta: what the garden makes against what gets where it's used): a
+    // group a kind of mote, genes, growth and buffs, each shown once the garden sends it. Made a minute; used (an
+    // estimate, its tilde); the share used on a row of its own, unlabelled, red at none, orange at 30%, white at
+    // 100%; and what an Amplifier adds on top, as a rate, while one adds any (never for buffs: an Amplifier sends
+    // them further instead). Genes in their purple, as everywhere.
+    void ShowMoteLines(MotePaths motes, double speed, ref int used)
+    {
+        heading.Text = "Mote paths";
+        buffed.Visible = buffTime.Visible = moonlit.Visible = false;
+        heading.LabelSettings.FontColor = UiStyle.Accent;
+        bool any = false;
+        Group(ref used, "Genes", motes.Genes, GeneInk);
+        Group(ref used, "Growth", motes.Growth, Ink);
+        Group(ref used, "Buffs", motes.Buffs, Ink);
+        if (!any) Note(ref used, "No flowers send motes yet.");
+
+        void Group(ref int used, string name, MoteFlow flow, Color ink)
+        {
+            if (flow.Made <= 0) return;
+            if (any) Gap(ref used);
+            any = true;
+            Row(ref used, name, (PerMinute(flow.Made, speed), ink));
+            Row(ref used, "Used", $"~{PerMinute(flow.Used, speed)}");
+            double share = flow.Share ?? 0;
+            Row(ref used, "", ($"~{Math.Round(share * 100)}%", ShareInk(share)));
+            if (flow.Amplified * speed / 60 >= 0.05) Row(ref used, "Amplified", $"+{PerMinute(flow.Amplified, speed)}");
+        }
+    }
+
+    // The share used: red at none, to orange at 30%, to white at 100% (Jeremy, Dec 4).
+    static Color ShareInk(double share) => share < 0.3
+        ? UiStyle.Danger.Lerp(UiStyle.Warn, (float)(share / 0.3))
+        : UiStyle.Warn.Lerp(Ink, (float)Math.Clamp((share - 0.3) / 0.7, 0, 1));
+
     // A whole number as the card has always rounded it (to nearest), then formatted (thousands separators).
     static string Whole(double value) => UiStyle.Num(Math.Round(value));
 
     static string PerSecond(double rate) => $"{UiStyle.Rate(rate)}/s";
+
+    // A rate per growth hour, as a real one a minute.
+    static string PerMinute(double perHour, double speed) => $"{UiStyle.Rate(perHour / 60 * speed)}/min";
+
+    // The real clock, in seconds, for the countdowns.
+    public static double Clock => Time.GetTicksMsec() / 1000.0;
 
     void Row(ref int used, string label, string value) => Row(ref used, label, (value, Ink));
 
@@ -372,7 +449,7 @@ public partial class Card : PanelContainer
             made.AddThemeConstantOverride("separation", 0);
             made.AddChild(new Label { MouseFilter = MouseFilterEnum.Ignore, LabelSettings = LabelLook });
             made.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(ColumnGap, 0) });
-            column.AddChild(made);
+            body.AddChild(made);
             rows.Add(made);
         }
         var row = rows[used++];
@@ -408,10 +485,11 @@ public partial class Card : PanelContainer
     // Room under a cap: green while any is left, however much, white at the cap. A step, not a ramp.
     static Color RoomInk(int used, int cap) => cap == int.MaxValue || cap <= 0 || used >= cap ? Ink : RoomGreen;
 
-    // A short time to wait, in real seconds: "under 1m", "25m", "4h 47m", "2d 3h".
+    // A short time to wait, in real seconds: "45s", "25m", "4h 47m", "2d 3h". Under a minute in whole seconds, rounded
+    // up, so a countdown (Countdown) ticks once a second and reads "1s" last (Dec 3; it read "under 1m").
     public static string Eta(double seconds)
     {
-        if (seconds < 60) return "under 1m";
+        if (seconds < Countdown.Range) return $"{Math.Max(1, Math.Ceiling(seconds)):0}s";
         double minutes = Math.Round(seconds / 60);
         if (minutes < 60) return $"{minutes:0}m";
         double hours = Math.Floor(minutes / 60);

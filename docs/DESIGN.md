@@ -223,7 +223,7 @@ Undo covers only the most recent prune, and only while its room is still free: p
 
 Players keep a mature garden compact and give it form through zoom and shaping tools.
 
-**Special views** (Jeremy, Nov 3): in build mode only, two switches under the shaping bar draw over the plant, one at a time: **Power**, each part's fill on a fixed scale (red empty, yellow half, green full, teal past full), and **Blob paths**, a line per blob kind (genes, growth, buffs) along each link, its colour's strength the share of that kind's busiest link (`Garden.Traffic`, by link and kind, counted only while the view is on, each blob step counting for `Tuning.TrafficSeconds`, the last 10 s of growth, then dropping out; drawn with a quadratic ease, so light traffic fades). While Blob paths is on (the power view keeps the plant as it is), the plant is a faded grey ghost under it (its parts and stems grey at a quarter opacity; no halos, fruit, link counts, blobs or flashes), and the path lines have a dark edge, so only the view's colours stand out. They help place labs and see where power runs short. On the bar's left, the **move handle** (four arrows, Nov 3): dragging it moves the whole garden at once, its shaping tools and the bar with it. Resizing (Size, or Ambient's own) works round the screen corner nearest the core (Jeremy, Nov 9, replacing Nov 3's tool anchors): that corner stays put and every distance from it grows or shrinks by the size's change, the core's, every part's and every shaping tool's alike, so the plant keeps its shape and its corner; growing, whatever would end up past the screen's edges is pulled back inside (`Garden.Rescale`).
+**Special views** (Jeremy, Nov 3): two switches draw over the plant, one at a time (on the Garden card since Dec 3, in or out of build mode, ending as the card closes; until then on the shaping bar, in build mode only): **Power**, each part's fill on a fixed scale (red empty, yellow half, green full, teal past full), and **Blob paths**, a line per blob kind (genes, growth, buffs) along each link, its colour's strength the share of that kind's busiest link (`Garden.Traffic`, by link and kind, counted only while the view is on, each blob step counting for `Tuning.TrafficSeconds`, the last 10 s of growth, then dropping out; drawn with a quadratic ease, so light traffic fades). While Blob paths is on (the power view keeps the plant as it is), the plant is a faded grey ghost under it (its parts and stems grey at a quarter opacity; no halos, fruit, link counts, blobs or flashes), and the path lines have a dark edge, so only the view's colours stand out. They help place labs and see where power runs short. On the bar's left, the **move handle** (four arrows, Nov 3): dragging it moves the whole garden at once, its shaping tools and the bar with it. Resizing (Size, or Ambient's own) works round the screen corner nearest the core (Jeremy, Nov 9, replacing Nov 3's tool anchors): that corner stays put and every distance from it grows or shrinks by the size's change, the core's, every part's and every shaping tool's alike, so the plant keeps its shape and its corner; growing, whatever would end up past the screen's edges is pulled back inside (`Garden.Rescale`).
 
 - **Zoom:** the player can zoom the garden in or out.
 - **Gravity Pots:** a node connected to a pot moves to it and locks in place; the nodes linked to it (its parent and what grows straight out of it) are pushed subtly in the pot's facing direction, and the rest of the plant follows them.
@@ -612,7 +612,7 @@ Step 3b, revised in step 3d (Jeremy's decisions, Oct 29). The plant is stupid an
 | Stem | Power, Drain X/s (sends Y/s), Connections |
 | Generator | Power, Gen X/s (sends Y/s) |
 | Grove | Power, Drain X/s, Growth X/min |
-| Lab | Power, Drain X/s, Genes X/min, Reaching the core: X% (and ", the Hub: X%" while a Hub catches some; Jeremy, Nov 9: the odds its gene motes find each, from where it stands, the placement lever made visible) |
+| Lab | Power, Drain X/s, Genes X/min, Reaching the core: X% (and ", the Hub: X%" while a Hub catches some; Jeremy, Nov 9: the odds its gene motes find each, from where it stands, the placement lever made visible; Dec 4: the core's share coloured as the Mote paths card's, red at 0%, orange at 30%, white at 100%) |
 
 - **Power** is held against its store. **Sends** is how fast it sends power on now (its transfer rate times its fill, up to full, since Nov 3), beside Gen or Drain on every power maker and every part that can have 2 or more links (a stem, the core, the inline wildflowers; Oct 31).
 - **Growth** (growth blobs a minute) and **Genes** (genes a minute) are what the flower makes, not what arrives: many of a far lab's genes never find the core.
@@ -626,7 +626,7 @@ Step 3b, revised in step 3d (Jeremy's decisions, Oct 29). The plant is stupid an
 Garden
 Power: 6178 / 6800
 Gen: 79/s, Drain: 81/s
-Genes: 1840
+Genes: 1840 (+0.9/s)
 Next: +1 stem, 3,150 (ETA 4h 47m)
 
 Stems: 16 / 16
@@ -634,7 +634,35 @@ Generators: 5 / 5
 Core links: 2 / 2
 Wildflowers: 1 / 2
 Groves: 4, Labs: 9
+
+[Power] [Mote paths]
 ```
+
+**The gene rate** (Dec 4, Jeremy, from the beta): the Genes row carries the rate genes reach the core, in brackets ("Genes: 1840 (+0.9/s)", `GardenStats.GenesPerHour`), once there's a lab; Expansions' header reads the same way ("1,840 genes (+0.9/s)", no longer dim). (Dec 3 tried two rows on this card, genes and growth made against used, then made with the share lost; both read awkwardly and came off. Those figures went to the Mote paths card.)
+
+**The Mote paths window** (Dec 4, Jeremy): open while the Mote paths view is on, a window of its own (`MotePathsWindow`, as Expansions and the Hub's panel: dragged by its header, its ✕ ending the view). It opens the first time beside the info panel, tops level, on the side away from the plant where the screen has room (else the other side), 8 px apart; then wherever it was left. It closes with the view (the view still ends when the Garden card closes). A group per kind of mote the garden sends, each shown once something sends it, a group gap between:
+
+```
+Mote paths
+Genes       53/min
+Used        ~39/min
+            ~73%
+Amplified   +0.8/min
+
+Growth      70/min
+Used        ~70/min
+            ~100%
+
+Buffs       15/min
+Used        ~9/min
+            ~60%
+```
+
+Made is what leaves the flowers a minute (genes in genes, growth in basic growth motes, a Lumber Grove's worth less, buffs in motes). Used is what gets where it's used (Dec 4: the row read "Reaching"), counted as it left: genes at the core or a Hub that catches them (with the faded share from the labs' Hub milestones), growth in a part that takes it in (always while something forms there, `AbsorbChance` with room to start a fruit or bud), a buff in a part it buffs (one that takes buffs, with less than `BuffRefreshSeconds` of one left). The share is used against made, on its own unlabelled row, coloured: red at 0%, orange at 30%, white at 100% (a fade between; Dec 4: it went white from 60%, so a typical garden showed no colour). Amplified is what an Amplifier adds on top, as a rate with a plus ("+0.8/min"), shown while it's any (never for buffs: an Amplifier sends a buff further instead, which shows in its share). Used and amplified add up to the gene rate on the Garden card. All an estimate, each sender's mote walked as odds (`MotePaths`; tests check growth's against the real walk). With nothing sending motes, it says so.
+
+**Countdowns** (Dec 3): every ETA under a minute counts down live in whole seconds ("ETA 12s", ..., "1s") instead of "under 1m": the garden card's Next, the Hub's next point (card and panel), and Expansions' "in ..." on Buy. It runs on the clock (`Countdown`), so it ticks once a second even though genes arrive in lumps, and takes a new estimate only when the two part by more than a quarter (at least 4 s): a real change of rate, such as a lab planted or pruned. It holds at 1s until the genes are in.
+
+**The views' switches** (Dec 3): Power and Mote paths sit at the foot of the Garden card, so they're found with the garden's other numbers (until then on Build mode's bar). One at a time; they work in or out of Build mode, and end when the Garden card closes. Dev aid: `--info` (Info on, a lab selected: the Garden card shows) and `--view=power` or `--view=motes`.
 
 While seedlings grow, a "Seedling: 234 / 1,000" line sits right under Power (Oct 31): every seedling's power against its store, summed (their power is kept out of the Power line, as it goes to their evolutions). Power gen and Drain are what the garden makes and costs now; Power gen's value is coloured by how it compares with Drain (see below). Since 5b, Genes is the balance left to spend and Next names the cheapest next upgrade across the three tracks, its cost and its ETA, or "(in Research)" once the balance covers it; with every upgrade bought it reads "Next: every upgrade bought". (Through step 4 it was the total against the next unlock's threshold.) The ETA is at the current rate of genes reaching the core, expected rather than measured: each lab's blob rate times the chance its blob finds the core before it fades (`GardenStats.GeneReach`, the blob's random walk worked out as odds). "(plant a lab)" stands in for it with no labs.
 
@@ -827,6 +855,8 @@ Step 6 started Nov 14 with Step 5 closed. It is a **closed beta on itch.io**, fo
 - **Decided:**
   - **Feedback** is Jeremy's to gather; testers can export their logs to send with it.
   - **Go/no-go:** go on if testers' feedback is positive.
+- [x] **Readouts from the beta** (Dec 3; testers couldn't find the overall gene rate, which was only in Expansions, and had no overall growth figure; one asked for a countdown in place of "ETA under 1m"). All three on the Garden card (Information display): the **gene rate** in brackets on the Genes row (Dec 4); and a **Mote paths card** while that view is on: genes, growth and buffs made, reaching, the share reaching and what Amplifiers add (`MotePaths`); every ETA under a minute **counts down live** in whole seconds (`Countdown`); the **Power** and **Mote paths** view switches moved there from Build mode's bar.
+- **On hold (Dec 3)**, Jeremy: hover tooltips (power % on hover, descriptions on hover), and a shortcut to the Almanac from the panels. The rest of that round's feedback was scrapped.
 
 **After a go** (moved out of step 6): Steam distribution (Playtest or a store page, free or paid); Steam achievements, the overlay toast over the transparent window, and the path without Steam; the game's final name and the store art.
 

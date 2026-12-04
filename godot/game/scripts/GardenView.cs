@@ -215,7 +215,7 @@ public partial class GardenView : Node2D
     // busiest link); a line with none of that kind lately isn't drawn.
     void DrawHeat()
     {
-        if (Heat == HeatView.None || !Building) return;
+        if (Heat == HeatView.None) return;
         if (Heat == HeatView.Power)
         {
             foreach (var node in garden.Nodes)
@@ -940,7 +940,7 @@ public partial class GardenView : Node2D
     // While the blob paths view is on (Jeremy, Nov 3) the plant is a faded grey ghost under it: its parts and stems grey
     // at GhostAlpha, no halos, fruit, link counts, motes or flashes, so only the paths' colours stand out. (The power
     // view keeps the plant as it is: its discs read against the parts.)
-    bool Ghosted => Heat == HeatView.Blobs && Building;
+    bool Ghosted => Heat == HeatView.Blobs;
     const float GhostAlpha = 0.25f;
 
     // A kind's colour as drawn now: its own, or its grey (by its brightness) under a special view.

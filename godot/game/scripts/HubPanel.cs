@@ -47,15 +47,20 @@ public partial class HubPanel : FloatingWindow
 
     // When the Hub's next point comes, at the rate genes find it now (GardenStats.HubGenesPerHour): "25m", or nothing
     // while no genes are finding it.
-    public static string? NextPointEta(Garden garden, double growthSpeed)
+    // Under a minute it counts down live, steadily, through the countdown given (each readout keeps its own).
+    public static string? NextPointEta(Garden garden, double growthSpeed, Countdown? countdown = null)
     {
         double perSecond = GardenStats.HubGenesPerHour(garden) / 3600 * growthSpeed;
-        return perSecond > 0 ? Card.Eta((garden.NextPointCost - garden.HubPool) / perSecond) : null;
+        double? wait = perSecond > 0 ? Math.Max(0, garden.NextPointCost - garden.HubPool) / perSecond : null;
+        if (countdown != null) wait = countdown.Track(wait, Card.Clock);
+        return wait is { } seconds ? Card.Eta(seconds) : null;
     }
 
     // The same as an aside: " (in 25m)", or "".
-    public static string NextPointIn(Garden garden, double growthSpeed) =>
-        NextPointEta(garden, growthSpeed) is { } eta ? $" (in {eta})" : "";
+    public static string NextPointIn(Garden garden, double growthSpeed, Countdown? countdown = null) =>
+        NextPointEta(garden, growthSpeed, countdown) is { } eta ? $" (in {eta})" : "";
+
+    readonly Countdown pointCountdown = new();
 
     readonly List<PathRow> rows = new();
     VBoxContainer sections = null!;
@@ -243,7 +248,7 @@ public partial class HubPanel : FloatingWindow
         // the point comes at it).
         double perSecond = GardenStats.HubGenesPerHour(garden) / 3600;
         poolText.Text = $"{UiStyle.Num(Math.Floor(garden.HubPool), garden.NextPointCost)} genes to the next point · {UiStyle.Rate(perSecond)}/s"
-            + (NextPointEta(garden, growthSpeed) is { } eta ? $" · {eta}" : "");
+            + (NextPointEta(garden, growthSpeed, pointCountdown) is { } eta ? $" · {eta}" : "");
         foreach (var row in rows)
         {
             var kind = row.Path.Kind;
