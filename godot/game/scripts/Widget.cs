@@ -151,12 +151,13 @@ public partial class Widget : Node
     bool tutorialMoved;
     readonly Toolbar toolbar = new();
     readonly CanvasLayer toolbarLayer = new() { Layer = 10 };
-    readonly Card partCard = new(), gardenCard = new(), motesCard = new(); // (the Mote paths card: under the garden's while that view is on)
+    readonly Card partCard = new(), gardenCard = new();
+    // The Mote paths card (Jeremy, Dec 4): a card of its own beside the info panel while that view is on (PlaceMotes).
+    readonly Card motesCard = new();
     readonly VBoxContainer cards = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     // The cards share one panel (Jeremy, Nov 3), dragged anywhere on it; once moved it stays where it was left.
     readonly PanelContainer info = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move };
     readonly ColorRect infoDivider = new() { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
-    readonly ColorRect motesDivider = new() { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
     Vector2? infoGrab; // while held: where on the panel the pointer took it
     // Build mode's Move garden handle: while it's held, the whole garden follows the pointer (gardenGrab: where the
     // pointer was, in garden units, updated as it moves).
@@ -268,11 +269,8 @@ public partial class Widget : Node
         undo.Pressed += UndoPrune;
         cards.AddThemeConstantOverride("separation", 0);
         gardenCard.Inline();
-        motesCard.Inline();
         partCard.Inline();
         cards.AddChild(gardenCard);
-        cards.AddChild(motesDivider);
-        cards.AddChild(motesCard);
         cards.AddChild(infoDivider);
         cards.AddChild(partCard);
         StyleInfo();
@@ -286,6 +284,7 @@ public partial class Widget : Node
             info.AcceptEvent();
         };
         toolbarLayer.AddChild(info);
+        toolbarLayer.AddChild(motesCard);
         toolbarLayer.AddChild(almanac);
         toolbarLayer.AddChild(research);
         toolbarLayer.AddChild(hubPanel);
@@ -861,6 +860,7 @@ public partial class Widget : Node
         {
             undo.Visible = false;
             info.Visible = false; // (the cards' panel is Active's only)
+            motesCard.Visible = false;
             bool overCore = devCoreHover || (inWindow && Garden.NodeAt(world, HoverSlop) == Garden.Core);
             main.View.CoreHover = overCore;
             main.View.Highlight = overCore ? Garden.Core : null; // ringed, as a part is in Active
@@ -882,7 +882,8 @@ public partial class Widget : Node
         bool overAlmanac = almanac.Catches(pointer / Dpi);
         bool overResearch = research.Catches(pointer / Dpi);
         bool overHub = hubPanel.Catches(pointer / Dpi);
-        bool overInfo = info.Visible && info.GetGlobalRect().HasPoint(pointer / Dpi);
+        bool overInfo = (info.Visible && info.GetGlobalRect().HasPoint(pointer / Dpi))
+            || (motesCard.Visible && motesCard.GetGlobalRect().HasPoint(pointer / Dpi));
         bool overTutorial = tutorialPanel.Visible && tutorialPanel.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overPopup = checkPopup.Visible && checkPopup.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overNote = main.OverNoteClose(pointer / Dpi) || confirmNew.Catches(pointer / Dpi);
@@ -1041,13 +1042,13 @@ public partial class Widget : Node
     // side fixed (only pushed back onto the screen past an edge).
     void PlaceCard()
     {
-        info.Visible = (partCard.Visible && !partCard.Covered) || gardenCard.Visible || motesCard.Visible; // (a covered card takes its box with it at once)
-        infoDivider.Visible = partCard.Visible && !partCard.Covered && (gardenCard.Visible || motesCard.Visible);
-        motesDivider.Visible = gardenCard.Visible && motesCard.Visible;
+        info.Visible = (partCard.Visible && !partCard.Covered) || gardenCard.Visible; // (a covered card takes its box with it at once)
+        infoDivider.Visible = partCard.Visible && !partCard.Covered && gardenCard.Visible;
         if (!Input.IsMouseButtonPressed(MouseButton.Left)) infoGrab = null;
         if (!info.Visible)
         {
             if (!infoMoved) cardAnchor = null; // (moved by hand, it opens where it was left)
+            motesCard.Visible = false; // (it goes with the panel)
             return;
         }
         var screen = GetViewport().GetVisibleRect().Size / Dpi;
@@ -1063,6 +1064,25 @@ public partial class Widget : Node
         var at = cardAnchor.Value - new Vector2(cardOnLeft ? size.X : 0, 0);
         info.Position = at.Clamp(new Vector2(4, 4), (screen - size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
         info.Size = size;
+        PlaceMotes(screen);
+    }
+
+    // The Mote paths card beside the info panel, its top level with the panel's, on the side away from the plant (where
+    // the screen has room; else the other side), a group gap between. It follows the panel, dragged or not.
+    void PlaceMotes(Vector2 screen)
+    {
+        if (!motesCard.IsOpen) return;
+        motesCard.Visible = true; // (back after Ambient)
+        var size = motesCard.GetCombinedMinimumSize();
+        float gap = UiStyle.Px(8);
+        float coreX = ToViewport(Garden.Core.Position).X / Dpi;
+        bool left = info.Position.X + info.Size.X / 2 < coreX; // (the panel on the plant's left: further left)
+        float leftX = info.Position.X - gap - size.X, rightX = info.Position.X + info.Size.X + gap;
+        if (left && leftX < 4) left = false;
+        else if (!left && rightX + size.X > screen.X - 4) left = leftX >= 4;
+        var at = new Vector2(left ? leftX : rightX, info.Position.Y);
+        motesCard.Position = at.Clamp(new Vector2(4, 4), (screen - size - new Vector2(4, 4)).Max(new Vector2(4, 4)));
+        motesCard.Size = size;
     }
 
     // Where something this size goes beside the plant and the core's menu (see PlaceCard), its top this far above the
@@ -1530,7 +1550,7 @@ public partial class Widget : Node
     {
         main.View.Heat = view;
         Garden.TrackTraffic = view == HeatView.Blobs;
-        // Mote paths brings its card, under the garden's (Jeremy, Dec 4).
+        // Mote paths brings its card, beside the info panel (Jeremy, Dec 4).
         if (view == HeatView.Blobs) motesCard.ShowMotes();
         else motesCard.Close();
         activeTime = SettleSeconds;

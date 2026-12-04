@@ -141,7 +141,7 @@ public partial class Card : PanelContainer
 
     public void ShowGarden() => Open(null, true);
 
-    // The Mote paths card (Jeremy, Dec 4): shown under the garden's while that view is on.
+    // The Mote paths card (Jeremy, Dec 4): a card of its own beside the info panel while that view is on.
     public void ShowMotes() => Open(null, false, motes: true);
 
     void Open(PlantNode? part, bool garden, bool motes = false)
@@ -374,7 +374,7 @@ public partial class Card : PanelContainer
             Row(ref used, "Reaching", $"~{PerMinute(flow.Reaching, speed)}");
             double share = flow.Share ?? 0;
             Row(ref used, "", ($"~{Math.Round(share * 100)}%", ShareInk(share)));
-            if (flow.Amplified * speed / 60 >= 0.05) Row(ref used, "Amplified", $"~{PerMinute(flow.Amplified, speed)}");
+            if (flow.Amplified * speed / 60 >= 0.05) Row(ref used, "Amplified", $"+{PerMinute(flow.Amplified, speed)}");
         }
     }
 

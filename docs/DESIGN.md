@@ -640,14 +640,14 @@ Groves: 4, Labs: 9
 
 **The gene rate** (Dec 4, Jeremy, from the beta): the Genes row carries the rate genes reach the core, in brackets ("Genes: 1840 (+0.9/s)", `GardenStats.GenesPerHour`), once there's a lab; Expansions' header reads the same way ("1,840 genes (+0.9/s)", no longer dim). (Dec 3 tried two rows on this card, genes and growth made against used, then made with the share lost; both read awkwardly and came off. Those figures went to the Mote paths card.)
 
-**The Mote paths card** (Dec 4, Jeremy): while the Mote paths view is on, a card of its own under the garden's, in the same panel (a divider between). A group per kind of mote the garden sends, each shown once something sends it, a group gap between:
+**The Mote paths card** (Dec 4, Jeremy): while the Mote paths view is on, a card of its own (its own frame) beside the info panel, its top level with it, on the side away from the plant where the screen has room (else the other side), 8 px apart; it follows the panel when that is dragged, and goes with it. A group per kind of mote the garden sends, each shown once something sends it, a group gap between:
 
 ```
 Mote paths
 Genes       53/min
 Reaching    ~39/min
             ~73%
-Amplified   ~0.8/min
+Amplified   +0.8/min
 
 Growth      70/min
 Reaching    ~70/min
@@ -658,7 +658,7 @@ Reaching    ~9/min
             ~60%
 ```
 
-Made is what leaves the flowers a minute (genes in genes, growth in basic growth motes, a Lumber Grove's worth less, buffs in motes). Reaching is what gets where it's used, counted as it left: genes at the core or a Hub that catches them (with the faded share from the labs' Hub milestones), growth in a part that takes it in (always while something forms there, `AbsorbChance` with room to start a fruit or bud), a buff in a part it buffs (one that takes buffs, with less than `BuffRefreshSeconds` of one left). The share is reaching against made, on its own unlabelled row, coloured: red at 0%, orange at 30%, white from 60% (a fade between). Amplified is what an Amplifier adds on top, as a rate, shown while it's any (never for buffs: an Amplifier sends a buff further instead, which shows in its share). Reaching and amplified add up to the gene rate on the Garden card. All an estimate, each sender's mote walked as odds (`MotePaths`; tests check growth's against the real walk). With nothing sending motes, it says so.
+Made is what leaves the flowers a minute (genes in genes, growth in basic growth motes, a Lumber Grove's worth less, buffs in motes). Reaching is what gets where it's used, counted as it left: genes at the core or a Hub that catches them (with the faded share from the labs' Hub milestones), growth in a part that takes it in (always while something forms there, `AbsorbChance` with room to start a fruit or bud), a buff in a part it buffs (one that takes buffs, with less than `BuffRefreshSeconds` of one left). The share is reaching against made, on its own unlabelled row, coloured: red at 0%, orange at 30%, white from 60% (a fade between). Amplified is what an Amplifier adds on top, as a rate with a plus ("+0.8/min"), shown while it's any (never for buffs: an Amplifier sends a buff further instead, which shows in its share). Reaching and amplified add up to the gene rate on the Garden card. All an estimate, each sender's mote walked as odds (`MotePaths`; tests check growth's against the real walk). With nothing sending motes, it says so.
 
 **Countdowns** (Dec 3): every ETA under a minute counts down live in whole seconds ("ETA 12s", ..., "1s") instead of "under 1m": the garden card's Next, the Hub's next point (card and panel), and Expansions' "in ..." on Buy. It runs on the clock (`Countdown`), so it ticks once a second even though genes arrive in lumps, and takes a new estimate only when the two part by more than a quarter (at least 4 s): a real change of rate, such as a lab planted or pruned. It holds at 1s until the genes are in.
 
