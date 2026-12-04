@@ -193,7 +193,7 @@ public partial class Main : Node2D
             awayNote = CatchUp((awayFor == "" ? 8 : double.Parse(awayFor)) * 3600) ?? awayNote;
 
         ShowGarden();
-        // (--view=crawlers alone opens Info too: the Crawlers view and its list, step 7c.)
+        // (--view=crawlers alone opens Info too: the Crawlers view and its window, step 7c.)
         if (args.ContainsKey("info") || args.ContainsKey("view")) widget.DevShowInfo(args.GetValueOrDefault("view")); // (once the view is made)
         if (awayNote != null) ShowAwayNote(awayNote);
         ShowToolsGained();

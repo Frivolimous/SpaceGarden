@@ -2,7 +2,7 @@ using Godot;
 
 namespace SpaceGarden;
 
-// The Crawlers view's list (step 7c; DESIGN.md, Crawlers > Display), under the Garden card in the info panel while
+// The Crawlers view's list (step 7c; DESIGN.md, Crawlers > Display), in the Crawlers window (CrawlersWindow) while
 // that view is on: a row per crawler, lowest health first (the old list had no order), updating live. Each row: its
 // type, its health as a percentage in the health gradient, its action in its command's colour ("Frustrated by X"
 // with a cause) and "Loves to X" in the preference's colour, in columns. Hovering a row rings that crawler in the

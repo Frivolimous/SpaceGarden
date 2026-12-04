@@ -159,9 +159,9 @@ public partial class Widget : Node
     // The cards share one panel (Jeremy, Nov 3), dragged anywhere on it; once moved it stays where it was left.
     readonly PanelContainer info = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move };
     readonly ColorRect infoDivider = new() { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
-    // The Crawlers view's list (step 7c), under the Garden card while that view is on, with a divider above it.
-    readonly CrawlerList crawlerList = new();
-    readonly ColorRect crawlerDivider = new() { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+    // The Crawlers view's window (step 7c; Jeremy, Dec 4: popped out of the info panel), open while that view is on.
+    readonly CrawlersWindow crawlersWindow = new();
+    bool crawlersPending; // switched on: the Crawlers window opens beside the info panel once that is set down
     Crawler? listHover; // the crawler whose row is under the pointer
     Vector2? infoGrab; // while held: where on the panel the pointer took it
     // Build mode's Move garden handle: while it's held, the whole garden follows the pointer (gardenGrab: where the
@@ -279,10 +279,6 @@ public partial class Widget : Node
         gardenCard.Inline();
         partCard.Inline();
         cards.AddChild(gardenCard);
-        cards.AddChild(crawlerDivider);
-        cards.AddChild(crawlerList);
-        crawlerList.Hovered += c => listHover = c;
-        crawlerList.Picked += c => SelectCrawler(c);
         cards.AddChild(infoDivider);
         cards.AddChild(partCard);
         StyleInfo();
@@ -302,6 +298,14 @@ public partial class Widget : Node
             gardenCard.SetView(HeatView.None);
             ShowView(HeatView.None);
         };
+        toolbarLayer.AddChild(crawlersWindow);
+        crawlersWindow.CloseRequested += () =>
+        {
+            gardenCard.SetView(HeatView.None);
+            ShowView(HeatView.None);
+        };
+        crawlersWindow.Hovered += c => listHover = c;
+        crawlersWindow.Picked += c => SelectCrawler(c);
         toolbarLayer.AddChild(almanac);
         toolbarLayer.AddChild(research);
         toolbarLayer.AddChild(hubPanel);
@@ -559,7 +563,7 @@ public partial class Widget : Node
         barAt = null; // (set down again over the backdrop)
         partCard.Restyle();
         gardenCard.Restyle();
-        crawlerList.Restyle();
+        crawlersWindow.Restyle();
         motesWindow.Restyle();
         StyleInfo();
         info.Size = Vector2.Zero;
@@ -608,6 +612,7 @@ public partial class Widget : Node
         research.SetAway(mode != DisplayMode.Active);
         hubPanel.SetAway(mode != DisplayMode.Active);
         motesWindow.SetAway(mode != DisplayMode.Active);
+        crawlersWindow.SetAway(mode != DisplayMode.Active);
         if (mode != DisplayMode.Active)
         {
             SetBuilding(false);
@@ -906,7 +911,7 @@ public partial class Widget : Node
         bool overResearch = research.Catches(pointer / Dpi);
         bool overHub = hubPanel.Catches(pointer / Dpi) || skillMap.Catches(pointer / Dpi);
         bool overInfo = info.Visible && info.GetGlobalRect().HasPoint(pointer / Dpi);
-        bool overMotes = motesWindow.Catches(pointer / Dpi);
+        bool overMotes = motesWindow.Catches(pointer / Dpi) || crawlersWindow.Catches(pointer / Dpi);
         bool overTutorial = tutorialPanel.Visible && tutorialPanel.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overPopup = checkPopup.Visible && checkPopup.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overNote = main.OverNoteClose(pointer / Dpi) || confirmNew.Catches(pointer / Dpi);
@@ -933,13 +938,10 @@ public partial class Widget : Node
         partCard.Covered = hubPanel.IsOpen && partCard.Part is { IsHub: true };
         partCard.Update(Garden, main.GrowthSpeed, delta);
         gardenCard.Update(Garden, main.GrowthSpeed, delta);
-        // The Crawlers view's list, under the Garden card while that view is on.
-        bool listShown = gardenCard.IsOpen && gardenCard.View == HeatView.Crawlers;
-        crawlerList.SetShown(listShown);
-        crawlerDivider.Visible = listShown;
-        if (!listShown) listHover = null;
-        crawlerList.Selected = selectedCrawler;
-        crawlerList.Update(Garden, delta);
+        // The Crawlers view's window (its list): a hovered row rings its crawler.
+        if (!crawlersWindow.IsOpen) listHover = null;
+        crawlersWindow.Selected = selectedCrawler;
+        crawlersWindow.Update(Garden, pointer / Dpi, viewport, delta);
         main.View.HoveredCrawler = listHover ?? crawlerUnder;
         main.View.SelectedCrawler = selectedCrawler is { Dead: false } ? selectedCrawler : null;
         motesWindow.Update(Garden, main.GrowthSpeed, pointer / Dpi, viewport, delta);
@@ -954,7 +956,12 @@ public partial class Widget : Node
         coreMenu.SetDot(Tool.Research, main.View.Alerts && Garden.UpgradeAffordable && !research.IsOpen);
         coreMenu.SetActive(Tool.Build, Building);
         PlaceCard();
-        if (motesPending && info.Visible && info.Size.X > 0) OpenMotesWindow(); // (once the info panel is set down)
+        if (motesPending && info.Visible && info.Size.X > 0) motesPending = !OpenBeside(motesWindow); // (once the info panel is set down)
+        if (crawlersPending && info.Visible && info.Size.X > 0)
+        {
+            crawlersWindow.Prime(Garden);
+            crawlersPending = !OpenBeside(crawlersWindow);
+        }
         if (coreMenu.IsOpen) coreMenu.Follow(ToViewport(Garden.Core.Position) / Dpi, Garden.Core.Spec.Radius * ViewScale, viewport);
         // A selected seedling that fills while it's selected offers its evolutions as it does, without another tap
         // (Jeremy, Nov 3).
@@ -1012,7 +1019,7 @@ public partial class Widget : Node
 
         bool catchMouse = pressed || overToolbar || overUndo || overMenu || under != null || crawlerUnder != null || overBar || onBackdrop
             || underTool != null || movingTool != null || gardenGrab != null || overAlmanac || almanac.Dragging
-            || overResearch || research.Dragging || overHub || hubPanel.Dragging || skillMap.Dragging || overInfo || infoGrab != null || overMotes || motesWindow.Dragging
+            || overResearch || research.Dragging || overHub || hubPanel.Dragging || skillMap.Dragging || overInfo || infoGrab != null || overMotes || motesWindow.Dragging || crawlersWindow.Dragging
             || overTutorial || tutorialGrab != null || overNote || overPopup || popupGrab != null;
         if (ClickThrough.Supported) ClickThrough.Set(!catchMouse);
         else UpdateRegion(delta);
@@ -1643,23 +1650,26 @@ public partial class Widget : Node
         // Mote paths brings its window (Jeremy, Dec 4).
         motesPending = view == HeatView.Blobs; // (opened once the info panel is set down: see _Process)
         if (!motesPending) motesWindow.Close();
+        // So does Crawlers (Jeremy, Dec 4).
+        crawlersPending = view == HeatView.Crawlers;
+        if (!crawlersPending) crawlersWindow.Close();
         activeTime = SettleSeconds;
     }
 
-    // The Mote paths window opens the first time beside the info panel, tops level, on the side away from the plant
-    // where the screen has room (else the other), 8 px apart; then where it was left.
-    void OpenMotesWindow()
+    // A view's window (Mote paths, Crawlers) opens the first time beside the info panel, tops level, on the side away
+    // from the plant where the screen has room (else the other), 8 px apart; then where it was left.
+    bool OpenBeside(FloatingWindow window)
     {
         var screen = GetViewport().GetVisibleRect().Size / Dpi;
-        motesPending = false;
-        var size = motesWindow.GetCombinedMinimumSize();
+        var size = window.GetCombinedMinimumSize();
         float gap = UiStyle.Px(8);
         float coreX = ToViewport(Garden.Core.Position).X / Dpi;
         bool left = info.Position.X + info.Size.X / 2 < coreX; // (the panel on the plant's left: further left)
         float leftX = info.Position.X - gap - size.X, rightX = info.Position.X + info.Size.X + gap;
         if (left && leftX < 4) left = false;
         else if (!left && rightX + size.X > screen.X - 4) left = leftX >= 4;
-        motesWindow.Open(new Vector2(left ? leftX : rightX, info.Position.Y));
+        window.Open(new Vector2(left ? leftX : rightX, info.Position.Y));
+        return true;
     }
 
     void OpenSettings(Vector2I at)
