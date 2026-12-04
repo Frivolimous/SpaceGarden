@@ -570,7 +570,7 @@ The genes reaching the core are limited by delivery (gene motes wandering to two
 
 ## Crawlers
 
-Crawlers aren't developed until after the public beta (step 7+). When they arrive, they should feel like the garden coming alive. **They unlock from the core track** (Jeremy, Nov 8, after playtest 2): a core track step, **Home Node**, plants the crawlers' home and so unlocks them. It goes **wherever the garden plateaus**: where the paths of the Hub that fit a garden's build are bought and the track's next steps are far off, so the garden's own goals run out. In playtest 2 that was day 3.5 for Jeremy (later for a newcomer), right after the 11th step (the wildflower slot at 250,000), but the exact step waits for the Hub's repacing and step 7. Crawlers arrive as the next thing to do, keyed to the garden's progress rather than a date (the earlier assumption was around week two).
+Crawlers are step 7, started Dec 4 with the design (Jeremy, with a chat agent); this section is the starting brief. When they arrive, they should feel like the garden coming alive. **They unlock from the core track** (Jeremy, Nov 8, after playtest 2): a core track step, **Home Node**, plants the crawlers' home and so unlocks them. It goes **wherever the garden plateaus**: where the paths of the Hub that fit a garden's build are bought and the track's next steps are far off, so the garden's own goals run out. In playtest 2 that was day 3.5 for Jeremy (later for a newcomer), right after the 11th step (the wildflower slot at 250,000), but the exact step waits for the Hub's repacing and step 7. Crawlers arrive as the next thing to do, keyed to the garden's progress rather than a date (the earlier assumption was around week two).
 
 - They start simple, keeping the original's traits: a home node, preferences, autonomous behaviour.
 - They eat fruit. A fruit is either a modifier on its node or food for a crawler, so eating a leaf removes the stem's bonus until it regrows.
@@ -714,8 +714,9 @@ Each step should leave the game playable. The garden alone, before crawlers, sho
 | 3e | Manual planting (done) | A manual bud starts at once and forms like a passive one; every node bud grows on its own at its parent's fill (about 2 minutes at full), growth blobs hurry it, and fruit still grows only from blobs. Planting stays free, and a garden with no grove needs no special case. See Growth and pruning |
 | 4 | Information and tracking (done) | Lifetime totals and four time series with tiered history (save v8), a debug-only export, the Almanac as a journal of moments, a "while you were away" note, power visuals at the top of the range, a light balance pass. See Step 4 below |
 | 5 | Progression (done, closed Nov 14) | 5a (done): prep work (the passive growth rename in the game's text, gene spending and save v9 groundwork). 5b (done): three gene-spending upgrade tracks (stems, generators, core) behind the core menu's Expansions slot, shaping tools from garden size. 5c (done): seedlings and evolutions, and the Almanac's evolutions list. 5d (done, built before 5c): wildflowers (wild growth, 15 kinds, one limit), the Codex, their journal moments and away-note lines. The Hub, the Codex, journal and away-note additions, save v9. Tuned through Jeremy's two personal playtests (ended Nov 3 and Nov 8) and the balance pass after them; then a UI visual pass (Nov 12–13, `docs/ui-style.md`) and a text size setting. An outside playtest (`playtest-3`) was cancelled on Nov 14; outside testing moves to step 6's beta. See Step 5 below |
-| 6 | itch.io beta → go/no-go (in progress, from Nov 14) | A closed beta of the garden-only game on itch.io, in three parts: 6a preparing the game, 6b preparing the build, 6c deploying it. Ends with a go/no-go decision: go on if testers' feedback is positive. Steam, achievements and the overlay test wait for a go. See Step 6 below |
-| 7+ | Post-beta | Crawlers (when they unlock in a garden: placeholder, decided here) and everything after |
+| 6 | itch.io beta → go/no-go (done, closed Dec 4) | A closed beta of the garden-only game on itch.io, in three parts: 6a preparing the game, 6b preparing the build, 6c deploying it. Closed by Jeremy on Dec 4 after the testers' fixes (tutorial, Almanac, readouts); the beta watch-list was judged fine. Steam, achievements and the overlay test stay for later. See Step 6 below |
+| 7 | Crawlers (next, from Dec 4) | Design first (Jeremy, with a chat agent), then build. See Crawlers |
+| 8+ | Later | Everything after crawlers |
 
 **Idle CPU before the public beta (step 6):** done Nov 15 (see Performance budget, Per state).
 
@@ -819,6 +820,8 @@ Jeremy settled the design with a chat agent on Oct 30. The rules live in Progres
 
 ### Step 6: itch.io beta (decided Nov 14)
 
+**Closed Dec 4** (Jeremy): every point on the beta watch-list is fine as it is; the Dec 3 ideas stay on hold; one tester point is kept for later, **foreshadowing the Hub earlier** (players should know it's coming before it unlocks), not scheduled yet. **Still to do, not blocking step 7:** Jeremy collects the testers' exported logs and hands them over for review. Next is step 7, crawlers.
+
 Step 6 started Nov 14 with Step 5 closed. It is a **closed beta on itch.io**, followed by a **go/no-go decision**. Jeremy reorganised the earlier questions into three parts (Nov 14).
 
 **6a. Preparing the game** (what's frozen into the beta)
@@ -892,6 +895,9 @@ Design layers still to work through:
 - [x] Stat tracking and Almanac (step 4): small lifetime totals and four time series, a debug export, the Almanac as a journal of moments (see Step 4)
 - [x] Specialist effects: Resistor, Amplifier, Buffer (step 5): in the wildflower table; numbers are placeholders
 - [ ] Long-term pacing beyond week one
+- [ ] Crawlers (step 7, from Dec 4)
+- [ ] Review the beta testers' logs (Jeremy to collect them; runs alongside step 7)
+- [ ] Foreshadowing the Hub earlier (beta feedback, kept by Jeremy Dec 4; not scheduled)
 - [x] Choice-based core levels and seedling slot timing (step 5): replaced by the three gene-spending tracks, with seedling slots in the core track
 - [x] Which basic node each evolution becomes, and its fruit (step 5): the evolution table and its record in the Almanac
 - [x] Step 5 open points (destruction exception, 5a, rename scope, planted buds growing wild, Expansions dot (decided with the alerts), content batching, gene totals)
