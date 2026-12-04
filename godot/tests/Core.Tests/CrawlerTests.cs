@@ -401,4 +401,91 @@ public class CrawlerTests
         Assert.Equal(Story(3), Story(3));
         Assert.NotEqual(Story(3), Story(4));
     }
+
+    // ==== DRAWING (7c) ==== \
+
+    // The view eases the bodies between the colony's keyframes (Colony.Moved): each comes with its time inside the step
+    // just run, in order, and the last of a step is at its end, so a step behind there's always a pose either side.
+    [Fact]
+    public void PosesAreReportedInOrderWithinEachStep()
+    {
+        var (garden, a, b, c) = Line();
+        Home(garden, c);
+        Home(garden, a);
+        var colony = garden.Colony;
+        var keys = new List<(Crawler Crawler, double T, double Now, PlantNode At, PlantNode? Next, float Progress)>();
+        colony.Moved = (k, t) => keys.Add((k, t, colony.Time, k.At, k.Phase?.Kind == PhaseKind.Walk ? k.Next : null, k.Progress));
+        for (int i = 0; i < 1200; i++)
+        {
+            Fill(garden);
+            keys.Clear();
+            garden.Grow(Tuning.EconomyStepSeconds);
+            foreach (var crawler in colony.Crawlers)
+            {
+                var mine = keys.Where(k => k.Crawler == crawler).ToList();
+                Assert.NotEmpty(mine);
+                Assert.Equal(colony.Time, mine[^1].T, 9); // the step's last pose is at its end
+                for (int j = 0; j < mine.Count; j++)
+                {
+                    Assert.InRange(mine[j].T, mine[j].Now - Tuning.EconomyStepSeconds - 1e-9, mine[j].Now + 1e-9);
+                    if (j == 0) continue;
+                    Assert.True(mine[j].T >= mine[j - 1].T - 1e-9);
+                    // Along a link: on the same link further on, or arrived at the part it walked to.
+                    if (mine[j - 1].Next is { } next && mine[j].At != next)
+                    {
+                        Assert.Equal(mine[j - 1].At, mine[j].At);
+                        if (mine[j].Next == next) Assert.True(mine[j].Progress >= mine[j - 1].Progress);
+                    }
+                }
+            }
+        }
+    }
+
+    // Watching doesn't change what happens: the same seed raises the same crawlers with or without the view's hook.
+    [Fact]
+    public void TheDrawingHookChangesNothing()
+    {
+        string Story(bool watched)
+        {
+            var (garden, a, b, c) = Line(5);
+            Home(garden, c);
+            Home(garden, a);
+            int seen = 0;
+            if (watched) garden.Colony.Moved = (_, _) => seen++;
+            var log = new List<string>();
+            for (int i = 0; i < 1500; i++)
+            {
+                Fill(garden);
+                garden.Grow(Tuning.EconomyStepSeconds);
+                log.Add(string.Join(",", garden.Colony.Crawlers.Select(k => $"{k.Command}@{k.At.Id}:{k.Health:F4}")));
+            }
+            Assert.True(!watched || seen > 1500);
+            return string.Join("|", log);
+        }
+        Assert.Equal(Story(false), Story(true));
+    }
+
+    // The card's and list's words and colours (DESIGN.md, Crawlers: the command table and the old tooltip).
+    [Fact]
+    public void CommandsShowInTheirColoursAndWords()
+    {
+        Assert.Equal(0x07E000u, CommandLook.Rgb(CommandKind.Wander)); // green
+        Assert.Equal(0x03AA03u, CommandLook.Rgb(CommandKind.Idle)); // dark green
+        Assert.Equal(0x0093FCu, CommandLook.Rgb(CommandKind.Eat)); // blue
+        Assert.Equal(0xE02323u, CommandLook.Rgb(CommandKind.Frustrated)); // red
+        Assert.Equal(0x004296u, CommandLook.Rgb(CommandKind.Starving)); // dark blue
+        foreach (var command in Command.All.Values) Assert.Equal(CommandLook.Rgb(command.Kind), command.Rgb);
+
+        var (garden, a, b, c) = Line();
+        Home(garden, c);
+        var crawler = Assert.Single(garden.Colony.Crawlers);
+        Assert.Equal(10, crawler.Move); // the old speed, 0.01 a tick, × 1000
+        Assert.Equal("Loves to Wander", CommandLook.Loves(crawler));
+        Assert.Equal("Idle", CommandLook.Action(crawler));
+        garden.Colony.Frustrate(crawler, CommandKind.Eat);
+        Assert.Equal("Frustrated by Eat", CommandLook.Action(crawler));
+        garden.Colony.Frustrate(crawler, CommandKind.Wander, stepping: true);
+        Assert.Equal("Frustrated by Wander (path cut)", CommandLook.Action(crawler));
+        Assert.Equal("Get executed", CommandLook.Name(CommandKind.GetExecuted));
+    }
 }

@@ -19,10 +19,10 @@ namespace SpaceGarden;
 // note, --export=PATH (debug builds) to write the tracking as CSV and quit (see ExportTracking), --evolve=NAME[,NAME]
 // to choose and bloom evolutions at once, --seedling to plant a seedling at once, --seedfill=N to set its power
 // (planting one if needed; full at 200 brings its choice, with --tap=seedling to show it), --choose=N to take its
-// Nth offer, --bloom to fill a chosen one so it blooms (its burst showing), --hub to plant the Hub at once, --home to buy the Home Node and grow a Home with its Berries at once,
+// Nth offer, --bloom to fill a chosen one so it blooms (its burst showing), --hub to plant the Hub at once, --home to buy the Home Node and grow a Home with its Berries at once, --crawlers=N for N crawlers at once (Homes grown for them: see SpawnCrawlers),
 // --hubpoints=N to give it N points to spend, --hubbuy=KIND[,KIND] to buy levels with them, --alerts=off to turn
 // off the alerts (see GardenView.Alerts; --alertgap=SECONDS of pause between a waiting part's rings, 1.2 by default), plus Screenshot's
-// options and the widget's (--inspect[=core|garden], --coremenu[=SLOT], --almanac, --research, --hubpanel, --newgarden, --ambient, --corehover: see
+// options and the widget's (--inspect[=core|garden|home|crawler], --coremenu[=SLOT], --almanac, --research, --hubpanel, --newgarden, --ambient, --corehover: see
 // Widget.DevFlags), and --textsize=PERCENT (100, 115 or 130) for the Text size setting, over the saved one.
 // --screenshot runs never touch the real save.
 //
@@ -158,12 +158,15 @@ public partial class Main : Node2D
         // them by kind (--hubbuy=Lab,Lab,Stem: one level each time a kind is named).
         if (args.ContainsKey("hub")) Garden.PlantHub();
         if (args.ContainsKey("home")) Garden.PlantHome(); // (step 7a: the Home Node bought, a Home and its Berries grown)
+        if (args.TryGetValue("crawlers", out var crawlers) && crawlers.Split(',') is [var many, .. var rest])
+            SpawnCrawlers(int.Parse(many), rest.Length > 0 ? double.Parse(rest[0], System.Globalization.CultureInfo.InvariantCulture) : null);
         if (args.TryGetValue("hubpoints", out var hubPoints)) Garden.HubPoints = int.Parse(hubPoints);
         if (args.TryGetValue("hubbuy", out var hubBuy))
             foreach (var name in hubBuy.Split(','))
                 if (!Enum.TryParse<NodeKind>(name, true, out var kind) || !Garden.BuyHubLevel(kind))
                     GD.PrintErr($"--hubbuy: can't buy a level of {name}");
-        if (args.ContainsKey("evolve") || args.ContainsKey("seedling") || args.ContainsKey("seedfill") || args.ContainsKey("hub") || args.ContainsKey("home"))
+        if (args.ContainsKey("evolve") || args.ContainsKey("seedling") || args.ContainsKey("seedfill") || args.ContainsKey("hub") || args.ContainsKey("home")
+            || args.ContainsKey("crawlers"))
         {
             foreach (var node in Garden.Nodes)
                 if (!node.IsSeedling) node.Power = node.Store;
@@ -190,7 +193,8 @@ public partial class Main : Node2D
             awayNote = CatchUp((awayFor == "" ? 8 : double.Parse(awayFor)) * 3600) ?? awayNote;
 
         ShowGarden();
-        if (args.ContainsKey("info")) widget.DevShowInfo(args.GetValueOrDefault("view")); // (once the view is made)
+        // (--view=crawlers alone opens Info too: the Crawlers view and its window, step 7c.)
+        if (args.ContainsKey("info") || args.ContainsKey("view")) widget.DevShowInfo(args.GetValueOrDefault("view")); // (once the view is made)
         if (awayNote != null) ShowAwayNote(awayNote);
         ShowToolsGained();
 
@@ -238,6 +242,25 @@ public partial class Main : Node2D
     {
         Garden.Translate(widget.HomeSpot() - Garden.Core.Position);
         Garden.Sprout();
+    }
+
+    // Dev aid, --crawlers=N (step 7c, for screenshots and the performance check): N crawlers at once, a Home grown for
+    // each (with its Berries, the Home Node bought), as --home does; where no part has a free link, a stem grows first,
+    // past the caps. With no room left at all, the rest are born at the Homes there are. --crawlers=N,HEALTH starts them
+    // at that health (0.45: hungry at once, to watch them eat).
+    void SpawnCrawlers(int count, double? health)
+    {
+        Garden.Capacity = Capacity.Unlimited;
+        for (int tries = 0; Garden.Colony.Crawlers.Count < count && tries < count * 4; tries++)
+        {
+            if (Garden.PlantHome() != null) continue;
+            var parent = Garden.Nodes.Where(n => n.CanBranch && !n.Spec.IsFruit).MaxBy(n => n.Depth);
+            if (parent == null || Garden.GrowBranch(parent, NodeKind.Stem) == null) break;
+        }
+        var homes = Garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Home).ToList();
+        for (int i = 0; Garden.Colony.Crawlers.Count < count && homes.Count > 0; i++) Garden.Colony.Spawn(homes[i % homes.Count]);
+        if (health is { } h)
+            foreach (var crawler in Garden.Colony.Crawlers) crawler.Health = h;
     }
 
     // Dev aid, --wild=KIND[,KIND...] (or --wild=all, one of each, for a sheet of their looks): grows those wild flowers

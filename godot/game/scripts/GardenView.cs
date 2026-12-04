@@ -3,8 +3,8 @@ using Num = System.Numerics;
 
 namespace SpaceGarden;
 
-// Build mode's special views (see GardenView.Heat).
-public enum HeatView { None, Power, Blobs }
+// The special views (see GardenView.Heat), switched on the Garden card: Crawlers (step 7c) only rings the crawlers.
+public enum HeatView { None, Power, Blobs, Crawlers }
 
 // Draws the garden each frame, back to front: stems, the motes travelling along them, soft halos (and the glow where
 // a mote is absorbed), the parts, then the core's marks and the ring on the part under the pointer. The parts of a
@@ -132,7 +132,8 @@ public partial class GardenView : Node2D
             layer.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
             layer.Material = Textures.AtlasMaterial;
         }
-        foreach (var layer in new[] { backdropLayer, shapingLayer, linkLayer, moteLayer, haloLayer, shapeLayer, wildLayer, formingLayer, wildFormingLayer, potLayer, markLayer, heatLayer })
+        SetUpCrawlers(); // (their layer over the parts, under the marks: see GardenView.Crawlers.cs)
+        foreach (var layer in new[] { backdropLayer, shapingLayer, linkLayer, moteLayer, haloLayer, shapeLayer, wildLayer, formingLayer, wildFormingLayer, potLayer, crawlerLayer, markLayer, heatLayer })
             AddChild(layer);
     }
 
@@ -181,6 +182,8 @@ public partial class GardenView : Node2D
         markLayer.QueueRedraw();
         moteLayer.QueueRedraw();
         heatLayer.QueueRedraw();
+        FollowCrawlers(dt);
+        crawlerLayer.QueueRedraw();
     }
 
     // The power view's fixed scale (Jeremy, Nov 3), to tune by hand: each stop is a fill (1 = full) and its colour,
@@ -215,7 +218,7 @@ public partial class GardenView : Node2D
     // busiest link); a line with none of that kind lately isn't drawn.
     void DrawHeat()
     {
-        if (Heat == HeatView.None) return;
+        if (Heat is HeatView.None or HeatView.Crawlers) return;
         if (Heat == HeatView.Power)
         {
             foreach (var node in garden.Nodes)
