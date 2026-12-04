@@ -168,6 +168,7 @@ public partial class Widget : Node
     readonly Almanac almanac = new(); // its own window, open until its slot or ✕ closes it (see SetAlmanac)
     readonly ResearchPanel research = new(); // its own window too (see SetResearch)
     readonly HubPanel hubPanel = new(); // the Hub's, opened from its toolbar (see Use)
+    readonly SkillMapPanel skillMap = new(); // PROTOTYPE: the crawlers' skill map, opened only by --skillmap (see DevFlags)
     readonly UndoPill undo = new();
     readonly CoreMenu coreMenu = new();
     readonly EvolutionMenu evolutionMenu = new(); // a seedling's choice (see Tap)
@@ -294,6 +295,8 @@ public partial class Widget : Node
         toolbarLayer.AddChild(almanac);
         toolbarLayer.AddChild(research);
         toolbarLayer.AddChild(hubPanel);
+        toolbarLayer.AddChild(skillMap);
+        skillMap.CloseRequested += () => skillMap.Close();
         toolbarLayer.AddChild(coreMenu); // over the windows, so its names show over them
         almanac.CloseRequested += () => SetAlmanac(false);
         research.CloseRequested += () => SetResearch(false);
@@ -552,6 +555,7 @@ public partial class Widget : Node
         almanac.Restyle();
         research.Restyle();
         hubPanel.Restyle();
+        skillMap.Restyle();
         coreMenu.Restyle();
         evolutionMenu.Restyle(Garden);
         undo.Restyle();
@@ -888,7 +892,7 @@ public partial class Widget : Node
         bool overBar = shapingBar.Visible && shapingBar.GetRect().Grow(4).HasPoint(pointer / Dpi);
         bool overAlmanac = almanac.Catches(pointer / Dpi);
         bool overResearch = research.Catches(pointer / Dpi);
-        bool overHub = hubPanel.Catches(pointer / Dpi);
+        bool overHub = hubPanel.Catches(pointer / Dpi) || skillMap.Catches(pointer / Dpi);
         bool overInfo = info.Visible && info.GetGlobalRect().HasPoint(pointer / Dpi);
         bool overMotes = motesWindow.Catches(pointer / Dpi);
         bool overTutorial = tutorialPanel.Visible && tutorialPanel.GetGlobalRect().HasPoint(pointer / Dpi);
@@ -920,6 +924,7 @@ public partial class Widget : Node
         research.Update(Garden, main.GrowthSpeed, pointer / Dpi, viewport, delta);
         if (hubPanel.IsOpen && !Garden.HubPlanted) hubPanel.Close(); // pruned: its levels sleep
         hubPanel.Update(Garden, main.GrowthSpeed, pointer / Dpi, viewport, delta);
+        skillMap.Update(pointer / Dpi, viewport, delta);
         coreMenu.SetActive(Tool.Info, gardenInfo);
         coreMenu.SetActive(Tool.Almanac, almanac.IsOpen);
         coreMenu.SetActive(Tool.Research, research.IsOpen);
@@ -984,7 +989,7 @@ public partial class Widget : Node
 
         bool catchMouse = pressed || overToolbar || overUndo || overMenu || under != null || overBar || onBackdrop
             || underTool != null || movingTool != null || gardenGrab != null || overAlmanac || almanac.Dragging
-            || overResearch || research.Dragging || overHub || hubPanel.Dragging || overInfo || infoGrab != null || overMotes || motesWindow.Dragging
+            || overResearch || research.Dragging || overHub || hubPanel.Dragging || skillMap.Dragging || overInfo || infoGrab != null || overMotes || motesWindow.Dragging
             || overTutorial || tutorialGrab != null || overNote || overPopup || popupGrab != null;
         if (ClickThrough.Supported) ClickThrough.Set(!catchMouse);
         else UpdateRegion(delta);
@@ -1216,6 +1221,7 @@ public partial class Widget : Node
             OpenHubPanel();
         }
         if (Value("collapsed") != null) Garden.ChecklistCollapsed = true; // (Next steps minimized)
+        if (Value("skillmap") is { } preset) OpenSkillMap(preset, Value);
         if (Value("newgarden") != null) confirmNew.Open(GetViewport().GetVisibleRect().Size / Dpi);
         if (Value("ambient") != null)
         {
@@ -1380,6 +1386,43 @@ public partial class Widget : Node
         var size = hubPanel.GetCombinedMinimumSize();
         var (anchor, onLeft) = Beside(size, top: size.Y / 2);
         hubPanel.Open(anchor - new Vector2(onLeft ? size.X : 0, 0));
+    }
+
+    // PROTOTYPE (--skillmap[=PRESET]): the crawlers' skill map with a fake state. PRESET is none (the hub alone), early
+    // (the default: 6 nodes), mid (17), late (32) or all; --skillsel=NODE selects a node (its name, effect and cost
+    // showing, e.g. Ponder2), --skillhover=NODE hovers one, --skilllabels=mixed|names|short picks how names show, and
+    // --wisdom=N (134) and --wisdomrate=N (4 a minute) set the header's numbers.
+    void OpenSkillMap(string preset, Func<string, string?> value)
+    {
+        var state = new SkillState();
+        foreach (var id in SkillPreset(preset)) state.Grant(id);
+        state.Wisdom = value("wisdom") is { } w && double.TryParse(w, out var wisdom) ? wisdom : 134;
+        double rate = value("wisdomrate") is { } r && double.TryParse(r, out var perMinute) ? perMinute : 4;
+        skillMap.SetState(state, rate);
+        if (Enum.TryParse<SkillMapPanel.Labels>(value("skilllabels") ?? "", true, out var labels)) skillMap.LabelMode = labels;
+        if (Enum.TryParse<Skill>(value("skillsel") ?? "", true, out var sel)) skillMap.Select(sel);
+        if (Enum.TryParse<Skill>(value("skillhover") ?? "", true, out var hov)) skillMap.Hover(hov);
+        var screen = GetViewport().GetVisibleRect().Size / Dpi;
+        skillMap.Fit(screen);
+        var size = skillMap.GetCombinedMinimumSize();
+        skillMap.Open(((screen - size) / 2).Max(new Vector2(4, FloatingWindow.ScreenGap)));
+    }
+
+    static IEnumerable<Skill> SkillPreset(string name)
+    {
+        Skill[] early = [Skill.Research, Skill.Breed, Skill.Wisdom, Skill.Research2, Skill.Ponder, Skill.Eating1];
+        Skill[] mid = [.. early, Skill.Power, Skill.Tend, Skill.Longevity1, Skill.Shaman, Skill.Ponder2, Skill.IdleToPonder,
+            Skill.Power2, Skill.Speed1, Skill.Eating2, Skill.Breed2, Skill.TendRefresh];
+        Skill[] late = [.. mid, Skill.Sturdy1, Skill.Dance, Skill.Chieftain, Skill.Bless2, Skill.Buff, Skill.Execute, Skill.Tend2,
+            Skill.Longevity2, Skill.Research3, Skill.Ponder3, Skill.ChiefSpeed, Skill.Speed2, Skill.Dance2, Skill.Power3, Skill.Eating3];
+        return name switch
+        {
+            "none" => [],
+            "mid" => mid,
+            "late" => late,
+            "all" => Enum.GetValues<Skill>(),
+            _ => early,
+        };
     }
 
     // The Hub panel's buy: a kind's next level, if the points cover it (its effect rises at once).

@@ -383,4 +383,10 @@ public static class Tuning
         _ => size < PotSizes[^1] ? PotSizes.First(s => s > size)
             : PotSizes[^1] + ((size - PotSizes[^1]) / PotEvery + 1) * PotEvery,
     };
+
+    // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; see SkillMap.Cost). A draft: the base
+    // cost c in wisdom, 2 crawler-hours (a living crawler earns 1 wisdom a minute), to be tuned in the sim. The nth
+    // purchase costs c × SkillGrowth^(n−1) × n^SkillPower.
+    public static double SkillBaseCost = 120;
+    public const double SkillGrowth = 1.025, SkillPower = 0.77;
 }
