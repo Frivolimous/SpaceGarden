@@ -37,6 +37,7 @@ public static class UiStyle
     public static readonly Color Gene = new(0xD1BDFFFF); // genes
     public static readonly Color Tool = new(0xBDD6FAFF); // shaping tools in text (mirrors ShapingLook.Tint)
     public static readonly Color Danger = new(0xFF6B5EFF); // low numbers, armed confirms
+    public static readonly Color Warn = new(0xFFA552FF); // a share running low, before Danger (the Mote paths card)
     // A count below its cap (green however many are free), and "can afford" on the Garden card's Next row.
     public static readonly Color Room = new(0x7EE28AFF);
     // The empty part of a progress pill or bar: a faint white over whatever is behind (never a black hole).

@@ -45,10 +45,11 @@ public partial class Card : PanelContainer
     // The waits counted down live under a minute (Countdown): the next upgrade's, and the Hub's next point's.
     readonly Countdown nextCountdown = new(), hubCountdown = new();
 
-    // What it shows: a part, or the garden (null) while ShowsGarden.
+    // What it shows: a part, or the garden (null) while ShowsGarden, or the motes' paths while ShowsMotes.
     public PlantNode? Part { get; private set; }
     public bool ShowsGarden { get; private set; }
-    public bool IsOpen => Part != null || ShowsGarden;
+    public bool ShowsMotes { get; private set; }
+    public bool IsOpen => Part != null || ShowsGarden || ShowsMotes;
 
     public Card()
     {
@@ -140,11 +141,15 @@ public partial class Card : PanelContainer
 
     public void ShowGarden() => Open(null, true);
 
-    void Open(PlantNode? part, bool garden)
+    // The Mote paths card (Jeremy, Dec 4): shown under the garden's while that view is on.
+    public void ShowMotes() => Open(null, false, motes: true);
+
+    void Open(PlantNode? part, bool garden, bool motes = false)
     {
         bool wasOpen = IsOpen;
         Part = part;
         ShowsGarden = garden;
+        ShowsMotes = motes;
         viewsRow.Visible = garden;
         refreshTimer = 0;
         if (wasOpen) return;
@@ -156,6 +161,7 @@ public partial class Card : PanelContainer
         if (!IsOpen) return;
         Part = null;
         ShowsGarden = false;
+        ShowsMotes = false;
         if (!covered) Appear(false);
     }
 
@@ -207,6 +213,7 @@ public partial class Card : PanelContainer
         refreshTimer = RefreshSeconds;
         int used = 0;
         if (Part is { } node) ShowNode(node, garden, growthSpeed, ref used);
+        else if (ShowsMotes) ShowMoteLines(MotePaths.Of(garden), growthSpeed, ref used);
         else ShowGardenLines(GardenStats.Of(garden), growthSpeed, ref used);
         for (int i = used; i < rows.Count; i++) rows[i].Visible = false;
     }
@@ -341,6 +348,40 @@ public partial class Card : PanelContainer
                 (Of(caps.WildFlowers), Ink));
         Row(ref used, "Groves, labs", $"{UiStyle.Num(stats.Groves)}, {UiStyle.Num(stats.Labs)}");
     }
+
+    // The Mote paths card (Jeremy, Dec 4, from the beta: what the garden makes against what gets where it's used): a
+    // group a kind of mote, genes, growth and buffs, each shown once the garden sends it. Made a minute; reaching (an
+    // estimate, its tilde); the share reaching on a row of its own, unlabelled, red at none, orange at 30%, white
+    // from 60%; and what an Amplifier adds on top, as a rate, while one adds any (never for buffs: an Amplifier sends
+    // them further instead). Genes in their purple, as everywhere.
+    void ShowMoteLines(MotePaths motes, double speed, ref int used)
+    {
+        heading.Text = "Mote paths";
+        buffed.Visible = buffTime.Visible = moonlit.Visible = false;
+        heading.LabelSettings.FontColor = UiStyle.Accent;
+        bool any = false;
+        Group(ref used, "Genes", motes.Genes, GeneInk);
+        Group(ref used, "Growth", motes.Growth, Ink);
+        Group(ref used, "Buffs", motes.Buffs, Ink);
+        if (!any) Note(ref used, "No flowers send motes yet.");
+
+        void Group(ref int used, string name, MoteFlow flow, Color ink)
+        {
+            if (flow.Made <= 0) return;
+            if (any) Gap(ref used);
+            any = true;
+            Row(ref used, name, (PerMinute(flow.Made, speed), ink));
+            Row(ref used, "Reaching", $"~{PerMinute(flow.Reaching, speed)}");
+            double share = flow.Share ?? 0;
+            Row(ref used, "", ($"~{Math.Round(share * 100)}%", ShareInk(share)));
+            if (flow.Amplified * speed / 60 >= 0.05) Row(ref used, "Amplified", $"~{PerMinute(flow.Amplified, speed)}");
+        }
+    }
+
+    // The share reaching: red at none, to orange at 30%, to white at 60% and over.
+    static Color ShareInk(double share) => share < 0.3
+        ? UiStyle.Danger.Lerp(UiStyle.Warn, (float)(share / 0.3))
+        : UiStyle.Warn.Lerp(Ink, (float)Math.Clamp((share - 0.3) / 0.3, 0, 1));
 
     // A whole number as the card has always rounded it (to nearest), then formatted (thousands separators).
     static string Whole(double value) => UiStyle.Num(Math.Round(value));

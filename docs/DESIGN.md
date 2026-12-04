@@ -638,7 +638,27 @@ Groves: 4, Labs: 9
 [Power] [Mote paths]
 ```
 
-**The gene rate** (Dec 4, Jeremy, from the beta): the Genes row carries the rate genes reach the core, in brackets as in Expansions, whose header now reads the same way ("1,840 genes (+0.9/s)", no longer dim) ("Genes: 1840 (+0.9/s)", `GardenStats.GenesPerHour`), once there's a lab. (Dec 3 tried two rows, genes and growth made against used, then made with the share lost; both read awkwardly and came off the card.) What's made, what's put to use and the share lost stay worked out in Core for a Mote paths card, on hold: `GardenStats.GenesMadePerHour`, `GenesUsedPerHour`, `GrowthMadePerHour`, `GrowthUsedPerHour`, `GenesLost`, `GrowthLost`. Genes made are what the labs' motes carry as they leave; genes used are those that reach the core or the Hub. Growth is counted in basic growth motes (a Lumber Grove's count for less): made is what the groves send, used what parts take in on the way (`GardenStats.GrowthTaken`, the mote's walk as odds). An Amplifier's doubling counts in used, so used can top made; the share lost is then 0, never less.
+**The gene rate** (Dec 4, Jeremy, from the beta): the Genes row carries the rate genes reach the core, in brackets ("Genes: 1840 (+0.9/s)", `GardenStats.GenesPerHour`), once there's a lab; Expansions' header reads the same way ("1,840 genes (+0.9/s)", no longer dim). (Dec 3 tried two rows on this card, genes and growth made against used, then made with the share lost; both read awkwardly and came off. Those figures went to the Mote paths card.)
+
+**The Mote paths card** (Dec 4, Jeremy): while the Mote paths view is on, a card of its own under the garden's, in the same panel (a divider between). A group per kind of mote the garden sends, each shown once something sends it, a group gap between:
+
+```
+Mote paths
+Genes       53/min
+Reaching    ~39/min
+            ~73%
+Amplified   ~0.8/min
+
+Growth      70/min
+Reaching    ~70/min
+            ~100%
+
+Buffs       15/min
+Reaching    ~9/min
+            ~60%
+```
+
+Made is what leaves the flowers a minute (genes in genes, growth in basic growth motes, a Lumber Grove's worth less, buffs in motes). Reaching is what gets where it's used, counted as it left: genes at the core or a Hub that catches them (with the faded share from the labs' Hub milestones), growth in a part that takes it in (always while something forms there, `AbsorbChance` with room to start a fruit or bud), a buff in a part it buffs (one that takes buffs, with less than `BuffRefreshSeconds` of one left). The share is reaching against made, on its own unlabelled row, coloured: red at 0%, orange at 30%, white from 60% (a fade between). Amplified is what an Amplifier adds on top, as a rate, shown while it's any (never for buffs: an Amplifier sends a buff further instead, which shows in its share). Reaching and amplified add up to the gene rate on the Garden card. All an estimate, each sender's mote walked as odds (`MotePaths`; tests check growth's against the real walk). With nothing sending motes, it says so.
 
 **Countdowns** (Dec 3): every ETA under a minute counts down live in whole seconds ("ETA 12s", ..., "1s") instead of "under 1m": the garden card's Next, the Hub's next point (card and panel), and Expansions' "in ..." on Buy. It runs on the clock (`Countdown`), so it ticks once a second even though genes arrive in lumps, and takes a new estimate only when the two part by more than a quarter (at least 4 s): a real change of rate, such as a lab planted or pruned. It holds at 1s until the genes are in.
 
@@ -835,9 +855,8 @@ Step 6 started Nov 14 with Step 5 closed. It is a **closed beta on itch.io**, fo
 - **Decided:**
   - **Feedback** is Jeremy's to gather; testers can export their logs to send with it.
   - **Go/no-go:** go on if testers' feedback is positive.
-- [x] **Readouts from the beta** (Dec 3; testers couldn't find the overall gene rate, which was only in Expansions, and had no overall growth figure; one asked for a countdown in place of "ETA under 1m"). All three on the Garden card (Information display): the **gene rate** in brackets on the Genes row (Dec 4; growth and losses wait for a Mote paths card, on hold); every ETA under a minute **counts down live** in whole seconds (`Countdown`); the **Power** and **Mote paths** view switches moved there from Build mode's bar.
+- [x] **Readouts from the beta** (Dec 3; testers couldn't find the overall gene rate, which was only in Expansions, and had no overall growth figure; one asked for a countdown in place of "ETA under 1m"). All three on the Garden card (Information display): the **gene rate** in brackets on the Genes row (Dec 4); and a **Mote paths card** while that view is on: genes, growth and buffs made, reaching, the share reaching and what Amplifiers add (`MotePaths`); every ETA under a minute **counts down live** in whole seconds (`Countdown`); the **Power** and **Mote paths** view switches moved there from Build mode's bar.
 - **On hold (Dec 3)**, Jeremy: hover tooltips (power % on hover, descriptions on hover), and a shortcut to the Almanac from the panels. The rest of that round's feedback was scrapped.
-- **On hold (Dec 4)**, Jeremy: a **Mote paths card**, shown while that view is on: genes made, reaching the core and lost; growth made, taken and lost (the figures are in `GardenStats` already). Talked over as the home for those figures once they came off the Garden card.
 
 **After a go** (moved out of step 6): Steam distribution (Playtest or a store page, free or paid); Steam achievements, the overlay toast over the transparent window, and the path without Steam; the game's final name and the store art.
 

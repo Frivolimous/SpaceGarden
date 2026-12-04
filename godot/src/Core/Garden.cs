@@ -1461,14 +1461,14 @@ public sealed class Garden
     }
 
     // One growth blob's walk from this grove, with nothing fed or shown: whether a part took it in (tests check
-    // GardenStats.GrowthTaken against it).
+    // MotePaths.GrowthTaken against it).
     internal bool WalkGrowth(PlantNode grove)
     {
         var counts = CountKinds();
         return Walk(grove, genes: false, ref counts, null) != null;
     }
 
-    // For the growth estimate (GardenStats.GrowthTaken): the chance a part takes in a growth blob that reaches it now,
+    // For the growth estimate (MotePaths.GrowthTaken): the chance a part takes in a growth blob that reaches it now,
     // as Absorbs rolls it (with the caps as they stand).
     internal Func<PlantNode, double> GrowthTakes()
     {

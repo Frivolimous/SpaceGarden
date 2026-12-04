@@ -151,11 +151,12 @@ public partial class Widget : Node
     bool tutorialMoved;
     readonly Toolbar toolbar = new();
     readonly CanvasLayer toolbarLayer = new() { Layer = 10 };
-    readonly Card partCard = new(), gardenCard = new();
+    readonly Card partCard = new(), gardenCard = new(), motesCard = new(); // (the Mote paths card: under the garden's while that view is on)
     readonly VBoxContainer cards = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     // The cards share one panel (Jeremy, Nov 3), dragged anywhere on it; once moved it stays where it was left.
     readonly PanelContainer info = new() { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Move };
     readonly ColorRect infoDivider = new() { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
+    readonly ColorRect motesDivider = new() { Color = UiStyle.EdgeSoft, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
     Vector2? infoGrab; // while held: where on the panel the pointer took it
     // Build mode's Move garden handle: while it's held, the whole garden follows the pointer (gardenGrab: where the
     // pointer was, in garden units, updated as it moves).
@@ -267,8 +268,11 @@ public partial class Widget : Node
         undo.Pressed += UndoPrune;
         cards.AddThemeConstantOverride("separation", 0);
         gardenCard.Inline();
+        motesCard.Inline();
         partCard.Inline();
         cards.AddChild(gardenCard);
+        cards.AddChild(motesDivider);
+        cards.AddChild(motesCard);
         cards.AddChild(infoDivider);
         cards.AddChild(partCard);
         StyleInfo();
@@ -297,12 +301,14 @@ public partial class Widget : Node
             hubPanel.RefreshNow();
             partCard.RefreshNow();
             gardenCard.RefreshNow();
+            motesCard.RefreshNow();
         };
         almanac.RespecPressed += evolution =>
         {
             if (!Garden.Respec(evolution)) return;
             partCard.RefreshNow();
             gardenCard.RefreshNow();
+            motesCard.RefreshNow();
         };
         coreMenu.Picked += PickFromCoreMenu;
         toolbarLayer.AddChild(evolutionMenu);
@@ -534,6 +540,7 @@ public partial class Widget : Node
         barAt = null; // (set down again over the backdrop)
         partCard.Restyle();
         gardenCard.Restyle();
+        motesCard.Restyle();
         StyleInfo();
         info.Size = Vector2.Zero;
         almanac.Restyle();
@@ -724,6 +731,7 @@ public partial class Widget : Node
         undo.RefreshNow();
         partCard.RefreshNow();
         gardenCard.RefreshNow();
+        motesCard.RefreshNow();
         activeTime = SettleSeconds;
     }
 
@@ -899,6 +907,7 @@ public partial class Widget : Node
         partCard.Covered = hubPanel.IsOpen && partCard.Part is { IsHub: true };
         partCard.Update(Garden, main.GrowthSpeed, delta);
         gardenCard.Update(Garden, main.GrowthSpeed, delta);
+        motesCard.Update(Garden, main.GrowthSpeed, delta);
         almanac.Update(Garden, pointer / Dpi, viewport, delta);
         research.Update(Garden, main.GrowthSpeed, pointer / Dpi, viewport, delta);
         if (hubPanel.IsOpen && !Garden.HubPlanted) hubPanel.Close(); // pruned: its levels sleep
@@ -1032,8 +1041,9 @@ public partial class Widget : Node
     // side fixed (only pushed back onto the screen past an edge).
     void PlaceCard()
     {
-        info.Visible = (partCard.Visible && !partCard.Covered) || gardenCard.Visible; // (a covered card takes its box with it at once)
-        infoDivider.Visible = partCard.Visible && !partCard.Covered && gardenCard.Visible;
+        info.Visible = (partCard.Visible && !partCard.Covered) || gardenCard.Visible || motesCard.Visible; // (a covered card takes its box with it at once)
+        infoDivider.Visible = partCard.Visible && !partCard.Covered && (gardenCard.Visible || motesCard.Visible);
+        motesDivider.Visible = gardenCard.Visible && motesCard.Visible;
         if (!Input.IsMouseButtonPressed(MouseButton.Left)) infoGrab = null;
         if (!info.Visible)
         {
@@ -1379,6 +1389,7 @@ public partial class Widget : Node
         evolutionMenu.Close();
         partCard.RefreshNow();
         gardenCard.RefreshNow();
+        motesCard.RefreshNow();
     }
 
     void OpenCoreMenu()
@@ -1492,6 +1503,7 @@ public partial class Widget : Node
         if (!Garden.Buy(track)) return;
         research.RefreshNow();
         gardenCard.RefreshNow();
+        motesCard.RefreshNow();
         partCard.RefreshNow();
     }
 
@@ -1512,11 +1524,15 @@ public partial class Widget : Node
         }
     }
 
-    // A special view (Power, Mote paths) drawn over the plant, or none; Mote paths counts the motes' traffic while on.
+    // A special view (Power, Mote paths) drawn over the plant, or none; Mote paths counts the motes' traffic while on,
+    // and shows its card.
     void ShowView(HeatView view)
     {
         main.View.Heat = view;
         Garden.TrackTraffic = view == HeatView.Blobs;
+        // Mote paths brings its card, under the garden's (Jeremy, Dec 4).
+        if (view == HeatView.Blobs) motesCard.ShowMotes();
+        else motesCard.Close();
         activeTime = SettleSeconds;
     }
 
@@ -1922,6 +1938,7 @@ public partial class Widget : Node
             confirmed();
             partCard.RefreshNow();
             gardenCard.RefreshNow();
+            motesCard.RefreshNow();
             toolbar.HideAway();
             return;
         }
@@ -1969,6 +1986,7 @@ public partial class Widget : Node
         }
         partCard.RefreshNow();
         gardenCard.RefreshNow();
+        motesCard.RefreshNow();
         toolbar.HideAway();
         CloseCoreMenu();
     }
