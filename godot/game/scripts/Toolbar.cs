@@ -8,7 +8,7 @@ namespace SpaceGarden;
 // Ambient, Minimised and the settings.
 public enum Tool
 {
-    Stem, Generator, Lab, Grove, Seedling, Hub, HubPanel, Prune, Unhook, Remove, Pot, Trellis, Well, Sway, Done,
+    Stem, Generator, Lab, Grove, Home, Seedling, Hub, HubPanel, Prune, Unhook, Remove, Pot, Trellis, Well, Sway, Done,
     Info, Almanac, Research, Build, Ambient, Minimise, Settings,
 }
 
@@ -31,7 +31,7 @@ public partial class Toolbar : PanelContainer
         var name = NodeSpecs.All[kind].Name.ToLowerInvariant();
         return ("aeiou".Contains(name[0]) ? "an " : "a ") + name;
     }
-    // Whether a bud tool shows at all: the seedling's while a seedling slot is free, the Hub's while one can be planted.
+    // Whether a bud tool shows at all: the seedling's while a seedling slot is free, the Hub's while one can be planted, the Home's once unlocked.
     public Func<NodeKind, bool> Offered = _ => true;
     // Whether the Hub's panel is open (its button on the Hub's toolbar is lit then).
     public Func<bool> HubPanelOpen = () => false;
@@ -45,6 +45,7 @@ public partial class Toolbar : PanelContainer
         Tool.Generator => NodeKind.Generator,
         Tool.Lab => NodeKind.Lab,
         Tool.Grove => NodeKind.Grove,
+        Tool.Home => NodeKind.Home,
         Tool.Seedling => NodeKind.Seedling,
         Tool.Hub => NodeKind.Hub,
         _ => null,
@@ -102,7 +103,7 @@ public partial class Toolbar : PanelContainer
         foreach (var (tool, tip) in new[]
         {
             (Tool.Stem, "Grow a stem"), (Tool.Generator, "Grow a generator"), (Tool.Lab, "Grow a lab"),
-            (Tool.Grove, "Grow a grove"), (Tool.Seedling, "Grow a seedling"),
+            (Tool.Grove, "Grow a grove"), (Tool.Home, "Grow a Home"), (Tool.Seedling, "Grow a seedling"),
             (Tool.Hub, "Grow the Hub"),
             (Tool.HubPanel, "Hub upgrades"), (Tool.Unhook, "Take it off its pot or trellis"),
             (Tool.Prune, "Prune"), (Tool.Remove, "Remove"),

@@ -5,7 +5,7 @@ namespace SpaceGarden.Core;
 // base and are white (so are the Amplifier and the Resistor). A stem or generator kind (but the Amplifier and the Resistor) takes its base kind's slot as
 // well as a wild flower slot. Description is the table's Effect, the Codex's line alone; WildSpec.Quirk is the card's alone (Jeremy, Nov 4: each worded for its place). Their
 // numbers are Jeremy's table of Nov 3, here; their quirks' are in Tuning (Wild flowers). Their fruit: every fruit adds a
-// tenth to its flower's main effect (wood, from the Lumber Grove, too: crawlers will use it later), but leaves (a
+// tenth to its flower's main effect (the Lumber Grove's Berries too, which crawlers will eat: see NodeSpecs), but leaves (a
 // quarter off its upkeep) and glow, a white fruit that sends buff blobs, one a minute.
 static class WildFlowers
 {
@@ -16,12 +16,6 @@ static class WildFlowers
         var grove = basic[NodeKind.Grove];
         var lab = basic[NodeKind.Lab];
 
-        yield return new NodeSpec(NodeKind.Wood)
-        {
-            Name = "Wood", Description = NodeBase.FruitText,
-            Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Square, Rgb = 0x9A6232,
-            PowerStore = NodeBase.FruitStore, FlowerBonus = 0.1f,
-        };
         yield return new NodeSpec(NodeKind.Glow)
         {
             Name = "Glow", Description = "Sends 1 buff mote every 60s up to 6 links away, increasing flower output for 30s.",
@@ -97,9 +91,9 @@ static class WildFlowers
             BurstShare = Tuning.PulsarBurst, BurstFill = Tuning.PulsarBurstFill,
         };
         yield return Wild(generator, NodeKind.TwinStar, "Twin Star", Shape.Star10, 0xE8EE8C, WildUnlock.Start,
-            "A generator with an extra link, allowing the branch to grow past.\nFruit: 2 Berries\nTakes a wildflower and generator slot.", "Generator with 2 links.") with
+            "A generator with an extra link, allowing the branch to grow past.\nFruit: 2 Watts\nTakes a wildflower and generator slot.", "Generator with 2 links.") with
         {
-            MaxLinks = 2, Fruit = NodeKind.Berry,
+            MaxLinks = 2, Fruit = NodeKind.Watts,
             PowerStore = 200, PowerPerSecond = 14, PowerWeight = 1.3f, PowerTransferPerSecond = 42, // (Nov 4, the balance test: was 12; weight 1.1 before)
         };
         yield return Wild(generator, NodeKind.Ember, "Ember", Shape.Flame, 0xF0BE50, WildUnlock.Start,
@@ -112,13 +106,13 @@ static class WildFlowers
 
         // The grove kinds. A growth blob of BlobValue 2 carries 0.2 growth, twice a grove's.
         yield return Wild(grove, NodeKind.LumberGrove, "Lumber Grove", Shape.Star8, 0xC8661E, WildUnlock.Start,
-            "A grove that produces way more growth.\nFruit: 5 Wood", "Double growth motes.") with
+            "A grove that produces way more growth.\nFruit: 5 Berries", "Double growth motes.") with
         {
-            Fruit = NodeKind.Wood, MaxFruits = 5, BlobsPerHour = 3600 / 3.5f, BlobValue = 2,
+            Fruit = NodeKind.Berries, MaxFruits = 5, BlobsPerHour = 3600 / 3.5f, BlobValue = 2,
             PowerStore = 300, PowerPerSecond = -7, PowerTransferPerSecond = 15,
         };
         yield return Wild(grove, NodeKind.SeedPod, "Seed Pod", Shape.Oval, 0xEA8A34, WildUnlock.Start,
-            "A grove that sends out a huge burst of growth at once each minute.\nFruit: 3 Berries", "Big bursts of growth every minute.") with
+            "A grove that sends out a huge burst of growth at once each minute.\nFruit: 3 Watts", "Big bursts of growth every minute.") with
         {
             BlobsPerHour = 1200, BlobBurst = 20, BlobValue = 2,
             PowerStore = 400, PowerPerSecond = -5, PowerTransferPerSecond = 15,

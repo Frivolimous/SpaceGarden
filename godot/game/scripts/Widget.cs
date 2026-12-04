@@ -326,6 +326,7 @@ public partial class Widget : Node
         {
             NodeKind.Seedling => Garden.FreeSeedlingSlots > 0,
             NodeKind.Hub => Garden.CanPlantHub,
+            NodeKind.Home => Garden.HomeUnlocked, // (from the core track's Home Node, step 7a)
             _ => true,
         };
         toolbarLayer.AddChild(shapingBar);

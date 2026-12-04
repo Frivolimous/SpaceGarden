@@ -3,12 +3,13 @@ namespace SpaceGarden.Core;
 // The basic kinds, then the wild flowers (DESIGN.md, Wild flowers), in the table's order.
 public enum NodeKind
 {
-    Core, Stem, Leaf, Generator, Burr, Lab, Research, Grove, Berry,
+    Core, Stem, Leaf, Generator, Burr, Lab, Research, Grove, Watts,
     Amplifier, Resistor, Tendril, BigStem, Pulsar, TwinStar, Ember, LumberGrove, SeedPod, WildLab, Lichen,
     Buffer, CometBloom, Moonflower, NebulaBloom,
-    Wood, Glow, // the wild flowers' fruit
+    Berries, Glow, // more fruit: Berries (once wood, Dec 4; the Lumber Grove's and the Home's), and the wild flowers' glow
     Seedling, // planted by hand, it blooms into its evolution's wild flower (step 5c)
     Hub, // planted by hand once bought, one at a time: catches genes for points of its own (see Hubs.cs)
+    Home, // step 7a: a basic flower once the core track's Home Node is bought; it bears Berries, the crawlers' food
 }
 
 // The basic shapes, then the wild flowers' more complex ones, each radially symmetric (drawn from one atlas: see
@@ -141,15 +142,15 @@ public static class NodeBase
     public const float PowerTransferSub = 15f;
     public const float PowerToFruit = 15f;
 
-    // The Codex's one card for the fruits that all add a tenth to their flower's output (burr, note, berry, wood):
+    // The Codex's one card for the fruits that all add a tenth to their flower's output (burr, note, Watts, Berries):
     // each of their specs carries it (Jeremy, Dec 2).
     public const string FruitText =
-        "Fruit grow only from growth motes, produced by Groves. Each adds 10% to the flower's output (power, genes or growth).";
+        "Fruit grow only from growth motes, produced by Groves. Each adds 10% to the flower's output (power, genes or growth). Berries are also food for crawlers.";
 }
 
 // Ported from the TS game's data/NodeData.ts and data/Colors.ts (radius, mass, force, links, shape, colour) and its
 // Nodes config (power). The core's links are the garden's Capacity.CoreLinks (1 at the start, raised by upgrades), not
-// its spec's. The grove is the TS game's Fruit Grove (an orange square); its fruit, the TS "gen", is a berry here.
+// its spec's. The grove is the TS game's Fruit Grove (an orange square); its fruit, the TS "gen", is Watts here (a berry until Dec 4).
 // Every kind has a name and description (StatsTests checks).
 public static class NodeSpecs
 {
@@ -159,11 +160,11 @@ public static class NodeSpecs
     public static readonly IReadOnlyList<NodeSpec> Wild = All.Values.Where(s => s.IsWild && !s.Retired).OrderBy(s => s.Kind).ToList();
 
     // Where the Almanac's Codex lists a kind (Jeremy, Dec 1): the plant's frame (the core, stems, seedlings and the Hub),
-    // the basic flowers (groves, labs, generators), the wildflowers, then fruit.
+    // the basic flowers (groves, labs, generators, Homes), the wildflowers, then fruit.
     public static CodexSection SectionOf(NodeSpec spec) =>
         spec.IsFruit ? CodexSection.Fruit
         : spec.IsWild ? CodexSection.Wildflowers
-        : spec.Kind is NodeKind.Grove or NodeKind.Lab or NodeKind.Generator ? CodexSection.Flowers
+        : spec.Kind is NodeKind.Grove or NodeKind.Lab or NodeKind.Generator or NodeKind.Home ? CodexSection.Flowers
         : CodexSection.Structure;
 
     static Dictionary<NodeKind, NodeSpec> Build()
@@ -204,9 +205,9 @@ public static class NodeSpecs
             },
             [NodeKind.Grove] = new(NodeKind.Grove)
             {
-                Name = "Grove", Description = "Sends growth motes that help your garden grow. Growth motes can do 3 things: start the formation of new buds, speed up growing buds or grow fruit on stems and flowers.\nFruit: 3 Berries, that increase growth generation.",
+                Name = "Grove", Description = "Sends growth motes that help your garden grow. Growth motes can do 3 things: start the formation of new buds, speed up growing buds or grow fruit on stems and flowers.\nFruit: 3 Watts, that increase growth generation.",
                 Radius = 15, Mass = 2, Force = 1.5f, MaxLinks = 1, Shape = Shape.Square, Rgb = 0xE07000,
-                Fruit = NodeKind.Berry, MaxFruits = 3, PowerToFruitPerSecond = NodeBase.PowerToFruit,
+                Fruit = NodeKind.Watts, MaxFruits = 3, PowerToFruitPerSecond = NodeBase.PowerToFruit,
                 PowerStore = NodeBase.PowerStore, PowerPerSecond = NodeBase.PowerDrain,
                 PowerTransferPerSecond = NodeBase.PowerTransferSub,
                 BlobsPerHour = 1200, Sends = BlobKind.Growth, TakesBuffs = true, // one every 3 s
@@ -229,11 +230,31 @@ public static class NodeSpecs
                 Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Pentagon, Rgb = 0x9370E0,
                 PowerStore = NodeBase.FruitStore, FlowerBonus = 0.1f,
             },
-            [NodeKind.Berry] = new(NodeKind.Berry)
+            [NodeKind.Watts] = new(NodeKind.Watts)
             {
-                Name = "Berry", Description = NodeBase.FruitText,
+                Name = "Watts", Description = NodeBase.FruitText,
                 Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Circle, Rgb = 0xF0A040,
                 PowerStore = NodeBase.FruitStore, FlowerBonus = 0.1f,
+            },
+            // Berries (DESIGN.md, Crawlers: the old wood, Dec 4), the crawlers' food: the old game's food fruit, an orange
+            // pentagon. They keep wood's tenth to their flower's main effect (a Lumber Grove's growth; a Home has none).
+            [NodeKind.Berries] = new(NodeKind.Berries)
+            {
+                Name = "Berry", Description = NodeBase.FruitText,
+                Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Pentagon, Rgb = 0xE07000,
+                PowerStore = NodeBase.FruitStore, FlowerBonus = 0.1f,
+            },
+            // The Home (DESIGN.md, Crawlers > Homes; the old game's home, data/NodeData.ts): a blue circle with 1 link and
+            // 3 Berries, planted from a bud button like a grove or lab once the core track's Home Node is bought. No cap
+            // of its own, only the node budget, and it never grows wild (its wildflowers are to design). Upkeep, a draft:
+            // the old home drained as the old grove did (NodeBase.powerDrain, the "6 a second"), so here the grove's.
+            [NodeKind.Home] = new(NodeKind.Home)
+            {
+                Name = "Home", Description = "Where crawlers will live. Grows Berries, the food that crawlers eat.\nFruit: 3 Berries, that feed crawlers.",
+                Radius = 15, Mass = 2, Force = 1.5f, MaxLinks = 1, Shape = Shape.Circle, Rgb = 0x0093FC,
+                Fruit = NodeKind.Berries, MaxFruits = 3, PowerToFruitPerSecond = NodeBase.PowerToFruit,
+                PowerStore = NodeBase.PowerStore, PowerPerSecond = NodeBase.PowerDrain,
+                PowerTransferPerSecond = NodeBase.PowerTransferSub,
             },
         };
         foreach (var spec in WildFlowers.All(all)) all[spec.Kind] = spec;

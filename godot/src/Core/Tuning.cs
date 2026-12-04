@@ -191,7 +191,7 @@ public static class Tuning
     // step, a share each (Jeremy, Nov 3: "transfer delay / 2", a steadier flow).
     public const float TendrilLink = 2.5f;
     public const int TendrilSplits = 2;
-    // Wood (the Lumber Grove's fruit) and Glow: glow, a white fruit, sends GlowBlobs buff blobs an hour (one a minute).
+    // Glow: glow, a white fruit, sends GlowBlobs buff blobs an hour (one a minute).
     // Buffer: BufferBlobs an hour (one every 4 s; Jeremy, Nov 4: was 5 s, and its reach 5 links); each wanders BufferReach links (BufferAmplifiedReach more once it
     // passes an Amplifier), and every part it passes that uses a buff makes BuffBonus more (power and blobs) for the
     // next BuffSeconds (Jeremy, Nov 3: 150% of its output, +50%, for 30 s; was a minute). A second buff only starts the
@@ -311,6 +311,9 @@ public static class Tuning
         (UpgradeKind.Hub, 56_000),
         (UpgradeKind.Seedling, 138_000),
         (UpgradeKind.WildFlower, 250_000),
+        // The Home Node (step 7a, DESIGN.md Crawlers > Unlock): a placeholder cost, right after the 250,000 wildflower slot.
+        // Its exact step waits for the Hub's repacing; if it moves once saves have it, Garden.FromSave's migration must know its old place.
+        (UpgradeKind.Home, 300_000),
         (UpgradeKind.Seedling, 682_000),
         (UpgradeKind.WildFlower, 823_000),
         (UpgradeKind.Seedling, 974_000),
@@ -344,6 +347,10 @@ public static class Tuning
         (UpgradeKind.Seedling, 9_262_000),
         (UpgradeKind.WildFlower, 9_703_000),
     ];
+
+    // Where the Home Node stands on the core track (its index in CoreCosts): bought once CoreBought passes it. (After
+    // CoreCosts: static fields are set in order.)
+    public static readonly int HomeStep = Array.FindIndex(CoreCosts, c => c.Kind == UpgradeKind.Home);
 
     // Shaping tools come from the garden's size, the most main nodes it has had (DESIGN.md, Upgrade tracks): a Gravity
     // Pot from the start and another at each of PotSizes, then every PotEvery past the last; a Trellis at TrellisSize

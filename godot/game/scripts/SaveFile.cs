@@ -23,12 +23,8 @@ public static class SaveFile
 
     public static string? Path = "user://garden.json";
 
-    static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = false,
-        PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
+    // (Enums by name; part kinds renamed since read by their old names too: see SaveJson.)
+    static readonly JsonSerializerOptions Options = SaveJson.Options;
 
     public static SaveData? Load()
     {

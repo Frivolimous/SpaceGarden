@@ -21,11 +21,7 @@ public class TrackingTests
             ?? throw new InvalidOperationException($"no room for a {kind} on {parent.Spec.Kind}");
 
     // The widget's own save options (SaveFile.Options).
-    static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
+    static readonly JsonSerializerOptions Json = SaveJson.Options;
 
     // core - stem - lab and a grove on another stem, all full: genes and passive growth both under way.
     static Garden Growing()

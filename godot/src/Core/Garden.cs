@@ -55,6 +55,8 @@ public sealed class Garden
     // shown, to ripple the core.
     public int StemsBought, GeneratorsBought, CoreBought;
     public int Bought => StemsBought + GeneratorsBought + CoreBought;
+    // Whether Homes can be planted (step 7a): the core track's Home Node is bought.
+    public bool HomeUnlocked => CoreBought > Tuning.HomeStep;
 
     // Its lifetime totals, history and journal (see Tracking).
     public Tracking Tracking { get; private set; } = new();
@@ -273,8 +275,8 @@ public sealed class Garden
     {
         if (node.Spec.IsFruit && node.Parent != null) node = node.Parent;
         if (!CanSproutFrom(node, kind)) return false;
-        // (A seedling never grows wild: it blooms into one. Nor does the Hub.)
-        node.Forming = NodeSpecs.All[kind].IsWild || kind is NodeKind.Seedling or NodeKind.Hub ? kind
+        // (A seedling never grows wild: it blooms into one. Nor does the Hub, nor a Home: its wildflowers are to design.)
+        node.Forming = NodeSpecs.All[kind].IsWild || kind is NodeKind.Seedling or NodeKind.Hub or NodeKind.Home ? kind
             : GrowsWild(node, kind, passive: false, CountKinds());
         node.Growth = 0;
         node.FormingLook = 0;
@@ -737,6 +739,7 @@ public sealed class Garden
     {
         if (kind == NodeKind.Seedling) return SeedlingsUsed < Capacity.Seedlings;
         if (kind == NodeKind.Hub) return CountOf(NodeKind.Hub) < Capacity.Hubs; // one at a time, once bought
+        if (kind == NodeKind.Home) return HomeUnlocked; // no cap of its own, once the Home Node is bought (step 7a)
         if (NodeSpecs.All[kind].IsWild && (counts.Wild >= Capacity.WildFlowers || !CanGrowWild(kind))) return false;
         return SlotOf(kind) switch
         {
@@ -2129,6 +2132,18 @@ public sealed class Garden
         return AddBranch(parent, NodeKind.Hub);
     }
 
+    // Dev aid (--home) and screenshots (step 7a): the Home Node bought (the core track moved up past it, if short of it)
+    // and a Home grown at once on the deepest part with a free link, its Berries grown. Null if no part has room.
+    public PlantNode? PlantHome()
+    {
+        CoreBought = Math.Max(CoreBought, Tuning.HomeStep + 1);
+        var parent = Nodes.Where(n => n.CanBranch && !n.Spec.IsFruit && n.Spec.MaxLinks > 1).MaxBy(n => n.Depth);
+        if (parent == null || Nodes.Count >= Tuning.MaxNodes) return null;
+        var home = AddBranch(parent, NodeKind.Home);
+        while (GrowFruit(home) != null) { }
+        return home;
+    }
+
     // ==== GENES AND UPGRADES ==== \\
 
     // Genes reach the core, to be spent.
@@ -2177,6 +2192,7 @@ public sealed class Garden
         if (upgrade.Kind == UpgradeKind.CoreLink)
             Tracking.Log(JournalKind.Purchase, $"{Capitalised(Ordinal(Capacity.CoreLinks))} core link bought");
         if (upgrade.Kind == UpgradeKind.Hub) Tracking.Log(JournalKind.Purchase, "Hub bought");
+        if (upgrade.Kind == UpgradeKind.Home) Tracking.Log(JournalKind.Purchase, "Home Node bought");
         Tracking.Event("Purchase", $"{UpgradeName(upgrade.Kind)} ({track} track, #{BoughtOn(track)}) for {upgrade.Cost:#,0} genes, {GeneBalance:#,0} left");
         return true;
     }
@@ -2199,6 +2215,7 @@ public sealed class Garden
         UpgradeKind.CoreLink => "Core link",
         UpgradeKind.Seedling => "Seedling slot",
         UpgradeKind.Hub => "Hub",
+        UpgradeKind.Home => "Home Node",
         _ => $"{kind} cap",
     };
 
@@ -2822,7 +2839,7 @@ public sealed class Garden
         Genes,
         Shaping.Select(t => new ShapingSave(t.Kind, t.Position.X, t.Position.Y, t.Angle, t.Length,
             Nodes.Where(n => n.TiedTo == t).Select(n => n.Id).ToList())).ToList(),
-        Tracking.ToSave(), GeneBalance, new ResearchSave(StemsBought, GeneratorsBought, CoreBought), WildUnlocked.ToList(), new(WildCaps),
+        Tracking.ToSave(), GeneBalance, new ResearchSave(StemsBought, GeneratorsBought, CoreBought, HomeStep: true), WildUnlocked.ToList(), new(WildCaps),
         Evolved.Select(e => new EvolutionSave(e.Kind, e.Level, e.Target, e.Bloomed, e.BloomedAt, e.ChosenAt)).ToList(),
         new HubSave(HubPool, HubPoints, HubPointsEarned, HubGenes, new(HubLevels)), Tutorial,
         new ChecklistSave(ticked.ToList(), acted.ToList(), popups.ToList(), ChecklistCollapsed));
@@ -2848,7 +2865,12 @@ public sealed class Garden
             garden.ChecklistCollapsed = checklist.Collapsed;
         }
         if (save.Research is { } research)
+        {
             (garden.StemsBought, garden.GeneratorsBought, garden.CoreBought) = (research.Stems, research.Generators, research.Core);
+            // A save from before the Home Node (step 7a) that bought past where it now stands: its count moves up one, so
+            // its next upgrade is the one it was, and the Home comes with what it bought (the step was inserted behind it).
+            if (!research.HomeStep && garden.CoreBought > Tuning.HomeStep) garden.CoreBought++;
+        }
         else garden.ReadOldTrack();
         garden.WildUnlocked.UnionWith(save.WildUnlocked ?? []);
         foreach (var (kind, cap) in save.WildCaps ?? []) garden.WildCaps[kind] = cap;
@@ -2931,6 +2953,7 @@ public sealed record Capacity(int Stems, int Generators, int CoreLinks, int Pots
         UpgradeKind.CoreLink => this with { CoreLinks = Add(CoreLinks, 1) },
         UpgradeKind.WildFlower => this with { WildFlowers = Add(WildFlowers, 1) },
         UpgradeKind.Seedling => this with { Seedlings = Add(Seedlings, 1) },
+        UpgradeKind.Home => this, // (no cap: Garden.HomeUnlocked reads the track)
         _ => this with { Hubs = Add(Hubs, 1) },
     };
 
@@ -2950,7 +2973,7 @@ public sealed record Capacity(int Stems, int Generators, int CoreLinks, int Pots
 // The three upgrade tracks of the Research panel (DESIGN.md, Upgrade tracks), and what an upgrade raises by 1.
 public enum Track { Stems, Generators, Core }
 
-public enum UpgradeKind { Stem, Generator, WildFlower, CoreLink, Seedling, Hub }
+public enum UpgradeKind { Stem, Generator, WildFlower, CoreLink, Seedling, Hub, Home }
 
 // A track's next upgrade: what it raises and its cost in genes.
 public sealed record Upgrade(Track Track, UpgradeKind Kind, double Cost)
@@ -2964,6 +2987,7 @@ public sealed record Upgrade(Track Track, UpgradeKind Kind, double Cost)
         UpgradeKind.WildFlower => FirstOfKind ? "Unlock wildflowers" : "+1 max wildflowers",
         UpgradeKind.CoreLink => "+1 core link",
         UpgradeKind.Seedling => FirstOfKind ? "Unlock seedlings" : "+1 max seedlings",
+        UpgradeKind.Home => "Home Node",
         _ => "Hub",
     };
 
@@ -2979,12 +3003,14 @@ public sealed record Upgrade(Track Track, UpgradeKind Kind, double Cost)
         UpgradeKind.WildFlower => "Wildflowers are rare, stronger kinds of flower. Any new bud may grow into one instead if available.",
         UpgradeKind.CoreLink => "Lets one more branch grow straight from the core.",
         UpgradeKind.Seedling => "Each seedling unlocks a single powerful evolution.",
+        UpgradeKind.Home => "Unlocks Homes: flowers that grow Berries, food for the crawlers to come.",
         _ => "The Hub takes in genes for a different unlock path.",
     };
 }
 
-// How many of each track's upgrades were bought.
-public sealed record ResearchSave(int Stems, int Generators, int Core);
+// How many of each track's upgrades were bought. HomeStep (step 7a): written true since the core track gained its Home
+// Node; a save without it counted its core upgrades on the track before (see Garden.FromSave).
+public sealed record ResearchSave(int Stems, int Generators, int Core, bool HomeStep = false);
 
 // (Saves from before step 3d also carry Pinned, from when parts could be pinned; it's ignored.)
 // (Life since step 5d: a wild flower's life cycle; saves from 5d to Nov 1 also carry a Pulsar's Charge, ignored.
