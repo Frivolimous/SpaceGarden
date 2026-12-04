@@ -2132,6 +2132,18 @@ public sealed class Garden
         return AddBranch(parent, NodeKind.Hub);
     }
 
+    // Dev aid (--home) and screenshots (step 7a): the Home Node bought (the core track moved up past it, if short of it)
+    // and a Home grown at once on the deepest part with a free link, its Berries grown. Null if no part has room.
+    public PlantNode? PlantHome()
+    {
+        CoreBought = Math.Max(CoreBought, Tuning.HomeStep + 1);
+        var parent = Nodes.Where(n => n.CanBranch && !n.Spec.IsFruit && n.Spec.MaxLinks > 1).MaxBy(n => n.Depth);
+        if (parent == null || Nodes.Count >= Tuning.MaxNodes) return null;
+        var home = AddBranch(parent, NodeKind.Home);
+        while (GrowFruit(home) != null) { }
+        return home;
+    }
+
     // ==== GENES AND UPGRADES ==== \\
 
     // Genes reach the core, to be spent.
