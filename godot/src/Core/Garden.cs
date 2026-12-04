@@ -190,6 +190,9 @@ public sealed class Garden
     // The seed the garden's dice were made from (tests and the pacing runs; none in play).
     public int? Seed { get; }
 
+    // Its crawlers (step 7b; see Crawlers.cs), run each economy step. Their dice are their own.
+    public Colony Colony { get; }
+
     public Garden(Layout layout, int? seed = null)
     {
         Layout = layout;
@@ -197,6 +200,7 @@ public sealed class Garden
         Seed = seed;
         wildDice = seed is { } w ? new Random(w * 7919 + 1) : new Random();
         offerDice = seed is { } o ? new Random(o * 7919 + 2) : new Random();
+        Colony = new Colony(this, seed is { } c ? new Random(c * 7919 + 3) : new Random());
     }
 
     public static Garden New(Layout layout, int? seed = null)
@@ -235,7 +239,11 @@ public sealed class Garden
         ForgetPrune();
         bool show = ShowBlobs;
         ShowBlobs = false;
+        // The crawlers' walks resolve whole (DESIGN.md, Crawlers > Save and catch-up).
+        bool coarse = Colony.Coarse;
+        Colony.Coarse = true;
         int sprouted = Grow(Math.Clamp(secondsAway, 0, Tuning.CatchUpCapSeconds));
+        Colony.Coarse = coarse;
         ShowBlobs = show;
         SettleLooks();
         if (sprouted > 0)
@@ -386,7 +394,21 @@ public sealed class Garden
         foreach (var n in removed) linkToParent.Remove(n);
         if (Held != null && gone.Contains(Held)) LetGo();
         if (removed.Any(n => n.IsHub)) UpdateBoosts(); // its levels go dormant
+        // A crawler on a part cut, or stepping onto one, dies (DESIGN.md, Crawlers: pruning kills).
+        foreach (var n in removed) n.Removed = true;
+        if (Colony.Crawlers.Count > 0) Colony.Removed(gone);
         return removed;
+    }
+
+    // A crawler grabs a fruit (step 7b): it leaves the plant at once, its slot free for growth blobs to start another,
+    // and is gone for good once eaten (it doesn't drift, as a cut does).
+    internal void TakeFruit(PlantNode fruit)
+    {
+        if (fruit.Removed || fruit.Parent == null) return;
+        fruit.Parent.Fruits.Remove(fruit);
+        Nodes.Remove(fruit);
+        if (linkToParent.Remove(fruit, out var link)) Links.Remove(link);
+        fruit.Removed = true;
     }
 
     // The last prune, while it can still be undone (see Tuning.UndoPruneSeconds): what was cut, and where each part
@@ -445,6 +467,7 @@ public sealed class Garden
             node.PreviousPosition = node.Position;
             node.Velocity = Vector2.Zero;
             node.Age = 0;
+            node.Removed = false;
             // Still tied, unless its tool has gone since, or its pot has taken another part.
             if (node.TiedTo is { } tool && (!Shaping.Contains(tool) || (tool.Kind == ShapingKind.Pot && Potted(tool) != null)))
                 node.TiedTo = null;
@@ -963,6 +986,8 @@ public sealed class Garden
             Links.Add(link);
             linkToParent[node] = link;
         }
+        // A Home finished growing: a crawler may be born there (DESIGN.md, Crawlers > Homes).
+        if (spec.Kind == NodeKind.Home && parent != null && !loading) Colony.HomeBuilt(node);
         return node;
     }
 
@@ -1072,6 +1097,7 @@ public sealed class Garden
         }
         CheckSeedlings();
         if (trackTraffic) ExpireTraffic();
+        if (Colony.Crawlers.Count > 0) Colony.Update(seconds);
         Tracking.Age += seconds;
         Tracking.History.Record(Tracking.Age, seconds, stored, production, upkeep);
         WatchForLog(seconds, stored);
@@ -2842,7 +2868,8 @@ public sealed class Garden
         Tracking.ToSave(), GeneBalance, new ResearchSave(StemsBought, GeneratorsBought, CoreBought, HomeStep: true), WildUnlocked.ToList(), new(WildCaps),
         Evolved.Select(e => new EvolutionSave(e.Kind, e.Level, e.Target, e.Bloomed, e.BloomedAt, e.ChosenAt)).ToList(),
         new HubSave(HubPool, HubPoints, HubPointsEarned, HubGenes, new(HubLevels)), Tutorial,
-        new ChecklistSave(ticked.ToList(), acted.ToList(), popups.ToList(), ChecklistCollapsed));
+        new ChecklistSave(ticked.ToList(), acted.ToList(), popups.ToList(), ChecklistCollapsed),
+        Colony.Crawlers.Count > 0 ? Colony.ToSave() : null);
 
     // Parts are saved in the order they grew, so a parent always comes before its children.
     public static Garden FromSave(GardenSave save, int? seed = null)
@@ -2911,6 +2938,9 @@ public sealed class Garden
             foreach (var id in s.Tied)
                 if (byId.TryGetValue(id, out var node)) node.TiedTo = tool;
         }
+        // The crawlers (step 7b), each where it stood (the core, if that part is missing), on Idle.
+        foreach (var c in save.Crawlers ?? [])
+            garden.Colony.Load(c, byId.TryGetValue(c.Node, out var at) && !at.Spec.IsFruit ? at : garden.Core);
         garden.loading = false;
         if (garden.HubPlanted) garden.UpdateBoosts(); // its levels work: they needed the Hub in the garden
         garden.SettleLooks();
@@ -3022,12 +3052,13 @@ public sealed record NodeSave(int Id, NodeKind Kind, int ParentId, float X, floa
 
 // (WildUnlocked and WildCaps since step 5d: the Evolution kinds unlocked, and any per-kind caps; see Garden.WildUnlocked.
 // Evolutions since 5c: those chosen, in order; see Garden.Evolved. Hub since the Hub's step: its pool, points and
-// levels. Tutorial since Nov 3: the opening tutorial's step, null when there's none.)
+// levels. Tutorial since Nov 3: the opening tutorial's step, null when there's none. Crawlers since step 7b, an
+// optional field on version 9 for now (7f settles the version): null when there are none.)
 public sealed record GardenSave(Layout Layout, double EconomyClock, Capacity Capacity, List<NodeSave> Nodes,
     double Genes = 0, List<ShapingSave>? Shaping = null, TrackingSave? Tracking = null, double GeneBalance = 0,
     ResearchSave? Research = null, List<NodeKind>? WildUnlocked = null, Dictionary<NodeKind, int>? WildCaps = null,
     List<EvolutionSave>? Evolutions = null, HubSave? Hub = null, TutorialStep? Tutorial = null,
-    ChecklistSave? Checklist = null);
+    ChecklistSave? Checklist = null, List<CrawlerSave>? Crawlers = null);
 
 // The tutorial's checklists (Dec 1): the items ticked (in order), the player's acts, the popups waiting, and whether Next
 // steps is minimized.

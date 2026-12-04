@@ -90,6 +90,11 @@ public sealed class PlantNode
         ? Math.Min(Tuning.FillLookMax, 1 + (fill - 1) * Tuning.OverFillLook)
         : Tuning.FillLookFloor + (1 - Tuning.FillLookFloor) * MathF.Pow(Math.Max(0, fill), Tuning.FillLookCurve);
 
+    // Out of the garden (pruned, ended, or a fruit eaten): a crawler's path or claim checks it (DESIGN.md, Crawlers).
+    public bool Removed;
+    // A fruit a crawler is walking to (or carrying): no other crawler takes it.
+    public Crawler? ClaimedBy;
+
     // Links allowed, counting the parent's. The spec's, except the core's, which is the garden's Capacity.CoreLinks.
     public int MaxLinks;
 

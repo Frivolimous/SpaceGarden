@@ -384,6 +384,32 @@ public static class Tuning
             : PotSizes[^1] + ((size - PotSizes[^1]) / PotEvery + 1) * PotEvery,
     };
 
+    // ==== CRAWLERS (step 7b) ==== \\
+    // The old game's crawler numbers (data/CrawlerData.ts, at 60 ticks a second) made per second (DESIGN.md, Crawlers >
+    // What is ported unchanged). A crawler walks CrawlerSpeed links a second (the old 0.01 a tick), a wander at half
+    // that. It eats below CrawlerEatBelow health, gaining a Berry's power × CrawlerEatRatio (a full Berry: +0.65), so it
+    // peaks about 1.15, short of breeding (past CrawlerBreedAbove, 1.25: only with Breed, 7d).
+    public const double CrawlerSpeed = 0.01 * TicksPerSecond;
+    public const double CrawlerWanderPace = 0.5, CrawlerIdlePace = 0.5;
+    public const double CrawlerEatRatio = 0.0065;
+    public const double CrawlerEatBelow = 0.5;
+    public const double CrawlerBreedAbove = 1.25;
+    // The lifespan clock: health lost a second. The old 0.0002 a tick (0.012 a second, 83 s from full to empty) is
+    // retuned in the food-gate sim (CrawlerTests), keeping the eating ratio above: see DESIGN.md, Crawlers > Built in 7b.
+    // Not const: the food-gate sim tries others.
+    public static double CrawlerDrainPerSecond = OldCrawlerDrainPerSecond / CrawlerLifeScale;
+    public const double OldCrawlerDrainPerSecond = 0.0002 * TicksPerSecond;
+    public const double CrawlerLifeScale = 1;
+    // A fruit is ripe (harvestable) once more than this full (the old FRUIT_THRESHOLD); grabbing it takes
+    // CrawlerGrabSeconds (the old 1 s timeout), eating it CrawlerEatSeconds (the old 500 ms tween).
+    public const double CrawlerRipeFill = 0.6;
+    public const double CrawlerGrabSeconds = 1, CrawlerEatSeconds = 0.5;
+    // An idle loop goes out and back at speed × pace × CrawlerLoopScale ÷ the part's radius a second (the old
+    // updateIdle's 50).
+    public const double CrawlerLoopScale = 50;
+    // Scores (lowest wins): the jitter's size (rand × 0.15), a loved command's bonus, and "not now" (20).
+    public const double CrawlerScoreJitter = 0.15, CrawlerLoveBonus = 0.10, CrawlerNotNow = 20;
+
     // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; see SkillMap.Cost). A draft: the base
     // cost c in wisdom, 2 crawler-hours (a living crawler earns 1 wisdom a minute), to be tuned in the sim. The nth
     // purchase costs c × SkillGrowth^(n−1) × n^SkillPower.
