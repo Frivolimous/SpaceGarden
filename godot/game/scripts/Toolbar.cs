@@ -594,8 +594,8 @@ public partial class BeckonFrame : Control
     }
 }
 
-// The two special views' switches (Jeremy, Nov 3; DESIGN.md, Shaping the garden), "Power" and "Mote paths": one at a
-// time, or none. On the Garden card since Dec 3 (Jeremy, from the beta; until then on Build mode's bar), so they're
+// The special views' switches (Jeremy, Nov 3; DESIGN.md, Shaping the garden), "Power", "Mote paths" and, once a crawler
+// lives, "Crawlers" (step 7c): one at a time, or none. On the Garden card since Dec 3 (Jeremy, from the beta; until then on Build mode's bar), so they're
 // found with the garden's other numbers. Quiet buttons, Toggle-on while their view shows (ui-style.md 3.2).
 public partial class ViewSwitches : HBoxContainer
 {
@@ -613,6 +613,7 @@ public partial class ViewSwitches : HBoxContainer
         {
             (HeatView.Power, "Power", "Show each part's power on a heat map"),
             (HeatView.Blobs, "Mote paths", "Show where gene, growth and buff motes have been going"),
+            (HeatView.Crawlers, "Crawlers", "Ring each crawler and list them all"),
         })
         {
             var toggle = new Button
@@ -627,6 +628,7 @@ public partial class ViewSwitches : HBoxContainer
                 Picked?.Invoke(View);
             };
             buttons[kind] = toggle;
+            toggle.Visible = kind != HeatView.Crawlers; // (offered once a crawler lives: see Offer)
             AddChild(toggle);
         }
         Set(view);
@@ -641,5 +643,11 @@ public partial class ViewSwitches : HBoxContainer
             button.SetPressedNoSignal(kind == view);
             UiStyle.Style(button, kind == view ? UiStyle.ButtonKind.ToggleOn : UiStyle.ButtonKind.Quiet);
         }
+    }
+
+    // Shows or hides one view's switch (the Crawlers view's only once a crawler lives, step 7c).
+    public void Offer(HeatView view, bool shown)
+    {
+        if (buttons.TryGetValue(view, out var button)) button.Visible = shown;
     }
 }

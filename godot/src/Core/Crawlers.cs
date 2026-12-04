@@ -116,6 +116,44 @@ public sealed class Crawler
     }
 
     public double Speed => Type.Speed;
+
+    // The card's Move: the old speed a tick × 1000 (the base crawler's 10).
+    public int Move => (int)Math.Round(Speed / Tuning.TicksPerSecond * 1000);
+}
+
+// How a command shows (step 7c: the body's tint, the card and the Crawlers list): its colour, from the old
+// CrawlerCommandColors and DESIGN.md's command table (Tend's brown and Ponder's deep purple are new), and its name.
+public static class CommandLook
+{
+    public static uint Rgb(CommandKind kind) => kind switch
+    {
+        CommandKind.Wander => 0x07E000, // green
+        CommandKind.Idle => 0x03AA03, // dark green
+        CommandKind.Eat => 0x0093FC, // blue
+        CommandKind.Frustrated => 0xE02323, // red
+        CommandKind.Starving => 0x004296, // dark blue
+        CommandKind.Research => 0x9370E0, // purple
+        CommandKind.Power => 0xE5E570, // yellow
+        CommandKind.Breed => 0x60A3FC, // light blue
+        CommandKind.Dance => 0xFFFFD0, // light yellow
+        CommandKind.Tend => 0xA0703C, // brown
+        CommandKind.Ponder => 0x6A44B8, // deep purple
+        CommandKind.Bless or CommandKind.Buff => 0xFFFFFF, // white
+        CommandKind.GetExecuted => 0xE02323, // red (DESIGN.md, Decided Dec 4: Execute)
+        _ => 0xCCCCCC, // Execute's grey
+    };
+
+    public static string Name(CommandKind kind) => kind == CommandKind.GetExecuted ? "Get executed" : kind.ToString();
+
+    // What it's doing, as the card and the list say it: the command's name, or with a cause the old tooltip's "by X"
+    // ("Frustrated by Eat"; "Frustrated by Eat (path cut)" when a part on its path was cut).
+    public static string Action(Crawler crawler) =>
+        crawler.Command == CommandKind.Frustrated && crawler.FrustratedBy is { } by
+            ? $"Frustrated by {Name(by)}{(crawler.FrustratedStepping ? " (path cut)" : "")}"
+            : Name(crawler.Command);
+
+    // "Loves to Wander".
+    public static string Loves(Crawler crawler) => $"Loves to {Name(crawler.Preference)}";
 }
 
 // A command, as the old BaseCommand: one object per kind (Command.All), holding no state of its own (that's on the
@@ -123,8 +161,8 @@ public sealed class Crawler
 public abstract class Command
 {
     public abstract CommandKind Kind { get; }
-    // Its colour (the body tints to it; 7c), from the old CrawlerCommandColors.
-    public abstract uint Rgb { get; }
+    // Its colour (the body tints to it; 7c), from the old CrawlerCommandColors (see CommandLook).
+    public uint Rgb => CommandLook.Rgb(Kind);
     // Lower wins (the old genPriority: a score plus random jitter).
     public abstract double Score(Crawler crawler, Colony colony);
     // Starts the command: fills the crawler's plan.
@@ -146,7 +184,6 @@ public abstract class Command
 sealed class WanderCommand : Command
 {
     public override CommandKind Kind => CommandKind.Wander;
-    public override uint Rgb => 0x07E000;
     public override double Score(Crawler crawler, Colony colony) => 1 + Jitter(colony) - Love(crawler, Kind, Tuning.CrawlerLoveBonus);
 
     public override void Start(Crawler crawler, Colony colony)
@@ -175,7 +212,6 @@ sealed class WanderCommand : Command
 sealed class IdleCommand : Command
 {
     public override CommandKind Kind => CommandKind.Idle;
-    public override uint Rgb => 0x03AA03;
     public override double Score(Crawler crawler, Colony colony) => 1 + Jitter(colony);
 
     public override void Start(Crawler crawler, Colony colony)
@@ -194,7 +230,6 @@ sealed class IdleCommand : Command
 sealed class FrustratedCommand : Command
 {
     public override CommandKind Kind => CommandKind.Frustrated;
-    public override uint Rgb => 0xE02323;
     public override double Score(Crawler crawler, Colony colony) => Tuning.CrawlerNotNow;
 
     public override void Start(Crawler crawler, Colony colony)
@@ -215,7 +250,6 @@ sealed class FrustratedCommand : Command
 sealed class EatCommand : Command
 {
     public override CommandKind Kind => CommandKind.Eat;
-    public override uint Rgb => 0x0093FC;
     public override double Score(Crawler crawler, Colony colony) =>
         crawler.Health < Tuning.CrawlerEatBelow ? crawler.Health / 2 : Tuning.CrawlerNotNow;
 
@@ -254,7 +288,6 @@ sealed class EatCommand : Command
 sealed class StarvingCommand : Command
 {
     public override CommandKind Kind => CommandKind.Starving;
-    public override uint Rgb => 0x004296;
     public override double Score(Crawler crawler, Colony colony) => Tuning.CrawlerNotNow;
 
     public override void Start(Crawler crawler, Colony colony)
@@ -295,6 +328,11 @@ public sealed class Colony
 
     // Seconds of crawler time run (the colony's clock).
     public double Time { get; private set; }
+
+    // For drawing (step 7c): told each time a crawler's pose may have changed within a step (a phase begun, a link
+    // walked, a phase run to its end or to the step's end), with the colony time it happened at. The view keeps these
+    // as keyframes and eases between them a step behind, so bodies move smoothly though the rules run in steps.
+    public Action<Crawler, double>? Moved;
     // Totals, for tests and the sim (7f takes them into Tracking).
     public int Born, Eaten;
     public readonly Dictionary<DeathCause, int> Deaths = new();
@@ -385,12 +423,17 @@ public sealed class Colony
         {
             if (c.Phase == null)
             {
-                if (c.Plan.Count > 0) Begin(c, c.Plan.Dequeue());
+                if (c.Plan.Count > 0)
+                {
+                    Begin(c, c.Plan.Dequeue());
+                    Moved?.Invoke(c, Time - dt);
+                }
                 else if (++starts > 20) break; // (a command that takes no time, again and again: never, but safe)
                 else SelectNext(c);
                 continue;
             }
             dt = Run(c, c.Phase, dt);
+            if (!c.Dead) Moved?.Invoke(c, Time - dt);
         }
     }
 

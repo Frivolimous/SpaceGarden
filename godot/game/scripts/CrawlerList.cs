@@ -1,0 +1,195 @@
+using Godot;
+
+namespace SpaceGarden;
+
+// The Crawlers view's list (step 7c; DESIGN.md, Crawlers > Display), under the Garden card in the info panel while
+// that view is on: a row per crawler, lowest health first (the old list had no order), updating live. Each row: its
+// type, its health as a percentage in the health gradient, its action in its command's colour ("Frustrated by X"
+// with a cause) and "Loves to X" in the preference's colour, in columns. Hovering a row rings that crawler in the
+// garden (Hovered); tapping it selects the crawler and opens its card (Picked). Past MaxRows it scrolls.
+public partial class CrawlerList : MarginContainer
+{
+    const double RefreshSeconds = 0.25;
+    const int MaxRows = 12;
+
+    public event Action<Crawler?>? Hovered;
+    public event Action<Crawler>? Picked;
+
+    readonly List<Row> rows = new();
+    ScrollContainer scroll = null!;
+    VBoxContainer column = null!;
+    Label empty = null!;
+    double refreshTimer;
+    Row? hovered;
+    readonly List<Crawler> sorted = new();
+
+    // The crawler selected now (its row lit).
+    public Crawler? Selected;
+
+    sealed partial class Row : PanelContainer
+    {
+        public Crawler? Crawler;
+        public Label Type = null!, Health = null!, Action = null!, Loves = null!;
+    }
+
+    public CrawlerList()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        Visible = false;
+        Build();
+    }
+
+    // At a new text size: built again.
+    public void Restyle()
+    {
+        foreach (var child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+        rows.Clear();
+        hovered = null;
+        Build();
+        refreshTimer = 0;
+    }
+
+    void Build()
+    {
+        // In the card's own padding (as Card.Inline), the rows' hover ground reaching a little into it.
+        int x = UiStyle.Px(12) - UiStyle.Space1, y = UiStyle.Px(10) - UiStyle.Hair;
+        AddThemeConstantOverride("margin_left", x);
+        AddThemeConstantOverride("margin_right", x);
+        AddThemeConstantOverride("margin_top", y);
+        AddThemeConstantOverride("margin_bottom", y);
+        var outer = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        outer.AddThemeConstantOverride("separation", 0);
+        AddChild(outer);
+        scroll = new ScrollContainer
+        {
+            MouseFilter = MouseFilterEnum.Pass,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        outer.AddChild(scroll);
+        column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        column.AddThemeConstantOverride("separation", 0);
+        scroll.AddChild(column);
+        empty = new Label
+        {
+            Text = "No crawlers live now.", MouseFilter = MouseFilterEnum.Ignore, Visible = false,
+            LabelSettings = UiStyle.FontSmall(UiStyle.TextDim),
+        };
+        outer.AddChild(UiStyle.Padded(empty, UiStyle.Space1, 0, 0, 0));
+    }
+
+    Row MakeRow()
+    {
+        var row = new Row { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
+        row.AddThemeStyleboxOverride("panel", Ground(Colors.Transparent));
+        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        line.AddThemeConstantOverride("separation", UiStyle.Space2);
+        row.AddChild(line);
+        Label Cell(LabelSettings look, float width, HorizontalAlignment align = HorizontalAlignment.Left)
+        {
+            var label = new Label
+            {
+                MouseFilter = MouseFilterEnum.Ignore, LabelSettings = look, HorizontalAlignment = align,
+                CustomMinimumSize = new Vector2(width, 0),
+            };
+            line.AddChild(label);
+            return label;
+        }
+        row.Type = Cell(UiStyle.FontBody(UiStyle.TextDim), UiStyle.Px(62));
+        row.Health = Cell(UiStyle.FontBody(), UiStyle.Px(44), HorizontalAlignment.Right);
+        // (The action takes the room left, so "Loves to X" lines up on the right whatever the action says.)
+        row.Action = Cell(UiStyle.FontBody(), UiStyle.Px(96));
+        row.Action.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.Loves = Cell(UiStyle.FontBody(), 0, HorizontalAlignment.Right);
+        row.MouseEntered += () => Hover(row);
+        row.MouseExited += () =>
+        {
+            if (hovered == row) Hover(null);
+        };
+        row.GuiInput += e =>
+        {
+            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
+            row.AcceptEvent();
+            if (row.Crawler is { Dead: false } crawler) Picked?.Invoke(crawler);
+        };
+        column.AddChild(row);
+        rows.Add(row);
+        return row;
+    }
+
+    static StyleBoxFlat Ground(Color colour) => new()
+    {
+        BgColor = colour,
+        CornerRadiusTopLeft = UiStyle.RadiusPopup, CornerRadiusTopRight = UiStyle.RadiusPopup,
+        CornerRadiusBottomLeft = UiStyle.RadiusPopup, CornerRadiusBottomRight = UiStyle.RadiusPopup,
+        ContentMarginLeft = UiStyle.Space1, ContentMarginRight = UiStyle.Space1,
+        ContentMarginTop = UiStyle.Hair, ContentMarginBottom = UiStyle.Hair,
+    };
+
+    void Hover(Row? row)
+    {
+        hovered = row;
+        Hovered?.Invoke(row?.Crawler);
+        Paint();
+    }
+
+    // The hovered row on the hover ground, the selected one on the pressed ground (ui-style.md 2.3, States).
+    void Paint()
+    {
+        foreach (var row in rows)
+        {
+            var colour = row == hovered ? UiStyle.HoverFill : row.Crawler != null && row.Crawler == Selected ? UiStyle.PressFill : Colors.Transparent;
+            ((StyleBoxFlat)row.GetThemeStylebox("panel")).BgColor = colour;
+        }
+    }
+
+    public void RefreshNow() => refreshTimer = 0;
+
+    public void Update(Garden garden, double delta)
+    {
+        if (!Visible || (refreshTimer -= delta) > 0) return;
+        refreshTimer = RefreshSeconds;
+        sorted.Clear();
+        sorted.AddRange(garden.Colony.Crawlers);
+        sorted.Sort((a, b) => a.Health != b.Health ? a.Health.CompareTo(b.Health) : a.Id.CompareTo(b.Id));
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            var row = i < rows.Count ? rows[i] : MakeRow();
+            var c = sorted[i];
+            row.Visible = true;
+            row.Crawler = c;
+            row.Type.Text = Card.CrawlerName(c.Type.Kind);
+            row.Health.Text = Card.HealthText(c.Health);
+            row.Health.LabelSettings.FontColor = Card.HealthInk(c.Health);
+            row.Action.Text = CommandLook.Action(c);
+            row.Action.LabelSettings.FontColor = Card.CommandInk(c.Command);
+            row.Loves.Text = CommandLook.Loves(c);
+            row.Loves.LabelSettings.FontColor = Card.CommandInk(c.Preference);
+        }
+        for (int i = sorted.Count; i < rows.Count; i++)
+        {
+            rows[i].Visible = false;
+            rows[i].Crawler = null;
+        }
+        empty.GetParent<Control>().Visible = empty.Visible = sorted.Count == 0;
+        scroll.Visible = sorted.Count > 0;
+        // As tall as its rows, up to MaxRows (then it scrolls).
+        float rowHeight = rows.Count > 0 ? rows[0].GetCombinedMinimumSize().Y : 0;
+        scroll.CustomMinimumSize = new Vector2(0, rowHeight * Math.Min(sorted.Count, MaxRows));
+        // The hovered row's crawler may have changed places: the ring follows the row under the pointer.
+        if (hovered != null) Hovered?.Invoke(hovered.Visible ? hovered.Crawler : null);
+        Paint();
+    }
+
+    // Shown or hidden (it forgets its hover when hidden).
+    public void SetShown(bool shown)
+    {
+        if (Visible == shown) return;
+        Visible = shown;
+        refreshTimer = 0;
+        if (!shown && hovered != null) Hover(null);
+    }
+}

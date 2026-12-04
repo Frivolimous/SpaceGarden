@@ -45,11 +45,13 @@ public partial class Card : PanelContainer
     // The waits counted down live under a minute (Countdown): the next upgrade's, and the Hub's next point's.
     readonly Countdown nextCountdown = new(), hubCountdown = new();
 
-    // What it shows: a part, or the garden (null) while ShowsGarden, or the motes' paths while ShowsMotes.
+    // What it shows: a part, a crawler (step 7c), or the garden (null) while ShowsGarden, or the motes' paths while
+    // ShowsMotes.
     public PlantNode? Part { get; private set; }
+    public Crawler? Crawler { get; private set; }
     public bool ShowsGarden { get; private set; }
     public bool ShowsMotes { get; private set; }
-    public bool IsOpen => Part != null || ShowsGarden || ShowsMotes;
+    public bool IsOpen => Part != null || Crawler != null || ShowsGarden || ShowsMotes;
 
     // Headless: no heading (inside a window that has its title: the Mote paths window).
     readonly bool headless;
@@ -149,10 +151,14 @@ public partial class Card : PanelContainer
     // The Mote paths card (Jeremy, Dec 4): the rows of the Mote paths window (MotePathsWindow) while that view is on.
     public void ShowMotes() => Open(null, false, motes: true);
 
-    void Open(PlantNode? part, bool garden, bool motes = false)
+    // A crawler's card (step 7c: the old tooltip).
+    public void ShowCrawler(Crawler crawler) => Open(null, false, crawler: crawler);
+
+    void Open(PlantNode? part, bool garden, bool motes = false, Crawler? crawler = null)
     {
         bool wasOpen = IsOpen;
         Part = part;
+        Crawler = crawler;
         ShowsGarden = garden;
         ShowsMotes = motes;
         viewsRow.Visible = garden;
@@ -165,6 +171,7 @@ public partial class Card : PanelContainer
     {
         if (!IsOpen) return;
         Part = null;
+        Crawler = null;
         ShowsGarden = false;
         ShowsMotes = false;
         if (!covered) Appear(false);
@@ -218,8 +225,9 @@ public partial class Card : PanelContainer
         refreshTimer = RefreshSeconds;
         int used = 0;
         if (Part is { } node) ShowNode(node, garden, growthSpeed, ref used);
+        else if (Crawler is { } crawler) ShowCrawlerLines(crawler, ref used);
         else if (ShowsMotes) ShowMoteLines(MotePaths.Of(garden), growthSpeed, ref used);
-        else ShowGardenLines(GardenStats.Of(garden), growthSpeed, ref used);
+        else ShowGardenLines(GardenStats.Of(garden), garden, growthSpeed, ref used);
         for (int i = used; i < rows.Count; i++) rows[i].Visible = false;
     }
 
@@ -292,6 +300,14 @@ public partial class Card : PanelContainer
         // On the core: an evolution whose seedling was pruned before it bloomed, which the next one planted takes up.
         if (node == garden.Core && garden.Waiting.FirstOrDefault() is { } waiting)
             Row(ref used, "Next seedling", waiting.Name);
+        // A Home (step 7c): the crawlers at it now (standing on it or looping round it), and its Berries, the ripe ones
+        // (more than 60% full: what a crawler can take) in brackets.
+        if (spec.Kind == NodeKind.Home)
+        {
+            Row(ref used, "Crawlers here", UiStyle.Num(garden.Colony.Crawlers.Count(c => c.At == node && c.Next == null)));
+            int berries = node.Fruits.Count(f => f.Spec.Kind == NodeKind.Berries);
+            Row(ref used, "Berries (ripe)", $"{UiStyle.Num(berries)} ({UiStyle.Num(node.Fruits.Count(Colony.Ripe))})");
+        }
         if (stats.Forming is { } kind)
         {
             var forming = NodeSpecs.All[kind];
@@ -309,7 +325,7 @@ public partial class Card : PanelContainer
         else formingFrame.Visible = formingShown = false;
     }
 
-    void ShowGardenLines(GardenStats stats, double speed, ref int used)
+    void ShowGardenLines(GardenStats stats, Garden garden, double speed, ref int used)
     {
         heading.Text = "Garden";
         buffed.Visible = buffTime.Visible = moonlit.Visible = false;
@@ -353,7 +369,42 @@ public partial class Card : PanelContainer
             Row(ref used, "Wildflowers", (UiStyle.Num(stats.WildFlowers), RoomInk(stats.WildFlowers, caps.WildFlowers)),
                 (Of(caps.WildFlowers), Ink));
         Row(ref used, "Groves, labs", $"{UiStyle.Num(stats.Groves)}, {UiStyle.Num(stats.Labs)}");
+        // The crawlers alive (step 7c), once there are any or a Home stands.
+        int crawlers = garden.Colony.Crawlers.Count;
+        if (crawlers > 0 || garden.Nodes.Any(n => n.Spec.Kind == NodeKind.Home)) Row(ref used, "Crawlers", UiStyle.Num(crawlers));
+        // The Crawlers view's switch shows once a crawler lives (and while it's on, to switch it off).
+        views?.Offer(HeatView.Crawlers, crawlers > 0 || View == HeatView.Crawlers);
     }
+
+    // A crawler's card (step 7c; DESIGN.md, Crawlers: the old tooltip): its name in its preference's colour, its health
+    // as a percentage in the health gradient, its Move (speed × 1000, the old units), its action in its command's
+    // colour ("Frustrated by X" with a cause), and "Loves to X" in the preference's colour.
+    void ShowCrawlerLines(Crawler crawler, ref int used)
+    {
+        heading.Text = CrawlerName(crawler.Type.Kind);
+        heading.LabelSettings.FontColor = CommandInk(crawler.Preference);
+        buffed.Visible = buffTime.Visible = moonlit.Visible = false;
+        if (crawler.Dead)
+        {
+            Note(ref used, crawler.Cause == DeathCause.Pruned ? "Died with the part it stood on" : "Died");
+            return;
+        }
+        Row(ref used, "Health", (HealthText(crawler.Health), HealthInk(crawler.Health)));
+        Row(ref used, "Move", UiStyle.Num(crawler.Move));
+        Row(ref used, "Action", (CommandLook.Action(crawler), CommandInk(crawler.Command)));
+        Row(ref used, "Loves to", (CommandLook.Name(crawler.Preference), CommandInk(crawler.Preference)));
+    }
+
+    public static string CrawlerName(CrawlerKind kind) => kind.ToString();
+
+    // A command's colour as text (ui-style.md 2.3: the UI uses a hue's ink, never the raw hue).
+    public static Color CommandInk(CommandKind kind) => UiStyle.KindInk(GardenView.Rgb(CommandLook.Rgb(kind)));
+
+    // Health as the old tooltip showed it: a whole percentage, rounded down.
+    public static string HealthText(double health) => $"{Math.Floor(Math.Max(0, health) * 100):0}%";
+
+    // The old health gradient, red at empty to white at full (here the UI's Danger to Text).
+    public static Color HealthInk(double health) => UiStyle.Danger.Lerp(Ink, (float)Math.Clamp(health, 0, 1));
 
     // The Mote paths card (Jeremy, Dec 4, from the beta: what the garden makes against what gets where it's used): a
     // group a kind of mote, genes, growth and buffs, each shown once the garden sends it. Made a minute; used (an

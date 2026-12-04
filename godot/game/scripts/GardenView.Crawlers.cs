@@ -1,0 +1,329 @@
+using Godot;
+
+namespace SpaceGarden;
+
+// The crawlers on screen (step 7c; DESIGN.md, Crawlers > Display), after the old game's CrawlerView: a small round
+// body, tinted over 500 ms to the colour of what it's doing (CommandLook), walking the stems and looping about the
+// parts, a grabbed fruit pulled along behind it (the old fruitSpeed, 0.95 a tick) and shrinking as it's eaten. A dying
+// crawler darkens and fades over a second. While the Crawlers view is on each has the old soft yellow halo; the one
+// hovered in the list or under the pointer, and the selected one, are ringed.
+//
+// The rules run in the economy's steps (0.375 s), so the bodies are drawn a step behind: the colony tells the view
+// each time a pose changes within a step (Colony.Moved, with its exact time), and the view eases between those
+// keyframes, along a link as it walks, out and back on an idle loop, still while it stands. Positions come from the
+// parts' own (blended) positions each frame, so the crawlers ride the plant as it sways and grows.
+//
+// It's one layer of instanced batches like the rest (see Batch): halos, bodies and carried fruit, a draw call each.
+public partial class GardenView
+{
+    // The old sprite: a circle of radius 4 (5 for the Chieftain); the halo a circle of radius 10, 50% yellow.
+    const float BodyRadius = 4, HaloRadius = 10;
+    static readonly Color HaloTint = new(1, 1, 0, 0.5f);
+    const float TintSeconds = 0.5f, DieSeconds = 1, DropSeconds = 1;
+    // The old fruitSpeed: each tick (1/60 s) a carried fruit keeps this share of its distance from the crawler.
+    const float FruitSpeed = 0.95f;
+    // A newborn starts orange, as the old sprite did, and tints to its first command.
+    static readonly Color BornTint = Rgb(0xE07000);
+
+    // Crawlers: the view switched on (halos). Hovered and Selected: ringed.
+    public bool CrawlerHalos => Heat == HeatView.Crawlers;
+    public Crawler? HoveredCrawler, SelectedCrawler;
+
+    readonly Node2D crawlerLayer = new();
+    readonly Batch crawlerHalos = new(), crawlerBodies = new();
+    readonly Dictionary<Shape, Batch> carried = new();
+    readonly Dictionary<Crawler, Body> bodies = new();
+    readonly List<Body> dying = new();
+    readonly List<Loose> loose = new(); // fruit let go: dropped (fading) or eaten (gone already)
+    double crawlerNow; // the colony time drawn now (a step behind its clock)
+    float ringAlpha;
+
+    // A pose as the rules left it at a moment: where it stood (or how far along which link), the phase it was in and
+    // how far through, what it was doing and carrying.
+    struct Key
+    {
+        public double T;
+        public PlantNode At;
+        public PlantNode? Next;
+        public float Progress;
+        public PhaseKind? Kind;
+        public double Elapsed, Seconds;
+        public float Reach, Angle;
+        public CommandKind Command;
+        public PlantNode? Carrying;
+    }
+
+    sealed class Body
+    {
+        public required Crawler Crawler;
+        public readonly List<Key> Keys = new();
+        public Vector2 At;
+        public bool Placed;
+        public Color Tint = BornTint, From = BornTint, To = BornTint;
+        public float TintAge = TintSeconds;
+        public CommandKind Command;
+        public PlantNode? Fruit;
+        public Vector2 FruitAt;
+        public float FruitScale = 1;
+        public float Dead; // seconds since it died
+    }
+
+    struct Loose
+    {
+        public PlantNode Fruit;
+        public Vector2 At;
+        public float Scale, Age;
+    }
+
+    void SetUpCrawlers()
+    {
+        crawlerLayer.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
+        crawlerLayer.Draw += DrawCrawlers;
+        garden.Colony.Moved = OnCrawlerMoved;
+    }
+
+    // The colony's keyframe: kept until the drawing has passed it. A catch-up (coarse steps) keeps none: its walks jump
+    // whole, and nothing is drawn meanwhile.
+    void OnCrawlerMoved(Crawler c, double time)
+    {
+        if (!bodies.TryGetValue(c, out var body)) bodies[c] = body = new Body { Crawler = c, Command = c.Command };
+        if (garden.Colony.Coarse)
+        {
+            body.Keys.Clear();
+            return;
+        }
+        var phase = c.Phase;
+        body.Keys.Add(new Key
+        {
+            T = time, At = c.At, Next = phase?.Kind == PhaseKind.Walk ? c.Next : null, Progress = c.Progress,
+            Kind = phase?.Kind, Elapsed = phase == null ? 0 : phase.Seconds - phase.Left, Seconds = phase?.Seconds ?? 0,
+            Reach = phase?.Reach ?? 0, Angle = phase?.Angle ?? 0, Command = c.Command, Carrying = c.Carrying,
+        });
+        // (Never more than a few steps' worth: the drawing trims them as it passes, but nothing is drawn while hidden.)
+        if (body.Keys.Count > 4 && body.Keys[1].T < time - 4 * Tuning.EconomyStepSeconds) body.Keys.RemoveRange(0, body.Keys.Count - 4);
+    }
+
+    // Each frame: every body's pose at the drawn time, its tint, its fruit; the dead fading.
+    void FollowCrawlers(float dt)
+    {
+        var colony = garden.Colony;
+        crawlerNow = colony.Time + garden.EconomyClock - Tuning.EconomyStepSeconds;
+        ringAlpha = Mathf.MoveToward(ringAlpha, HoveredCrawler != null || SelectedCrawler != null ? 1 : 0, dt * 6);
+        // The dead leave the colony: they fade where they were last drawn.
+        foreach (var (crawler, body) in bodies)
+            if (crawler.Dead || !colony.Crawlers.Contains(crawler)) dying.Add(body);
+        foreach (var body in dying)
+        {
+            if (!bodies.Remove(body.Crawler)) continue;
+            if (!body.Placed) continue;
+            if (body.Fruit != null) Let(body, dropped: true);
+            body.Dead = 0;
+            body.From = body.Tint;
+            body.Keys.Clear();
+            dyingNow.Add(body);
+        }
+        dying.Clear();
+        foreach (var crawler in colony.Crawlers)
+        {
+            if (!bodies.TryGetValue(crawler, out var body))
+                bodies[crawler] = body = new Body { Crawler = crawler, Command = crawler.Command };
+            Follow(body, dt);
+        }
+        for (int i = dyingNow.Count - 1; i >= 0; i--)
+            if ((dyingNow[i].Dead += dt) >= DieSeconds) dyingNow.RemoveAt(i);
+        for (int i = loose.Count - 1; i >= 0; i--)
+        {
+            var l = loose[i];
+            l.Age += dt;
+            if (l.Age >= DropSeconds || l.Scale <= 0.01f) loose.RemoveAt(i);
+            else loose[i] = l;
+        }
+    }
+
+    readonly List<Body> dyingNow = new();
+
+    void Follow(Body body, float dt)
+    {
+        var keys = body.Keys;
+        var c = body.Crawler;
+        Vector2 at;
+        CommandKind command;
+        PlantNode? carrying;
+        float eaten = 0; // how far through eating the fruit it carries (0: not eating)
+        if (keys.Count == 0)
+        {
+            at = At(c.At); // (newborn, or just loaded or caught up: where it stands)
+            command = c.Command;
+            carrying = c.Carrying;
+        }
+        else
+        {
+            // The last keyframe at or before the drawn time (the first, if the drawing hasn't reached it).
+            int i = keys.Count - 1;
+            while (i > 0 && keys[i].T > crawlerNow) i--;
+            if (i > 0) keys.RemoveRange(0, i);
+            var k = keys[0];
+            double since = Math.Max(0, crawlerNow - k.T);
+            command = k.Command;
+            carrying = k.Carrying;
+            if (k.Kind == PhaseKind.Loop) at = LoopAt(k, Math.Min(k.Seconds, k.Elapsed + since));
+            else if (k.Kind == PhaseKind.Walk && k.Next != null && keys.Count > 1)
+            {
+                var n = keys[1];
+                float f = n.T > k.T ? (float)Math.Clamp(since / (n.T - k.T), 0, 1) : 1;
+                at = KeyAt(k).Lerp(KeyAt(n), f);
+            }
+            else at = KeyAt(k);
+            // The meal (the old deliverFruit: the fruit shrinks to nothing over 500 ms, Back.In).
+            if (k.Kind == PhaseKind.Stand && k.Command == CommandKind.Eat && k.Carrying != null
+                && Math.Abs(k.Seconds - Tuning.CrawlerEatSeconds) < 1e-6)
+                eaten = (float)Math.Clamp((k.Elapsed + since) / k.Seconds, 0, 1);
+        }
+        // Frustrated: a small tremble on top of its quick loops (the old jitter), so it reads as upset, not busy.
+        if (command == CommandKind.Frustrated)
+            at += new Vector2((float)GD.RandRange(-0.8, 0.8), (float)GD.RandRange(-0.8, 0.8));
+        body.At = at;
+        body.Placed = true;
+
+        // The tint follows the command over 500 ms (the old colorTo).
+        var target = Rgb(CommandLook.Rgb(command));
+        if (target != body.To)
+        {
+            body.From = body.Tint;
+            body.To = target;
+            body.TintAge = 0;
+        }
+        body.TintAge = Mathf.Min(TintSeconds, body.TintAge + dt);
+        body.Tint = body.From.Lerp(body.To, body.TintAge / TintSeconds);
+        body.Command = command;
+
+        // A fruit grabbed: it's pulled along from where it hung; let go: eaten, or dropped (frustrated) and fading.
+        if (carrying != body.Fruit)
+        {
+            if (body.Fruit != null) Let(body, dropped: command == CommandKind.Frustrated);
+            body.Fruit = carrying;
+            if (carrying != null)
+            {
+                body.FruitAt = V(carrying.Position);
+                body.FruitScale = 1;
+            }
+        }
+        if (body.Fruit != null)
+        {
+            body.FruitAt = at + (body.FruitAt - at) * Mathf.Pow(FruitSpeed, dt * Tuning.TicksPerSecond);
+            body.FruitScale = eaten > 0 ? 1 - BackIn(eaten) : 1;
+        }
+    }
+
+    // A fruit let go: dropped, it fades where it is (the old destroyFruit); eaten, it's already gone.
+    void Let(Body body, bool dropped)
+    {
+        if (dropped && body.Fruit != null) loose.Add(new Loose { Fruit = body.Fruit, At = body.FruitAt, Scale = body.FruitScale });
+        body.Fruit = null;
+    }
+
+    static float BackIn(float t)
+    {
+        const float s = 1.70158f;
+        return t * t * ((s + 1) * t - s);
+    }
+
+    // Where a keyframe's pose is now (the parts have moved since): on its part, part way along its link, or out on a loop.
+    Vector2 KeyAt(in Key k)
+    {
+        if (k.Kind == PhaseKind.Walk && k.Next != null) return At(k.At).Lerp(At(k.Next), k.Progress);
+        if (k.Kind == PhaseKind.Loop) return LoopAt(k, k.Elapsed);
+        return At(k.At);
+    }
+
+    // An idle loop (the old updateIdle): straight out from the part's centre to Reach of its radius, at its heading, and
+    // back, at an even pace.
+    Vector2 LoopAt(in Key k, double elapsed)
+    {
+        float u = k.Seconds > 0 ? (float)(elapsed / k.Seconds) : 1;
+        float out_ = k.Reach * (1 - Mathf.Abs(2 * u - 1));
+        return At(k.At) + Vector2.FromAngle(k.Angle) * out_ * k.At.Spec.Radius;
+    }
+
+    void DrawCrawlers()
+    {
+        crawlerHalos.Begin();
+        crawlerBodies.Begin();
+        foreach (var batch in carried.Values) batch.Begin();
+        float alpha = Ghosted ? GhostAlpha : 1;
+        foreach (var l in loose)
+            AddCarried(l.Fruit, l.At, l.Scale, alpha * (1 - BackIn(Mathf.Clamp(l.Age / DropSeconds, 0, 1))));
+        foreach (var body in bodies.Values)
+        {
+            if (!body.Placed) continue;
+            if (CrawlerHalos) crawlerHalos.AddRound(body.At, HaloRadius * 2 / 0.9f, HaloTint);
+            if (body.Fruit != null) AddCarried(body.Fruit, body.FruitAt, body.FruitScale, alpha);
+            AddBody(body.At, body.Tint, alpha, body.Crawler.Type.Kind);
+        }
+        foreach (var body in dyingNow)
+        {
+            // (The old animateDie: to black, and out, over a second.)
+            float t = Mathf.Clamp(body.Dead / DieSeconds, 0, 1);
+            AddBody(body.At, body.From.Lerp(Colors.Black, t), alpha * (1 - t), body.Crawler.Type.Kind);
+        }
+        crawlerHalos.Draw(crawlerLayer, Textures.Disc);
+        foreach (var (shape, batch) in carried) batch.Draw(crawlerLayer, Textures.Shape(shape));
+        crawlerBodies.Draw(crawlerLayer, Textures.Shape(Shape.Circle));
+        DrawCrawlerRing(HoveredCrawler);
+        if (SelectedCrawler != HoveredCrawler) DrawCrawlerRing(SelectedCrawler);
+    }
+
+    // A body: its dark edge (so it reads over a light window too), the tinted body, and a small glint, up and to the
+    // left, so it reads as a creature rather than another dot of a mote.
+    void AddBody(Vector2 at, Color tint, float alpha, CrawlerKind kind)
+    {
+        float r = kind == CrawlerKind.Chieftain ? BodyRadius + 1 : BodyRadius;
+        crawlerBodies.AddRound(at, Textures.ShapeDiameter(r + EdgeWidth), Edge with { A = Edge.A * alpha });
+        crawlerBodies.AddRound(at, Textures.ShapeDiameter(r), tint.Lightened(0.15f) with { A = alpha });
+        crawlerBodies.AddRound(at + new Vector2(-0.35f, -0.35f) * r, Textures.ShapeDiameter(r * 0.35f),
+            new Color(1, 1, 1, 0.55f * alpha));
+    }
+
+    // A carried fruit, drawn as a full one hangs on the plant (its edge, outline and fill), at this share of its size.
+    void AddCarried(PlantNode fruit, Vector2 at, float scale, float alpha)
+    {
+        float size = fruit.Spec.Radius * scale;
+        if (size < 0.2f || alpha <= 0) return;
+        if (!carried.TryGetValue(fruit.Spec.Shape, out var batch)) carried[fruit.Spec.Shape] = batch = new Batch();
+        var colour = ColourOf(fruit.Spec);
+        batch.AddRound(at, Textures.ShapeDiameter(size + EdgeWidth), Edge with { A = Edge.A * alpha });
+        batch.AddRound(at, Textures.ShapeDiameter(size), Shade(colour, OutlineDim + OutlineLit) with { A = alpha });
+        batch.AddRound(at, Textures.ShapeDiameter(Mathf.Max(0.1f, size - OutlineWidth(fruit.Spec.Radius))),
+            Shade(colour, FillDim + FillLit) with { A = alpha });
+    }
+
+    // The hover and selection ring, as a part's (the text's white on a soft dark edge).
+    void DrawCrawlerRing(Crawler? crawler)
+    {
+        if (crawler == null || ringAlpha <= 0 || !bodies.TryGetValue(crawler, out var body) || !body.Placed) return;
+        float r = BodyRadius + 4 + 2 * (1 - ringAlpha);
+        crawlerLayer.DrawArc(body.At, r, 0, Mathf.Tau, 32, new Color(0, 0, 0, 0.35f * ringAlpha), 3.5f, true);
+        crawlerLayer.DrawArc(body.At, r, 0, Mathf.Tau, 32, UiStyle.Text with { A = ringAlpha }, 1.5f, true);
+    }
+
+    // The crawler drawn nearest this point (garden units), within its body and this much more, or null.
+    public Crawler? CrawlerAt(System.Numerics.Vector2 point, float slop)
+    {
+        var p = V(point);
+        Crawler? best = null;
+        float bestDistance = BodyRadius + slop;
+        foreach (var body in bodies.Values)
+        {
+            if (!body.Placed || body.Crawler.Dead) continue;
+            float d = body.At.DistanceTo(p);
+            if (d > bestDistance) continue;
+            bestDistance = d;
+            best = body.Crawler;
+        }
+        return best;
+    }
+
+    // Where a crawler is drawn now (garden units), if it is.
+    public Vector2? CrawlerPosition(Crawler crawler) =>
+        bodies.TryGetValue(crawler, out var body) && body.Placed ? body.At : null;
+}
