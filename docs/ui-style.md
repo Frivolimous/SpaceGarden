@@ -315,7 +315,7 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
   (else the other); it follows the info panel and hides with it. Heading "Mote paths" in `Accent`. A group per kind
   sent (Genes, Growth, Buffs), a group gap between: `Genes | 53/min` (the rate `Gene`; Growth and Buffs `Text`),
   `Reaching | ~39/min`, then the share on a row with no label, `~73%`, fading `Danger` at 0% to `Warn` at 30% to `Text`
-  at 60% and over; then `Amplified | +0.8/min` (a plus, not a tilde: what's added) while an Amplifier adds any (never
+  at 100%; then `Amplified | +0.8/min` (a plus, not a tilde: what's added) while an Amplifier adds any (never
   for buffs). Rates per minute, estimates with their tilde. Nothing sent: one Note, "No flowers send motes yet."
 - **View switches** (Dec 3, from Build mode's bar): "Power" and "Mote paths" at the foot of the Garden card, a group
   gap (8 px) under the last row, as Quiet / Toggle-on buttons 4 px apart, left-aligned. Only on the Garden card.

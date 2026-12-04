@@ -351,8 +351,8 @@ public partial class Card : PanelContainer
 
     // The Mote paths card (Jeremy, Dec 4, from the beta: what the garden makes against what gets where it's used): a
     // group a kind of mote, genes, growth and buffs, each shown once the garden sends it. Made a minute; reaching (an
-    // estimate, its tilde); the share reaching on a row of its own, unlabelled, red at none, orange at 30%, white
-    // from 60%; and what an Amplifier adds on top, as a rate, while one adds any (never for buffs: an Amplifier sends
+    // estimate, its tilde); the share reaching on a row of its own, unlabelled, red at none, orange at 30%, white at
+    // 100%; and what an Amplifier adds on top, as a rate, while one adds any (never for buffs: an Amplifier sends
     // them further instead). Genes in their purple, as everywhere.
     void ShowMoteLines(MotePaths motes, double speed, ref int used)
     {
@@ -378,10 +378,10 @@ public partial class Card : PanelContainer
         }
     }
 
-    // The share reaching: red at none, to orange at 30%, to white at 60% and over.
+    // The share reaching: red at none, to orange at 30%, to white at 100% (Jeremy, Dec 4).
     static Color ShareInk(double share) => share < 0.3
         ? UiStyle.Danger.Lerp(UiStyle.Warn, (float)(share / 0.3))
-        : UiStyle.Warn.Lerp(Ink, (float)Math.Clamp((share - 0.3) / 0.3, 0, 1));
+        : UiStyle.Warn.Lerp(Ink, (float)Math.Clamp((share - 0.3) / 0.7, 0, 1));
 
     // A whole number as the card has always rounded it (to nearest), then formatted (thousands separators).
     static string Whole(double value) => UiStyle.Num(Math.Round(value));
