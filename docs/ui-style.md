@@ -306,9 +306,10 @@ margins 12 / 10. `UiStyle.Pill()` is the same with `RadiusPill` and margins 4 / 
   why.)
 - **Genes** on the Garden card is `Gene`. **Next** shows the offer in `Text` and its cost in `Gene` ("+1 stem,
   100"); when the balance covers the cost the whole value is `Room`.
-- **Made : used** (Dec 3, from the beta): two joined rows after `Gen : drain`, the same colon form, rates per
-  minute, the used rate an estimate with its tilde: `Genes made : used | 26/min : ~20/min` (the made rate in `Gene`,
-  as the balance) and `Growth made : used | 85/min : ~70/min` (all `Text`). No state colour.
+- **Made (lost)** (Dec 3, from the beta; Dec 4: the waste, not a used rate): two rows after `Gen : drain`, the
+  bracketed-aside form, the made rate per minute and in brackets the share lost on the way, a whole percent with its
+  tilde: `Genes made (lost) | 26/min (~23%)` (the rate in `Gene`, as the balance; the aside `Text`) and
+  `Growth made (lost) | 85/min (~18%)` (all `Text`). No state colour. Never under 0%.
 - **View switches** (Dec 3, from Build mode's bar): "Power" and "Mote paths" at the foot of the Garden card, a group
   gap (8 px) under the last row, as Quiet / Toggle-on buttons 4 px apart, left-aligned. Only on the Garden card.
 - **Countdowns:** an ETA under a minute reads in whole seconds, rounded up, and counts down live ("ETA 12s"), never

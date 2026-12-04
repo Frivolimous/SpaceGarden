@@ -20,6 +20,12 @@ public sealed record GardenStats(
 {
     public float PowerFill => PowerStore > 0 ? PowerHeld / PowerStore : 0;
 
+    // The share of what's made that's lost on the way, 0 to 1 (Jeremy, Dec 4: the readout shows the waste). Null with
+    // nothing made. Never under 0: an Amplifier's doubling can put more to use than was sent, which loses nothing.
+    public double? GenesLost => LostShare(GenesMadePerHour, GenesUsedPerHour);
+    public double? GrowthLost => LostShare(GrowthMadePerHour, GrowthUsedPerHour);
+    public static double? LostShare(double made, double used) => made > 0 ? Math.Clamp(1 - used / made, 0, 1) : null;
+
     // The garden costs more when full than it can make when full, so it can't stay full: it settles lower, its far
     // flowers lowest and working slowest. (Production and upkeep now both follow the fills, so they always meet.)
     public bool Overloaded => FullUpkeep > FullProduction;

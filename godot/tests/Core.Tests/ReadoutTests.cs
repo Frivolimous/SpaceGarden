@@ -19,6 +19,18 @@ public class ReadoutTests
         foreach (var n in garden.Nodes) n.Power = n.Store;
     }
 
+    // The readout shows the waste (Dec 4): the share of what's made that never gets used, never under nothing.
+    [Theory]
+    [InlineData(100, 75, 0.25)]
+    [InlineData(100, 100, 0.0)]
+    [InlineData(100, 130, 0.0)]
+    [InlineData(100, 0, 1.0)]
+    public void TheShareLostIsWhatIsMadeButNotUsed(double made, double used, double lost) =>
+        Assert.Equal(lost, GardenStats.LostShare(made, used)!.Value, 6);
+
+    [Fact]
+    public void NothingMadeLosesNoShare() => Assert.Null(GardenStats.LostShare(0, 0));
+
     // ==== GENES MADE AND USED ==== \\
 
     // Made is every lab's genes as they leave; used, those that find the core: a lab on the core loses none.
