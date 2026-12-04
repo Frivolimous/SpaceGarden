@@ -822,7 +822,7 @@ Each step should leave the game playable. The garden alone, before crawlers, sho
 | 4 | Information and tracking (done) | Lifetime totals and four time series with tiered history (save v8), a debug-only export, the Almanac as a journal of moments, a "while you were away" note, power visuals at the top of the range, a light balance pass. See Step 4 below |
 | 5 | Progression (done, closed Nov 14) | 5a (done): prep work (the passive growth rename in the game's text, gene spending and save v9 groundwork). 5b (done): three gene-spending upgrade tracks (stems, generators, core) behind the core menu's Expansions slot, shaping tools from garden size. 5c (done): seedlings and evolutions, and the Almanac's evolutions list. 5d (done, built before 5c): wildflowers (wild growth, 15 kinds, one limit), the Codex, their journal moments and away-note lines. The Hub, the Codex, journal and away-note additions, save v9. Tuned through Jeremy's two personal playtests (ended Nov 3 and Nov 8) and the balance pass after them; then a UI visual pass (Nov 12–13, `docs/ui-style.md`) and a text size setting. An outside playtest (`playtest-3`) was cancelled on Nov 14; outside testing moves to step 6's beta. See Step 5 below |
 | 6 | itch.io beta → go/no-go (done, closed Dec 4) | A closed beta of the garden-only game on itch.io, in three parts: 6a preparing the game, 6b preparing the build, 6c deploying it. Closed by Jeremy on Dec 4 after the testers' fixes (tutorial, Almanac, readouts); the beta watch-list was judged fine. Steam, achievements and the overlay test stay for later. See Step 6 below |
-| 7 | Crawlers (design in progress, from Dec 4) | A 1:1 port of the old game's crawlers, with Home Node from the core track, wisdom and a skill map for jobs, and a Crawlers view. Design first (Jeremy, with a chat agent), then build. See Crawlers |
+| 7 | Crawlers (in progress, from Dec 4) | A 1:1 port of the old game's crawlers, with Home Node from the core track, wisdom and a skill map for jobs, and a Crawlers view. Built in phases 7a to 7g. See Crawlers and Step 7 below |
 | 8+ | Later | Everything after crawlers |
 
 **Idle CPU before the public beta (step 6):** done Nov 15 (see Performance budget, Per state).
@@ -969,6 +969,20 @@ Step 6 started Nov 14 with Step 5 closed. It is a **closed beta on itch.io**, fo
 - **On hold (Dec 3)**, Jeremy: hover tooltips (power % on hover, descriptions on hover), and a shortcut to the Almanac from the panels. The rest of that round's feedback was scrapped.
 
 **After a go** (moved out of step 6): Steam distribution (Playtest or a store page, free or paid); Steam achievements, the overlay toast over the transparent window, and the path without Steam; the game's final name and the store art.
+
+### Step 7: crawlers (phases, Dec 4)
+
+The rules are in Crawlers; this is the build order (Jeremy, Dec 4). Food supply is settled early and headless, since every later number depends on it. Each phase leaves the game playable.
+
+| Phase | Contents | Playable result |
+| --- | --- | --- |
+| 7a Groundwork | The fruit renames (berry to **Watts** first, then wood to **Berries**) in code, the Almanac's fruit card and the Codex; the **Home** flower kind (`NodeSpecs`, a bud button, upkeep, no cap, the core track's Home Node step, a Codex entry); the save fields | Homes grow and bear Berries; no crawlers yet |
+| 7b Crawler core (headless) | In `src/Core`: the crawler model and health, BFS pathfinding, claiming, spawning when a Home is built, pruning kills; base commands Wander, Idle, Eat, Frustrated, Starving. `PacingTests` extended to settle food supply and the lifespan clock. **Gate:** a stable garden feeds its crawlers with margin. The coarse catch-up, checked against the fine sim (here, not later: once crawlers exist, closing the game would kill them) | Crawlers live and die correctly in tests and survive a 72-hour catch-up |
+| 7c Crawlers on screen | Bodies walking links, command tint, carried fruit; the Crawlers view (halos, live list), the crawler card, the Home card, the Garden card's count; the performance check against the idle CPU targets (what moves and draws in Ambient and hidden). Then a short personal playtest | First playable crawler build |
+| 7d Wisdom and the skill map | Wisdom earning; the 41-node map panel (prototyped first, in parallel with 7a: legibility at widget size is the risk); buying along edges; the alert; journal lines; the hub's four jobs (Research, Power, Tend, Breed), then Ponder, Dance, Wisdom+, Idle to Ponder, and the stat boosts | The crawler progression loop |
+| 7e Shaman and Chieftain | The Shaman with Bless, Buff, Execute (Flag button, seek and execute); the Chieftain with Chief Speed, Chief Health, Extra Chief; Extra Shaman; Tend Refresh | The full skill map |
+| 7f Records | Away note lines, tracking and export columns, Codex entries (Crawler, Chieftain, Shaman), journal moments; the save version settled (v10 or optional fields on v9) | Crawlers fully part of the records |
+| 7g Home Hub path, wild variants, tuning | **Design first** (Jeremy, with a chat agent, alongside 7b–7e): the Home's Hub path and any Home wildflower variants. Then a sim tuning pass (ratios, the map's cost c) and a personal playtest | Step 7 closes |
 
 ## Parked ideas
 
