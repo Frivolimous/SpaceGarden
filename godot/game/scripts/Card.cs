@@ -350,8 +350,8 @@ public partial class Card : PanelContainer
     }
 
     // The Mote paths card (Jeremy, Dec 4, from the beta: what the garden makes against what gets where it's used): a
-    // group a kind of mote, genes, growth and buffs, each shown once the garden sends it. Made a minute; reaching (an
-    // estimate, its tilde); the share reaching on a row of its own, unlabelled, red at none, orange at 30%, white at
+    // group a kind of mote, genes, growth and buffs, each shown once the garden sends it. Made a minute; used (an
+    // estimate, its tilde); the share used on a row of its own, unlabelled, red at none, orange at 30%, white at
     // 100%; and what an Amplifier adds on top, as a rate, while one adds any (never for buffs: an Amplifier sends
     // them further instead). Genes in their purple, as everywhere.
     void ShowMoteLines(MotePaths motes, double speed, ref int used)
@@ -371,14 +371,14 @@ public partial class Card : PanelContainer
             if (any) Gap(ref used);
             any = true;
             Row(ref used, name, (PerMinute(flow.Made, speed), ink));
-            Row(ref used, "Reaching", $"~{PerMinute(flow.Reaching, speed)}");
+            Row(ref used, "Used", $"~{PerMinute(flow.Used, speed)}");
             double share = flow.Share ?? 0;
             Row(ref used, "", ($"~{Math.Round(share * 100)}%", ShareInk(share)));
             if (flow.Amplified * speed / 60 >= 0.05) Row(ref used, "Amplified", $"+{PerMinute(flow.Amplified, speed)}");
         }
     }
 
-    // The share reaching: red at none, to orange at 30%, to white at 100% (Jeremy, Dec 4).
+    // The share used: red at none, to orange at 30%, to white at 100% (Jeremy, Dec 4).
     static Color ShareInk(double share) => share < 0.3
         ? UiStyle.Danger.Lerp(UiStyle.Warn, (float)(share / 0.3))
         : UiStyle.Warn.Lerp(Ink, (float)Math.Clamp((share - 0.3) / 0.7, 0, 1));

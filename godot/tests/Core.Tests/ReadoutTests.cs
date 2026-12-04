@@ -31,7 +31,7 @@ public class ReadoutTests
         var genes = MotePaths.Of(garden).Genes;
         Assert.True(genes.Made > 0);
         Assert.Equal(Garden.BlobsPerHour(lab) * Tuning.BlobGenes, genes.Made, 9);
-        Assert.Equal(genes.Made, genes.Reaching, 9);
+        Assert.Equal(genes.Made, genes.Used, 9);
         Assert.Equal(1, genes.Share!.Value, 9);
         Assert.Equal(0, genes.Amplified, 9);
     }
@@ -51,7 +51,7 @@ public class ReadoutTests
         Fill(garden);
         var genes = MotePaths.Of(garden).Genes;
         Assert.Equal((Garden.BlobsPerHour(lab) + Garden.BlobsPerHour(other)) * Tuning.BlobGenes, genes.Made, 6);
-        Assert.Equal(GardenStats.Of(garden).GenesPerHour, genes.Reaching, 9);
+        Assert.Equal(GardenStats.Of(garden).GenesPerHour, genes.Used, 9);
         Assert.InRange(genes.Share!.Value, 0.1, 0.99);
     }
 
@@ -68,8 +68,8 @@ public class ReadoutTests
         Fill(garden);
         var genes = MotePaths.Of(garden).Genes;
         Assert.True(genes.Amplified > 0);
-        Assert.True(genes.Reaching < genes.Made);
-        Assert.Equal(GardenStats.Of(garden).GenesPerHour, genes.Reaching + genes.Amplified, 9);
+        Assert.True(genes.Used < genes.Made);
+        Assert.Equal(GardenStats.Of(garden).GenesPerHour, genes.Used + genes.Amplified, 9);
     }
 
     // No labs, no genes either way, and no share.
@@ -80,7 +80,7 @@ public class ReadoutTests
         Add(garden, garden.Core, NodeKind.Stem);
         var genes = MotePaths.Of(garden).Genes;
         Assert.Equal(0, genes.Made);
-        Assert.Equal(0, genes.Reaching);
+        Assert.Equal(0, genes.Used);
         Assert.Null(genes.Share);
     }
 
@@ -98,7 +98,7 @@ public class ReadoutTests
         Assert.Equal(1, MotePaths.GrowthTaken(garden, grove), 9);
         var growth = MotePaths.Of(garden).Growth;
         Assert.Equal(Garden.BlobsPerHour(grove), growth.Made, 6);
-        Assert.Equal(growth.Made, growth.Reaching, 6);
+        Assert.Equal(growth.Made, growth.Used, 6);
     }
 
     // Nowhere to put growth (no passive buds, every part's fruit full, nothing forming): it all fades.
@@ -115,7 +115,7 @@ public class ReadoutTests
         Assert.Equal(0, MotePaths.GrowthTaken(garden, grove), 12);
         var growth = MotePaths.Of(garden).Growth;
         Assert.True(growth.Made > 0);
-        Assert.Equal(0, growth.Reaching, 12);
+        Assert.Equal(0, growth.Used, 12);
         Assert.Equal(0, growth.Share!.Value, 12);
     }
 
@@ -146,7 +146,7 @@ public class ReadoutTests
         Assert.Equal(taken, found / (double)walks, 0.012);
         // (No Amplifier: what's taken is all reaching.)
         var growth = MotePaths.Of(garden).Growth;
-        Assert.Equal(growth.Made * taken, growth.Reaching, 6);
+        Assert.Equal(growth.Made * taken, growth.Used, 6);
         Assert.Equal(0, growth.Amplified, 9);
     }
 
@@ -163,11 +163,11 @@ public class ReadoutTests
         var buffs = MotePaths.Of(garden).Buffs;
         Assert.True(buffs.Made > 0);
         Assert.Equal(Garden.BlobsPerHour(buffer), buffs.Made, 6);
-        Assert.Equal(buffs.Made, buffs.Reaching, 9);
+        Assert.Equal(buffs.Made, buffs.Used, 9);
         Assert.Equal(0, buffs.Amplified);
 
         garden.Core.Buff = 100;
-        Assert.Equal(0, MotePaths.Of(garden).Buffs.Reaching, 12);
+        Assert.Equal(0, MotePaths.Of(garden).Buffs.Used, 12);
     }
 
     // ==== COUNTDOWN ==== \\

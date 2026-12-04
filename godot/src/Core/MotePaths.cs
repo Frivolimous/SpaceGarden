@@ -1,13 +1,13 @@
 namespace SpaceGarden.Core;
 
 // One kind of mote, the garden over, per growth hour, on average, now (Jeremy, Dec 4: the Mote paths card).
-// Made: what leaves the flowers. Reaching: what gets where it's used (genes: the core, or a Hub that catches them;
+// Made: what leaves the flowers. Used: what gets where it's used (genes: the core, or a Hub that catches them;
 // growth: a part that takes it in; a buff: a part it buffs), counted as it left, before any Amplifier. Amplified: what
 // an Amplifier adds on top of what reaches (its doubling, or tripling); none for buffs, which an Amplifier sends
-// further instead. Share: reaching against made (null with nothing made).
-public readonly record struct MoteFlow(double Made, double Reaching, double Amplified)
+// further instead. Share: used against made (null with nothing made).
+public readonly record struct MoteFlow(double Made, double Used, double Amplified)
 {
-    public double? Share => Made > 0 ? Reaching / Made : null;
+    public double? Share => Made > 0 ? Used / Made : null;
 }
 
 // What the Mote paths card shows (DESIGN.md, Information display): genes and growth in their own units (genes; basic
@@ -35,7 +35,7 @@ public sealed record MotePaths(MoteFlow Genes, MoteFlow Growth, MoteFlow Buffs)
                     var worth = GardenStats.GeneWorth(garden, n);
                     if (!hubCatches) hub = worth.Hub = 0;
                     // (With the labs' Hub milestones, the motes that fade give the core a share too: it counts as
-                    // reaching, so Genes made, reaching and amplified add up to the gene rate and the Hub's.)
+                    // used, so Genes made, used and amplified add up to the gene rate and the Hub's.)
                     genes = Add(genes, made, made * (core + hub + worth.Faded * garden.FadedGenes),
                         made * (worth.Core + worth.Hub - core - hub));
                     break;
@@ -55,8 +55,8 @@ public sealed record MotePaths(MoteFlow Genes, MoteFlow Growth, MoteFlow Buffs)
         return new MotePaths(genes, growth, buffs);
     }
 
-    static MoteFlow Add(MoteFlow flow, double made, double reaching, double amplified) =>
-        new(flow.Made + made, flow.Reaching + reaching, flow.Amplified + Math.Max(0, amplified));
+    static MoteFlow Add(MoteFlow flow, double made, double used, double amplified) =>
+        new(flow.Made + made, flow.Used + used, flow.Amplified + Math.Max(0, amplified));
 
     // ==== GROWTH ==== \\
 
