@@ -21,7 +21,7 @@ Space Garden is a calm desktop companion with a strategy economy underneath: a s
 
 **Constraints carried from the first draft**
 
-- **Never punishing.** Absence is fine; coming back is a pleasant surprise. The only consequence of neglect is a garden running low on power (see Economy), working slower, and it never destroys anything. The one exception (step 5): a wildflower whose own life cycle ends it (Ember, Comet Bloom), never neglect; see Wildflowers.
+- **Never punishing.** Absence is fine; coming back is a pleasant surprise. The only consequence of neglect is a garden running low on power (see Economy), working slower, and it never destroys anything. The one exception (step 5): a wildflower whose own life cycle ends it (Ember, Comet Bloom), never neglect; see Wildflowers. **Softened for crawlers** (Jeremy, Dec 4): crawlers can die (starving, pruning, Execute), but a stable garden must grow enough food that its crawlers never starve, absence included; a crawler dying of neglect is a tuning failure, not a design choice. See Crawlers.
 - **Lightweight presence.** Runs all day without anyone noticing it in CPU, memory or battery. See Performance budget and its benchmarks.
 - **No progress gated on the window being open.** Time away is caught up (see Time model).
 
@@ -58,7 +58,7 @@ Unique shapes double as colour-blind support. Texture and complex shapes are hel
 
 How the wildflowers and the Hub map onto the roles:
 - **Specialist (grey/white):** Resistor, Amplifier and Buffer, plus the other passive-only wildflowers, which have no base hue. They change how blobs and neighbours behave rather than producing a resource.
-- **Creatures (blue):** none yet; crawlers bring their home node (step 7).
+- **Creatures (blue):** none yet; crawlers bring their home node (step 7). A crawler's body takes the colour of what it is doing (its command's colour), not its preference; the Home is blue (see Crawlers).
 - **Structure (green):** the Hub reads as a stem visually, drawn in its own shade of green. This is visual only: it doesn't take a stem slot or count against the stem cap.
 
 The plant must look good **without any UI chrome**. Controls appear only in Active display mode (in Ambient, only the core takes a tap, to wake the garden).
@@ -304,7 +304,7 @@ A new bud can turn into a special kind. That is **wild growth**, and the results
 
 **Numbers** (Jeremy's table, Nov 3; in `WildFlowers.cs` as data). Store, power made (+) or upkeep (−) a second, power weight, transfer a second: Amplifier 150, −12, 1.1, 20; Resistor 150, −6, 1.1, 10; Tendril 300, −6, 1.1, 60; Big Stem 250, −6, 1.1, 25; Pulsar 200, +20 (Nov 3: the table's 24 made it more than twice a generator, as it works at full output past full; Nov 4: 21 to 19, as it never dips below full while a generator slows as it fills, then 20 after the balance test), 0.9, bursts; Twin Star 200, +14 (Nov 4: was 12), 1.3 (Nov 4: was 1.1), 42; Ember 200, +36 (Nov 4: was 30), 1.3 (Nov 4: was 1), 54; Lumber Grove 300, −7, 1, 15; Seed Pod 400, −5, 1, 15; Wild Lab 300, −12, 1, 15; Lichen 150, −6, 1, 0; Buffer 150, −5 (Nov 4: was −10, to sit further from the generators), 1, 15; Comet Bloom 200, −6, 1, 15; Moonflower 400, −10, 1, 15. The basic kinds are unchanged: core 800, +24, 1.5, 44; stem 150, −3, 1.1, 30; generator 200, +12, 1.3 (Nov 4: was 1), 26; lab 200, −6, 1, 15; grove 200, −4, 1, 15; fruit 100. A blob's **value** (`NodeSpec.BlobValue`) is what it carries against a basic one: 0.2 growth or 2 genes is a value of 2. The Amplifier now doubles a blob's value instead of making a second blob (a triple with its Hub milestone).
 
-**Fruit:** every fruit gives +10% to its parent's main effect (burr, research, berry, and **wood**, which gains a crawler use later), except leaves (−25% upkeep each) and **glow**, a white fruit that grows like any other and launches buff blobs like a small Buffer (a quarter of its rate; buffs don't stack).
+**Fruit:** every fruit gives +10% to its parent's main effect (burr, research, berry, and **wood**, which gains a crawler use later; Dec 4: wood becomes the orange **Berries**, the crawlers' food, and the grove's berry is renamed **Watts**, see Crawlers), except leaves (−25% upkeep each) and **glow**, a white fruit that grows like any other and launches buff blobs like a small Buffer (a quarter of its rate; buffs don't stack).
 
 The Comet Bloom (Nov 3) pays in its first 10 minutes; an attentive player prunes it once it's dormant, for the slot, as with a fading Ember.
 
@@ -570,12 +570,119 @@ The genes reaching the core are limited by delivery (gene motes wandering to two
 
 ## Crawlers
 
-Crawlers are step 7, started Dec 4 with the design (Jeremy, with a chat agent); this section is the starting brief. When they arrive, they should feel like the garden coming alive. **They unlock from the core track** (Jeremy, Nov 8, after playtest 2): a core track step, **Home Node**, plants the crawlers' home and so unlocks them. It goes **wherever the garden plateaus**: where the paths of the Hub that fit a garden's build are bought and the track's next steps are far off, so the garden's own goals run out. In playtest 2 that was day 3.5 for Jeremy (later for a newcomer), right after the 11th step (the wildflower slot at 250,000), but the exact step waits for the Hub's repacing and step 7. Crawlers arrive as the next thing to do, keyed to the garden's progress rather than a date (the earlier assumption was around week two).
+Crawlers are step 7, started Dec 4 (Jeremy, with a chat agent). **They are a 1:1 port of the old TypeScript game's crawlers** (Jeremy, Dec 4: "the design of crawlers from the previous version was perfect"). The old code is the spec wherever this section is silent: `src/engine/Mechanics/CrawlerCommands/*`, `Parts/CrawlerModel.ts`, `data/CrawlerData.ts`, `data/NodeData.ts` (home), `GameController.ts` and `docs/ORIGINAL_SYSTEMS.md` section 10. Numbers are the old per-tick values (the old game ran 60 ticks a second); convert them to per-second data in `Tuning`. When they arrive, they should feel like the garden coming alive.
 
-- They start simple, keeping the original's traits: a home node, preferences, autonomous behaviour.
-- They eat fruit. A fruit is either a modifier on its node or food for a crawler, so eating a leaf removes the stem's bonus until it regrows.
-- No "kill" framing: the original's execution, frustration and starvation states become a gentle life cycle (creatures age, rest, and return to the soil).
-- **Later layer, not in the current design:** a crawler society with buildings, ownership, automatic pruning and consuming, and rebellions to quell. Today's crawlers should leave room for it without building it.
+**Unlock.** A core track step, **Home Node**, unlocks them (Jeremy, Nov 8, after playtest 2). It goes wherever the garden plateaus, about the 250,000 step, and the exact step waits for the Hub's repacing. It stays a gene purchase in the core track, and unlocks the Home as a new flower kind (see Homes).
+
+### What is ported unchanged
+
+- **Life.** A crawler starts at health 1 and loses 0.0002 a tick (about 83 s from full to empty). It dies at 0 or less. **The clock is to be retuned** (Jeremy, Dec 4): every crawler gets a much longer lifespan than the old 83 s, as food here comes only from growth blobs (one Berry a minute a crawler at the old rate), not from steady fruit regrowth. Tune the drain and `eatRatio` together in the sim so a stable garden feeds its crawlers with room to spare (see the pillar Never punishing); the old per-tick numbers below are the ratios to keep, not the speed. Eating a food fruit gives the fruit's power × `eatRatio` 0.0065 (a 100-power fruit: +0.65).
+- **Brain.** When a command ends, the crawler picks the command with the lowest `genPriority()` (a score plus random jitter) and starts it. Its body tints to the current command's colour over 500 ms. A new crawler starts on Idle.
+- **Preference.** Each crawler gets one random command from its type's `preferenceList` ("Loves to X"), which lowers that command's score. The list starts as Wander only; each job learned adds itself (see Wisdom and the skill map), so more jobs dilute the pool. A child rolls its own preference at random (the old code didn't inherit it); Execute and Breed together are how the player shapes the colony (Jeremy, Dec 4): cull the crawlers whose preferences you don't want, and breed for new rolls.
+- **Movement.** A crawler walks the links at 0.01 of a link a tick (0.5× when wandering), standing at a node between steps. It claims the fruit it is walking to, so two never take the same one. A harvestable fruit is one more than 60% full (`Config.NODE.FRUIT_THRESHOLD`) and unclaimed.
+- **Pathfinding** (Jeremy, Dec 4: "A* might be overkill, leave the algorithm up to Opus"). The spec is the behaviour: the nearest node that satisfies a condition, by hops along the links, or no path. No path is what sends a crawler to Frustrated or Starving. The garden is a mostly tree-shaped graph of at most about 250 nodes with equal links, so a breadth-first search gives the same answers (a hint, not a requirement).
+
+| Command | Colour | Score (lowest wins) | What it does |
+| --- | --- | --- | --- |
+| Wander | green | 1 + rand × 0.15, −0.10 if loved | 1 to 2 random hops (`wanderRepeat` 2), at half speed |
+| Idle | dark green | 1 + rand × 0.15 | 1 to 3 loops about the node (`idleRepeat` 3) |
+| Eat | blue | 20, or health ÷ 2 below 0.5 health | Walk to the nearest ripe Berry, grab it (1 s), eat it |
+| Frustrated | red | set only by a failed path or a vanished target | Jitters in place 3 times (`frustratedRepeat`) |
+| Starving | dark blue | set only when Eat finds no food | Walks to the nearest Berry-bearer and idles there |
+| Research (Librarians) | purple | 20 if no ripe Note (the lab's fruit); else 1.15 − min(1, ripe ÷ (fruit a lab holds × labs)) × 0.5, −0.10 if loved | Carries a Note to the core; delivers fruit power × `researchRatio` 0.5 as genes |
+| Power (Wattkeepers) | yellow | 20 if no ripe Watts; else the lower of (a seedling: 0.25 + 0.85 × its fill) and (the nearest part under 50% weighted fill: 0.5 + fill × weight), −0.10 if loved | Carries a Watts to a seedling at 120% or less, or to a non-stem part under 70% weighted fill; delivers fruit power × `powerRatio` 2 as power |
+| Breed (Handmaidens) | light blue | 20 if no ripe Berry; else 0.65 + crawlers ÷ ripe Berries × 0.5, −0.15 if loved | Keeps eating Berries until health reaches `BREED_AT` 1.5 |
+| Dance (Worshippers) | light yellow | 0.2 + 0.85 × the core's fill, −0.15 if loved | Walks to the core and hops on it for 420 ticks (7 s), see Dance |
+| Bless (Shaman; the old Buff) | white | 2 if no unbuffed crawler on its node or arriving; else 1 − 0.1 × those crawlers, −0.15 if loved | Blesses one: ×1.5 speed for 10 s (`buffMult`, `buffTime`) |
+| Buff (Shaman; new) | white | Draft: 2 if no part that uses a buff lacks one; else lower the more there are | Walks to a part that uses a buff and has none (or under 5 s of one), and buffs it by the Buffer's rule (buffs don't stack) |
+| Execute (Shaman) | grey | 0 if any crawler is flagged, else 9 | The Shaman **walks to** the flagged crawler (Jeremy, Dec 4: it seeks), see Execute |
+| Tend (new) | brown | Draft: 20 if nothing is forming; else lower the more forming fruit and buds there are, −0.10 if loved | Walks to the nearest forming fruit or bud and stands there about 3 s, adding growth worth about three growth blobs. With Tend Refresh, a bloom's decay is also a target (see the skill map) |
+| Ponder (new) | deep purple | Draft: 1.05 + rand × 0.15, −0.10 if loved | Stands and thinks: adds half the crawler's base wisdom (+0.5 a minute) while it does |
+
+- **Breeding.** A crawler whose health goes over `breedThreshold` (1.25) halves its health and spawns a child at its node (a random available type under its `maxCount`). Without Handmaidens, a crawler eats only below 0.5 health and reaches about 1.15 at most, so it never breeds.
+- **Types.** Crawler: health 1, drain 0.0002, speed 0.01, breed 1.25. Chieftain: health 1.5, drain 0.00015, speed 0.015, at most 1, a stat variant (Leadership). Shaman (the name stays, Jeremy, Dec 4): health 1, drain 0.00013, speed 0.007, breed 10, at most 1, commands Wander, Idle, Eat, Frustrated, Starving and Bless, with **Buff** and **Execute** added by their own skill nodes. Chieftain and Shaman appear through spawning or breeding, once their skill is learned, as the old `determineNextCrawler` picked a random available type under its `maxCount`.
+- **Carrying.** A carried fruit is pulled along by the crawler (`fruitSpeed` 0.95), and the fruit is used up on delivery, so it removes the part's +10% until it regrows. A fruit being carried is lost if the crawler dies.
+- **Tooltip,** now the crawler's card (see Display): the name in the preference's colour, health in the health gradient, move (speed × 1000), the action in its command's colour ("Frustrated by X" when it has a cause), "Loves to X".
+
+### Decided Dec 4 (Jeremy)
+
+- **Fruit and names.** The grove's current fruit, the berry, is renamed **Watts** (what Power carries); Twin Star and Seed Pod bear it too and follow the rename. The orange **Berries** replace wood and are crawler food; they grow on the **Home** and on the Lumber Grove (the old wood's +10% to its parent's main effect stays with them). Code names must be changed in that order (berry to Watts first). The Almanac's shared fruit card ("Berry, Burr, Note, Wood") is reworded to match. Fruit still holds 100 power and fills as before.
+- **Eating.** Eat and Breed seek the nearest ripe Berry on any part, not only a Home. Starving walks to the nearest Berry-bearer.
+- **Homes.** A Home is a **new flower kind** (Jeremy, Dec 4), beside grove, lab and generator: planted from a part's bud buttons like them, forming as a bud does, circle, blue, 1 link, 3 Berries. It has **no cap** of its own (only the node budget), and is unlocked by the core track's Home Node. It **needs a Hub entry** (its own path in the Hub's per-kind panel, to design) and **possibly wildflower variants** (to design). It needs upkeep like other parts; the old Home's drain was 6 a second, to be set in `NodeSpecs`. **A crawler spawns when a Home is built, if crawlers are fewer than Homes** (Jeremy, Dec 4: this replaces the old rule, where a Home finishing a fruit spawned one). A dead crawler is replaced only by building another Home or by Handmaidens breeding; the player can prune an empty Home and regrow it (Jeremy, Dec 4). If play shows that is too harsh, consider one crawler respawning at an empty Home after a delay.
+- **Pruning kills crawlers** (Jeremy, Dec 4: "yes"): a crawler standing on a deleted node, or whose next step is deleted, dies, as in the old game, and whatever it was carrying is lost. Prune undo has been off since Nov 3, so deaths are at once.
+- **Dance.** The core has no fruit, so a dancing crawler puts power into the core's own store: the old 0.25 a tick over 420 ticks, scaled to the core's size in the sim. The fill-based score stays (crawlers dance more when the core is low).
+- **Research delivery.** Genes go to the core's gene balance only, for now (not the Hub's pool).
+- **Execute returns as a skill-map node** (Jeremy, Dec 4), beside the Shaman, with its original language (no softening: "die" and "death" are fine wording everywhere, Jeremy, Dec 4). It adds a **Flag** button to the crawler's card; a flagged crawler is marked, and the flag is final (no un-flagging). The Shaman then **seeks** it (Jeremy, Dec 4; the old code acted only when they met) and Execute works as in the old code: the victim trembles in place (Get Executed, red), the Shaman hops on it, its health drops to −100 and it fades, and the Shaman returns and rests about half a second. Reasoning: with Handmaidens breeding, culling lets the player choose which preferences live.
+- **Wattkeepers** is the name for the old Woodcutters, for now (a crawler learned from the Power node).
+- **The job list** (Jeremy, Dec 4). Base: Wander, Idle, Eat (and Frustrated, Starving). Learned: Research, Power, Breed, Dance, **Tend** (grows fruit or speeds up a forming node; it folds in the idea of a Nurse) and **Ponder** (bonus wisdom). The **Shaman** has **Bless** (the old Buff: speeds up a crawler), **Buff** (buffs a part) and **Execute**. **Cut:** Prune (crawlers cutting finished blooms), Gather (feeding another crawler), Dream (a wild-chance upgrade to Tend), Rest and Sow. Research delivers to the core only.
+
+### Wisdom and the skill map
+
+Jobs and upgrades are not bought with genes (Jeremy, Dec 4: a method unlike the gene tracks and the Hub). The colony earns **wisdom**: **+1 a minute for each living crawler** (a starving one counts while alive). Wisdom is spent on a **skill map**: a **finite graph of 41 nodes** (Jeremy's sketch, `docs/crawler-skill-map.png`), **no respec**, bought one node at a time from a node next to one already owned (the hub, Crawlers, is owned from the start). Learning a job adds its command to every crawler and adds it to the preference pool (dilution accepted; Devotion-style culling with Execute is the counter). Everything on the map is an existing number from the old crawler data or a small rule on the jobs above; nothing is a new system.
+
+**Cost.** Compounding, with a long tail (Jeremy, Dec 4: not a flat 10%; the Hub-style curve is "ok for now"). The nth purchase costs `c × 1.025^(n−1) × n^0.77`, the Hub point curve's shape, in wisdom, with **c the base cost in crawler-hours (60 wisdom)**, tuned in the sim (start at 2). Every node costs the same base, so a node's value varies and not its price, and the order doesn't change the total. For 41 nodes the whole map costs about 800 × c and the last node about 47 × c: at c = 2, six crawlers finish it in about 11 days and three in about 22; the first purchase takes 20 to 40 minutes. Risk to check in the sim: Homes are unlimited, so wisdom grows with every crawler kept alive, and only food (Berries) and the node budget limit it.
+
+**The nodes** (41; "job" nodes are unlocks, and the rest boost):
+
+| Group | Nodes | Count | Effect |
+| --- | --- | --- | --- |
+| Research | Research, II, III | 3 | Unlocks the job; then the research ratio climbs |
+| Ponder | Ponder, II, III | 3 | Unlocks the job; then wisdom per ponder climbs |
+| Power | Power, II, III | 3 | Unlocks the job; then the power ratio climbs |
+| Dance | Dance, II, III | 3 | Unlocks the job; then power per dance and its length climb |
+| Tend | Tend, II, III | 3 | Unlocks the job; then the tending rate climbs |
+| Breed | Breed, II | 2 | Unlocks the job; then breeding comes at a lower health threshold |
+| Shaman | Shaman, Bless II | 2 | The Shaman type with Bless; Bless's strength and time climb |
+| Buff | Buff | 1 | The Shaman gains the Buff job |
+| Execute | Execute | 1 | The Shaman gains the Execute job, and crawlers a Flag button |
+| Extra Shaman | Extra Shaman | 1 | Shamans, at most +1 |
+| Chieftain | Chieftain | 1 | Unlocks the stronger crawler (limit 1) |
+| Chieftain | Chief Speed, Chief Health | 2 | The Chieftain's speed and maximum health |
+| Extra Chief | Extra Chief | 1 | Chieftains, at most +1 |
+| Tend Refresh | Tend Refresh | 1 | A crawler **tending an Ember or a Comet Bloom pauses its decay** while it tends (Jeremy, Dec 4: instead of refreshing it); they become Tend targets |
+| Idle to Ponder | Idle to Ponder | 1 | A score change: Wander and Idle score higher (less likely) and Ponder lower (more likely) |
+| Wisdom | Wisdom+ | 1 | **+20% base wisdom gain** (Jeremy, Dec 4: a first draft) |
+| Sturdy | I, II, III | 3 | Higher maximum health |
+| Speed | I, II, III | 3 | Higher movement speed |
+| Eating | I, II, III | 3 | More health from food (the sketch labels them II, III, IV; the first is Eating I) |
+| Longevity | I, II, III | 3 | Slower health drain |
+
+**The graph** (the edges of the sketch). The hub touches Research, Power, Tend and Breed, so the first purchase is one of those four jobs. Four rings give a second route to the others:
+- Research to Ponder, Wisdom+; Ponder to Ponder II (then III), Idle to Ponder and Sturdy I; Sturdy I to Sturdy II (then III) and Dance; Dance to Dance II (then III).
+- Dance to Power, which goes on to Power II (then III) and to the Chieftain; the Chieftain to Chief Speed and Chief Health (both to Extra Chief) and to Speed I.
+- Speed I (then II, III) to Tend; Tend to Tend II (then III), Tend Refresh and Eating I.
+- Breed to Breed II, Eating I (then II, III) and Longevity I (then II, III); Longevity I to the Shaman; the Shaman to Wisdom+, Buff, Execute and Bless II (then Extra Shaman).
+- Research to Research II (then III).
+
+So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Shaman needs Longevity I or Wisdom+. Job nodes are drawn in the command colours (purple Research and Ponder, gold Power and Dance, brown Tend, blue Breed, grey Shaman and Chieftain), the boosts in lighter tints of their branch. About 40 nodes fit a Hub-sized panel; legibility at widget size is the risk to test first.
+
+**Display.** The Crawlers list header reads "Wisdom: 134 (+4/min)"; the map opens from there or from a Home's card. An affordable node alerts as other things do (see Alerts). Journal line per node bought; away note "The crawlers gained 240 wisdom."; export: wisdom earned and spent.
+
+**Away time.** Wisdom needs the count of crawlers alive across the whole absence, and crawlers can starve while away, so catch-up has to track survival (see Catch-up).
+
+### Display
+
+- **The Crawlers view.** A third switch at the foot of the Garden card, beside Power and Mote paths (one view at a time, ending as the card closes); shown only once a crawler exists. While on, each crawler has the old soft yellow halo (a 50% yellow circle, `CrawlerView.highlight`), and a **list** appears under the Garden card: a row per crawler with its type, health as a percentage in the health gradient, its action in its command's colour and "Loves to X" in the preference's colour, updating live, lowest health first (the old list had no order). Hovering a row rings that crawler in the garden; tapping a row selects it and opens its card. **The plant is not faded** (Jeremy, Dec 4: try it, and fade if it is too busy). The list lives only in this view (Jeremy).
+- **Crawler card** (the old tooltip): name, health, move, action, "Loves to". **Home card:** its crawlers and Berries; **Garden card:** a Crawlers count.
+- **Body colour** follows the current command, not the preference (Jeremy, Dec 4). The only colour the preference gets is the name and the "Loves to" line on the card and list.
+- **Almanac.** Codex entries for Crawler, Chieftain, Shaman and Home, with the fruit card reworded for Watts and Berries; journal lines for the first Home, the first crawler and each skill learned; away note: "N crawlers carried X genes to the core.", births and deaths, wisdom.
+- **Tracking.** Crawlers born and lost, fruit eaten, genes carried, power delivered, wisdom earned and spent.
+
+### Save and catch-up
+
+- **Save.** A `Crawlers` field, as the old `ICrawlerSave`: type, preference, health and the node it stands on (plus the Execute flag). The current command and a carried fruit are not saved: a loaded crawler starts on Idle. Homes are ordinary parts; also saved: wisdom (balance and earned), the skill map's purchases and the jobs learned. Whether this bumps the version to 10 or adds optional fields to 9 (as steps 5b to 5d did; beta saves aren't kept) is open.
+- **Catch-up.** Per-tick walking can't be simulated over a 72-hour absence. Use a coarse step in which a command resolves whole: the same scores and the same costs and deliveries, with the walk time worked out from path length. It must keep crawler survival, so wisdom and deaths in the away note are honest, and so it must also model Berries regrowing from growth blobs.
+
+### Open
+
+- Save version: 10 or optional fields on 9.
+- **Food supply** (the main balance question): Berries come only from growth blobs landing on Homes and Lumber Groves (about 7 blobs a fruit). The sim must show a stable garden feeding its crawlers indefinitely, away time included, with the retuned lifespan.
+- **Performance:** crawlers' cost per frame, and whether they move and draw in Ambient and while hidden, against the idle CPU targets (see Performance budget).
+- **The Home's Hub path and wildflower variants:** to design.
+- Numbers to scale in the sim: the crawlers' lifespan (health drain against `eatRatio`), the research ratio (50 genes a fruit is small against costs in the hundreds of thousands), the power ratio, the Home's upkeep, dance power, the map's base cost c, Wisdom+ (+20%), Ponder's bonus, and Tend's growth per visit; and whether unlimited Homes make wisdom run away.
+- Tend Refresh: exactly what "paused" means for an Ember's 24-hour fade and a Comet Bloom's active and dormant spells, and whether a crawler can hold one forever.
+- Parked: the old achievements (Overpopulation, 15 crawlers: eating gives +10% health; Genocide, 100 deaths: +10% speed) wait for the achievements step after a go. **Later layer, not in the current design:** a crawler society with buildings, ownership, automatic pruning and consuming, and rebellions to quell; today's crawlers should leave room for it without building it.
+
 ## Desktop widget
 
 | Feature | Priority | State |
@@ -715,7 +822,7 @@ Each step should leave the game playable. The garden alone, before crawlers, sho
 | 4 | Information and tracking (done) | Lifetime totals and four time series with tiered history (save v8), a debug-only export, the Almanac as a journal of moments, a "while you were away" note, power visuals at the top of the range, a light balance pass. See Step 4 below |
 | 5 | Progression (done, closed Nov 14) | 5a (done): prep work (the passive growth rename in the game's text, gene spending and save v9 groundwork). 5b (done): three gene-spending upgrade tracks (stems, generators, core) behind the core menu's Expansions slot, shaping tools from garden size. 5c (done): seedlings and evolutions, and the Almanac's evolutions list. 5d (done, built before 5c): wildflowers (wild growth, 15 kinds, one limit), the Codex, their journal moments and away-note lines. The Hub, the Codex, journal and away-note additions, save v9. Tuned through Jeremy's two personal playtests (ended Nov 3 and Nov 8) and the balance pass after them; then a UI visual pass (Nov 12–13, `docs/ui-style.md`) and a text size setting. An outside playtest (`playtest-3`) was cancelled on Nov 14; outside testing moves to step 6's beta. See Step 5 below |
 | 6 | itch.io beta → go/no-go (done, closed Dec 4) | A closed beta of the garden-only game on itch.io, in three parts: 6a preparing the game, 6b preparing the build, 6c deploying it. Closed by Jeremy on Dec 4 after the testers' fixes (tutorial, Almanac, readouts); the beta watch-list was judged fine. Steam, achievements and the overlay test stay for later. See Step 6 below |
-| 7 | Crawlers (next, from Dec 4) | Design first (Jeremy, with a chat agent), then build. See Crawlers |
+| 7 | Crawlers (design in progress, from Dec 4) | A 1:1 port of the old game's crawlers, with Home Node from the core track, wisdom and a skill map for jobs, and a Crawlers view. Design first (Jeremy, with a chat agent), then build. See Crawlers |
 | 8+ | Later | Everything after crawlers |
 
 **Idle CPU before the public beta (step 6):** done Nov 15 (see Performance budget, Per state).
@@ -895,7 +1002,7 @@ Design layers still to work through:
 - [x] Stat tracking and Almanac (step 4): small lifetime totals and four time series, a debug export, the Almanac as a journal of moments (see Step 4)
 - [x] Specialist effects: Resistor, Amplifier, Buffer (step 5): in the wildflower table; numbers are placeholders
 - [ ] Long-term pacing beyond week one
-- [ ] Crawlers (step 7, from Dec 4)
+- [ ] Crawlers (step 7, from Dec 4; design in progress, see Crawlers)
 - [ ] Review the beta testers' logs (Jeremy to collect them; runs alongside step 7)
 - [ ] Foreshadowing the Hub earlier (beta feedback, kept by Jeremy Dec 4; not scheduled)
 - [x] Choice-based core levels and seedling slot timing (step 5): replaced by the three gene-spending tracks, with seedling slots in the core track
