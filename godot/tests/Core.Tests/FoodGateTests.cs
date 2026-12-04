@@ -1,0 +1,415 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+
+namespace SpaceGarden.Core.Tests;
+
+// Step 7b's gate (DESIGN.md, Crawlers > Built in 7b): a stable garden feeds its crawlers, away time included. Berries
+// grow only from growth blobs (a Berry needs FruitGrowth ÷ BlobGrowth = 10 of them absorbed), so supply is set by the
+// groves and where the Homes stand; demand by the lifespan clock (Tuning.CrawlerDrainPerSecond) and a Berry's worth
+// (power × EatRatio, 0.65 full).
+//
+// THE STABLE GARDEN: a garden a smart player (SmartPlayer, the pacing runs' Medium player) has tended for 7 days from
+// planting, seed 1 to 3, at its caps then (about 30 stems, 10 generators, 3 groves, 20 labs, the Hub out). The player
+// buys the Home Node and plants K Homes in place of K labs (a lab is a one-link flower, as a Home is), choosing either
+// the labs nearest a grove ("near": a player who has noticed Homes by a grove fill faster) or the labs farthest from
+// the core ("far": the worst spots a player might pick). Each Home is born with its crawler, so K crawlers. Then the
+// garden is left alone for three days (the catch-up cap): no tending, passive growth on. Nothing is planted for the
+// crawlers beyond the Homes.
+public class FoodGateTests
+{
+    const double Hour = 3600, Day = 24 * Hour;
+
+    // ==== THE STABLE GARDEN ==== \\
+
+    static readonly ConcurrentDictionary<int, string> grownSaves = new();
+
+    // A garden tended for this many days from planting (the pacing runs' Tended), kept as a save so each test starts
+    // from the same one.
+    static Garden Tended(int seed, double days = 7)
+    {
+        string json = grownSaves.GetOrAdd(seed * 1000 + (int)days, _ =>
+        {
+            var garden = Garden.New(Layout.Radial, seed);
+            garden.Sprout();
+            double hours = days * 24;
+            for (double t = 0; t < hours; t += SmartPlayer.CheckHours)
+            {
+                if (SmartPlayer.Awake(t)) SmartPlayer.Tend(garden);
+                garden.Grow(Math.Min(SmartPlayer.CheckHours, hours - t) * Hour);
+            }
+            return JsonSerializer.Serialize(garden.ToSave(), SaveJson.Options);
+        });
+        return Garden.FromSave(JsonSerializer.Deserialize<GardenSave>(json, SaveJson.Options)!, seed);
+    }
+
+    public enum Spot { Near, Far }
+
+    // The tended garden with K Homes planted in place of K labs (see the note at the top), and their crawlers.
+    static Garden Stable(int seed, int homes, Spot spot, double drain = Tuning.CrawlerDrainPerSecond)
+    {
+        var garden = Tended(seed);
+        garden.Colony.DrainPerSecond = drain;
+        garden.CoreBought = Math.Max(garden.CoreBought, Tuning.HomeStep + 1);
+        var groves = garden.Nodes.Where(n => n.Spec.Sends == BlobKind.Growth).ToList();
+        for (int k = 0; k < homes; k++)
+        {
+            var labs = garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Parent != null).ToList();
+            if (labs.Count == 0) throw new InvalidOperationException("no lab left to replace");
+            var lab = spot == Spot.Far
+                ? labs.MaxBy(n => n.Depth)!
+                : labs.MinBy(n => groves.Min(g => Hops(garden, n, g)))!;
+            var parent = lab.Parent!;
+            garden.Prune(lab);
+            var home = garden.GrowBranch(parent, NodeKind.Home) ?? throw new InvalidOperationException("no room for a Home");
+            home.Power = home.Store / 2;
+        }
+        garden.ForgetPrune();
+        return garden;
+    }
+
+    static int Hops(Garden garden, PlantNode from, PlantNode to) => garden.Colony.FindPath(from, n => n == to)?.Count ?? 999;
+
+    static int Count(Garden garden, NodeKind kind) => garden.Nodes.Count(n => n.Spec.Kind == kind);
+
+    // ==== MEASURING ==== \\
+
+    public sealed record Result(int Groves, int Homes, int Crawlers, int Alive, int Starved, int Eaten, int BerriesGrown,
+        double Hours, double LowestHealth, double Seconds)
+    {
+        public double BerriesPerHomeHour => BerriesGrown / (Hours * Homes);
+        public double EatenPerCrawlerHour => Eaten / (Hours * Crawlers);
+    }
+
+    // Leaves the garden alone this long, live (fine, a step at a time) or as a catch-up (coarse), and counts.
+    static Result Leave(Garden garden, double hours, bool coarse)
+    {
+        int crawlers = garden.Colony.Crawlers.Count, homes = Count(garden, NodeKind.Home);
+        int berries0 = garden.Tracking.Grown.GetValueOrDefault(NodeKind.Berries), eaten0 = garden.Colony.Eaten;
+        int starved0 = garden.Colony.Deaths.GetValueOrDefault(DeathCause.Starved);
+        double lowest = garden.Colony.Crawlers.Select(c => c.Health).DefaultIfEmpty(1).Min();
+        var clock = Stopwatch.StartNew();
+        if (coarse) garden.CatchUp(hours * Hour);
+        else
+        {
+            // (A minute at a time, noting the lowest health: a live session's steps are the same whatever the chunks.)
+            for (double t = 0; t < hours * Hour; t += 60)
+            {
+                garden.Grow(60);
+                foreach (var c in garden.Colony.Crawlers) lowest = Math.Min(lowest, c.Health);
+            }
+        }
+        clock.Stop();
+        if (coarse) lowest = double.NaN; // (not sampled inside a catch-up)
+        return new Result(garden.Nodes.Count(n => n.Spec.Sends == BlobKind.Growth), homes, crawlers,
+            garden.Colony.Crawlers.Count, garden.Colony.Deaths.GetValueOrDefault(DeathCause.Starved) - starved0,
+            garden.Colony.Eaten - eaten0, garden.Tracking.Grown.GetValueOrDefault(NodeKind.Berries) - berries0, hours, lowest,
+            clock.Elapsed.TotalSeconds);
+    }
+
+    // The Berries the Homes could grow if every ripe one were taken at once (the supply's ceiling): no crawlers, and
+    // each step every ripe Berry on a Home is picked.
+    static double Ceiling(Garden garden, double hours)
+    {
+        foreach (var c in garden.Colony.Crawlers.ToList()) garden.Colony.Kill(c, DeathCause.Executed);
+        var homes = garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Home).ToList();
+        int picked = 0;
+        for (double t = 0; t < hours * Hour; t += Tuning.EconomyStepSeconds * 8)
+        {
+            garden.Grow(Tuning.EconomyStepSeconds * 8);
+            foreach (var home in homes)
+                foreach (var berry in home.Fruits.Where(Colony.Ripe).ToList())
+                {
+                    garden.TakeFruit(berry);
+                    picked++;
+                }
+        }
+        return picked / (hours * homes.Count);
+    }
+
+    // A crawler's demand: Berries an hour, eating full ones (0.65 each) as it drains.
+    static double Demand(double drain = Tuning.CrawlerDrainPerSecond) => drain * Hour / (100 * Tuning.CrawlerEatRatio);
+
+    
+    // ==== THE GATE ==== \\
+
+    // The stable garden (seed 1, three Homes in the far labs' places, the worst spots) left alone for the catch-up cap
+    // at the tuned lifespan: no crawler starves, none drops below the hunger line by more than a walk's worth, and the
+    // Homes grow more than the crawlers eat.
+    [Fact]
+    public void AStableGardenFeedsItsCrawlersThroughThreeDaysAway()
+    {
+        var garden = Stable(1, 3, Spot.Far);
+        Assert.Equal(3, garden.Colony.Crawlers.Count);
+        var result = Leave(garden, Tuning.CatchUpCapSeconds / Hour, coarse: true);
+        Assert.Equal(0, result.Starved);
+        Assert.Equal(3, result.Alive);
+        Assert.All(garden.Colony.Crawlers, c => Assert.True(c.Health > 0.3));
+        Assert.InRange(result.EatenPerCrawlerHour, 0.9 * Demand(), 1.2 * Demand()); // they eat as they drain
+        Assert.True(result.BerriesGrown >= result.Eaten);
+    }
+
+    // A garden with no grove grows no Berries: its crawlers eat what's there and starve, live or caught up, at the
+    // same time give or take a meal.
+    [Fact]
+    public void WithoutGrovesCrawlersStarveAndTheCatchUpSaysWhen()
+    {
+        double DiesAt(bool coarse)
+        {
+            var garden = Small(3);
+            foreach (var grove in garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Grove).ToList()) garden.Prune(grove);
+            garden.ForgetPrune();
+            foreach (var home in garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Home).ToList())
+                garden.GrowFruit(home)!.Power = 100; // one Berry each
+            Assert.Equal(3, garden.Colony.Crawlers.Count);
+            double hours = 0;
+            while (garden.Colony.Crawlers.Count > 0 && hours < 10)
+            {
+                if (coarse) garden.CatchUp(Hour / 4);
+                else garden.Grow(Hour / 4);
+                hours += 0.25;
+            }
+            Assert.Equal(3, garden.Colony.Deaths[DeathCause.Starved]);
+            Assert.Equal(3, garden.Colony.Eaten);
+            return hours;
+        }
+        double life = Tuning.CrawlerLifeSeconds / Hour;
+        // Born full, they eat their one Berry at half health (+0.65) and starve 1.15 lives later: about 1.65 lives.
+        Assert.InRange(DiesAt(coarse: false), 1.5 * life, 1.9 * life);
+        Assert.InRange(DiesAt(coarse: true), 1.5 * life, 1.9 * life);
+    }
+
+    // The coarse catch-up against living through it, over the catch-up cap: the small garden, several seeds, at the
+    // tuned lifespan and at the old 83 s (a meal a minute, the hardest case for the catch-up). Survivors and deaths
+    // agree exactly; Berries eaten within 5%.
+    [Theory]
+    [InlineData(3600.0)]
+    [InlineData(83.0)]
+    public void ACatchUpAgreesWithLivingThroughIt(double lifeSeconds)
+    {
+        var fine = Enumerable.Range(1, 4).AsParallel().AsOrdered().Select(s => Leave(Small(s, 1 / lifeSeconds), 72, coarse: false)).ToArray();
+        var coarse = Enumerable.Range(1, 4).AsParallel().AsOrdered().Select(s => Leave(Small(s, 1 / lifeSeconds), 72, coarse: true)).ToArray();
+        Assert.Equal(fine.Sum(r => r.Alive), coarse.Sum(r => r.Alive));
+        Assert.Equal(fine.Sum(r => r.Starved), coarse.Sum(r => r.Starved));
+        double eatenFine = fine.Sum(r => r.Eaten), eatenCoarse = coarse.Sum(r => r.Eaten);
+        Assert.InRange(eatenCoarse, 0.95 * eatenFine, 1.05 * eatenFine);
+    }
+
+    // ==== THE TUNING AID ==== \\
+
+    // The numbers behind the lifespan (run by hand: FOODGATE=1 dotnet test --filter FoodGate): the stable gardens'
+    // Berry supply per Home against a crawler's demand, and three days left alone at several lifespans.
+    [Fact]
+    public void FoodGate()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("FOODGATE") == "1", "a tuning aid, run by hand (FOODGATE=1)");
+        var text = new StringBuilder();
+        void Log(string line)
+        {
+            lock (text) text.AppendLine(line);
+        }
+        int[] seeds = [1, 2, 3];
+        var clock = Stopwatch.StartNew();
+        Parallel.ForEach(seeds, seed => Tended(seed));
+        Log($"Tended gardens grown in {clock.Elapsed.TotalSeconds:0} s");
+        foreach (int seed in seeds)
+        {
+            var g = Tended(seed);
+            Log($"seed {seed}: {Count(g, NodeKind.Stem)} stems, {Count(g, NodeKind.Generator)} generators, {Count(g, NodeKind.Lab)} labs, "
+                + $"{g.Nodes.Count(n => n.Spec.Sends == BlobKind.Growth)} grove kinds, {g.Nodes.Count(n => !n.Spec.IsFruit)} main, "
+                + $"{g.Nodes.Count(n => n.Spec.IsFruit)} fruit, free links {g.Nodes.Count(n => !n.Spec.IsFruit && n.CanBranch)}, "
+                + $"forming {g.Nodes.Count(n => n.Forming != null)}, power {g.FullPowerBalance()}");
+        }
+
+        // The ceiling: Berries a Home can grow an hour, by how many Homes and where.
+        Log("\nSupply ceiling (every ripe Berry taken at once), Berries an hour per Home, over 12 h, seeds 1-3:");
+        var ks = new[] { 1, 2, 3, 4, 6, 8 };
+        foreach (var spot in new[] { Spot.Near, Spot.Far })
+        {
+            var rows = ks.Select(k => seeds.AsParallel().Select(s => Ceiling(Stable(s, k, spot), 12)).ToArray()).ToArray();
+            Log($"  {spot,-4} " + string.Join("  ", ks.Select((k, i) => $"K={k}: {rows[i].Average():0.0} ({rows[i].Min():0.0}-{rows[i].Max():0.0})")));
+        }
+
+        // Three days alone at several lifespans (full to empty), K Homes and crawlers.
+        Log($"\nThree days alone (fine), eating at {Tuning.CrawlerEatBelow} health, +{100 * Tuning.CrawlerEatRatio:0.00} a full Berry:");
+        foreach (double lifeHours in new[] { 83.0 / 3600, 0.5, 1, 2, 4, 8 })
+        {
+            double drain = 1 / (lifeHours * Hour);
+            foreach (var spot in new[] { Spot.Near, Spot.Far })
+                foreach (int k in new[] { 3, 6 })
+                {
+                    var results = seeds.AsParallel().AsOrdered()
+                        .Select(s => Leave(Stable(s, k, spot, drain), 72, coarse: false)).ToArray();
+                    Log($"  life {lifeHours * 60,6:0.0} min, demand {Demand(drain),5:0.00}/h, {spot,-4} K={k}: "
+                        + $"starved {string.Join("/", results.Select(r => r.Starved))} of {k}, "
+                        + $"eaten {results.Average(r => r.EatenPerCrawlerHour):0.00}/h a crawler, "
+                        + $"grown {results.Average(r => r.BerriesPerHomeHour):0.00}/h a Home, "
+                        + $"lowest health {results.Min(r => r.LowestHealth):0.00}, {results.Average(r => r.Seconds):0} s");
+                }
+        }
+        Log($"\nTotal {clock.Elapsed.TotalSeconds:0} s");
+        Assert.Skip(text.ToString());
+    }
+
+    // The risks (FOODGATE=2): one Home alone at each lab's spot (its supply ceiling, by its hops to the nearest grove),
+    // and three days while the player keeps tending (buying stems, so new leaves and buds compete for growth blobs).
+    [Fact]
+    public void FoodGateRisks()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("FOODGATE") == "2", "a tuning aid, run by hand (FOODGATE=2)");
+        var text = new StringBuilder();
+        int[] seeds = [1, 2, 3];
+        var spots = new ConcurrentBag<(int Seed, int Hops, int Depth, double Ceiling, string Way)>();
+        Parallel.ForEach(seeds, seed =>
+        {
+            var garden = Tended(seed);
+            int labs = garden.Nodes.Count(n => n.Spec.Kind == NodeKind.Lab);
+            Parallel.For(0, labs, i =>
+            {
+                var g = Tended(seed);
+                g.CoreBought = Math.Max(g.CoreBought, Tuning.HomeStep + 1);
+                var lab = g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab).ElementAt(i);
+                var parent = lab.Parent!;
+                g.Prune(lab);
+                g.ForgetPrune();
+                var home = g.GrowBranch(parent, NodeKind.Home)!;
+                int hops = g.Nodes.Where(n => n.Spec.Sends == BlobKind.Growth).Min(gr => Hops(g, home, gr));
+                var way = string.Join(" < ", (g.Colony.FindPath(home, n => n.Spec.Sends == BlobKind.Growth) ?? []).Select(n => n.Spec.Name));
+                double ceiling = Ceiling(g, 12);
+                spots.Add((seed, hops, home.Depth, ceiling, $"Home < {way}; after 12 h the Home is {home.Fill:0%} full with {home.Fruits.Count} Berries at {string.Join(", ", home.Fruits.Select(b => b.Fill.ToString("0%")))}, its stem {home.Parent!.Fill:0%}"));
+            });
+        });
+        text.AppendLine("One Home alone in a lab's place: Berries an hour it can grow (ceiling), by hops to the nearest grove kind:");
+        foreach (var group in spots.GroupBy(s => Math.Min(s.Hops, 8)).OrderBy(g => g.Key))
+            text.AppendLine($"  {group.Key}{(group.Key == 8 ? "+" : "")} hops: {group.Count()} spots, "
+                + $"{group.Average(s => s.Ceiling):0.0}/h (lowest {group.Min(s => s.Ceiling):0.0}), "
+                + $"under 1.54/h (a 1 h life): {group.Count(s => s.Ceiling < 1.54)}, under 6/h: {group.Count(s => s.Ceiling < 6)}");
+
+        foreach (var s in spots.Where(s => s.Ceiling < 6)) text.AppendLine($"  starved spot, seed {s.Seed}: {s.Way}");
+
+        // Tended on: the player checks in every two hours while awake and buys and grows as in the pacing runs.
+        foreach (double lifeHours in new[] { 83.0 / 3600, 1 })
+            foreach (var spot in new[] { Spot.Near, Spot.Far })
+            {
+                var results = seeds.AsParallel().AsOrdered().Select(s =>
+                {
+                    var g = Stable(s, 3, spot, 1 / (lifeHours * Hour));
+                    int eaten0 = g.Colony.Eaten;
+                    double lowest = 1;
+                    for (double t = 0; t < 72; t += SmartPlayer.CheckHours)
+                    {
+                        if (SmartPlayer.Awake(t + 7 * 24)) SmartPlayer.Tend(g);
+                        for (int m = 0; m < 120; m++)
+                        {
+                            g.Grow(60);
+                            foreach (var c in g.Colony.Crawlers) lowest = Math.Min(lowest, c.Health);
+                        }
+                    }
+                    return (Starved: g.Colony.Deaths.GetValueOrDefault(DeathCause.Starved), Pruned: g.Colony.Deaths.GetValueOrDefault(DeathCause.Pruned),
+                        Eaten: (g.Colony.Eaten - eaten0) / 72.0 / 3, Lowest: lowest, Stems: Count(g, NodeKind.Stem));
+                }).ToArray();
+                text.AppendLine($"Tended 3 days, life {lifeHours * 60:0.0} min, {spot} K=3: starved {string.Join("/", results.Select(r => r.Starved))}, "
+                    + $"pruned {string.Join("/", results.Select(r => r.Pruned))}, eaten {results.Average(r => r.Eaten):0.00}/h a crawler, "
+                    + $"lowest {results.Min(r => r.Lowest):0.00}, stems after {string.Join("/", results.Select(r => r.Stems))}");
+            }
+        Assert.Skip(text.ToString());
+    }
+
+    // ==== A SMALL GARDEN ==== \\
+
+    // A small garden for the fast tests: core - stem - stem - stem - stem - stem, a generator and a grove on the first
+    // two, Homes on the next three (three crawlers), a second grove at the tip; every leaf, Burr and Watts grown, nothing
+    // growing passively, so growth blobs go to the Berries (or fade).
+    internal static Garden Small(int seed, double drain = Tuning.CrawlerDrainPerSecond)
+    {
+        var garden = Garden.New(Layout.Radial, seed);
+        garden.Colony.DrainPerSecond = drain;
+        garden.PassiveGrowth = false;
+        garden.Capacity = new Capacity(6, 2, 1);
+        garden.CoreBought = Tuning.HomeStep + 1;
+        PlantNode Grow(PlantNode on, NodeKind kind) => garden.GrowBranch(on, kind) ?? throw new InvalidOperationException();
+        var s1 = Grow(garden.Core, NodeKind.Stem);
+        Grow(s1, NodeKind.Generator);
+        var s2 = Grow(s1, NodeKind.Stem);
+        Grow(s2, NodeKind.Grove);
+        var s3 = Grow(s2, NodeKind.Stem);
+        Grow(s3, NodeKind.Home);
+        var s4 = Grow(s3, NodeKind.Stem);
+        Grow(s4, NodeKind.Home);
+        var s5 = Grow(s4, NodeKind.Stem);
+        Grow(s5, NodeKind.Home);
+        Grow(s5, NodeKind.Grove);
+        foreach (var n in garden.Nodes.ToList())
+            if (n.Spec.Kind != NodeKind.Home)
+                while (garden.GrowFruit(n) != null) { }
+        foreach (var n in garden.Nodes) n.Power = n.Spec.IsFruit ? 100 : n.Store;
+        return garden;
+    }
+
+    // ==== COST ==== \\
+
+    // The crawlers' headless cost (run by hand: CRAWLERCOST=1): a 250-part garden (a random plant, as --parts grows
+    // one, with three Homes) with 0, 10 and 30 crawlers dropped at random parts, an hour of economy steps live and as a
+    // catch-up, and the colony's update alone. Crawlers with no food in reach are the costly case: every Eat and Starving
+    // is a path search over the whole garden. Then the catch-up against living through it in the stable gardens.
+    [Fact]
+    public void CrawlerCost()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("CRAWLERCOST") == "1", "a measurement, run by hand (CRAWLERCOST=1)");
+        var text = new StringBuilder();
+        Garden Make(int crawlers, double drain)
+        {
+            // (A random plant grown to 250 parts as the --parts stress test grows one, with three Homes and their Berries.)
+            var garden = Garden.New(Layout.Radial, 1);
+            garden.Colony.DrainPerSecond = drain;
+            garden.Capacity = Capacity.Unlimited;
+            while (garden.Nodes.Count < 235 && garden.Sprout() != null) { }
+            for (int h = 0; h < 3; h++) garden.PlantHome();
+            while (garden.Nodes.Count < 250 && garden.Sprout() != null) { }
+            foreach (var c in garden.Colony.Crawlers.ToList()) garden.Colony.Kill(c, DeathCause.Executed);
+            foreach (var n in garden.Nodes) n.Power = n.Spec.IsFruit ? 100 : n.Store;
+            var main = garden.Nodes.Where(n => !n.Spec.IsFruit).ToList();
+            var dice = new Random(5);
+            for (int i = 0; i < crawlers; i++) garden.Colony.Spawn(main[dice.Next(main.Count)], health: dice.NextDouble());
+            return garden;
+        }
+        int steps = (int)(Hour / Tuning.EconomyStepSeconds);
+        foreach (double life in new[] { 83.0, 3600 })
+            foreach (bool coarse in new[] { false, true })
+                foreach (int n in new[] { 0, 10, 30 })
+                {
+                    var whole = new List<double>();
+                    var alone = new List<double>();
+                    int parts = 0;
+                    for (int run = 0; run < 3; run++)
+                    {
+                        var garden = Make(n, 1 / life);
+                        parts = garden.Nodes.Count;
+                        garden.Colony.Coarse = coarse;
+                        garden.Grow(60 * Tuning.EconomyStepSeconds); // (warm)
+                        var clock = Stopwatch.StartNew();
+                        garden.Grow(Hour);
+                        whole.Add(clock.Elapsed.TotalMilliseconds * 1000 / steps);
+                        // The colony's own share: its update alone, step after step, over the garden as it now stands.
+                        clock.Restart();
+                        for (int i = 0; i < steps; i++) garden.Colony.Update(Tuning.EconomyStepSeconds);
+                        alone.Add(clock.Elapsed.TotalMilliseconds * 1000 / steps);
+                    }
+                    double Median(List<double> xs) => xs.Order().ElementAt(1);
+                    text.AppendLine($"life {life,5:0} s, {(coarse ? "coarse" : "fine  ")}, {parts} parts, {n,2} crawlers: "
+                        + $"a step {Median(whole),6:0.0} µs, the crawlers alone {Median(alone),5:0.00} µs a step");
+                }
+        // The catch-up against living through it, in the stable gardens (seeds 1-3, three far Homes), over 72 h.
+        foreach (double life in new[] { 83.0, 3600 })
+            foreach (bool coarse in new[] { false, true })
+            {
+                var results = new[] { 1, 2, 3 }.AsParallel().AsOrdered()
+                    .Select(s => Leave(Stable(s, 3, Spot.Far, 1 / life), 72, coarse)).ToArray();
+                text.AppendLine($"72 h, life {life} s, {(coarse ? "coarse" : "fine  ")}: alive {string.Join("/", results.Select(r => r.Alive))}, "
+                    + $"starved {string.Join("/", results.Select(r => r.Starved))}, eaten {string.Join("/", results.Select(r => r.Eaten))}, "
+                    + $"{results.Average(r => r.Seconds):0.0} s each");
+            }
+        Assert.Skip(text.ToString());
+    }
+}

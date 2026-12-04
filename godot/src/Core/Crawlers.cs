@@ -116,7 +116,6 @@ public sealed class Crawler
     }
 
     public double Speed => Type.Speed;
-    public double Drain => Tuning.CrawlerDrainPerSecond * Type.DrainScale;
 }
 
 // A command, as the old BaseCommand: one object per kind (Command.All), holding no state of its own (that's on the
@@ -291,6 +290,9 @@ public sealed class Colony
         }
     }
 
+    // The base crawler's health drain a second (Tuning's; the food-gate sim tries others).
+    public double DrainPerSecond = Tuning.CrawlerDrainPerSecond;
+
     // Seconds of crawler time run (the colony's clock).
     public double Time { get; private set; }
     // Totals, for tests and the sim (7f takes them into Tracking).
@@ -369,7 +371,7 @@ public sealed class Colony
                 c.Health /= 2;
                 Spawn(c.At, health: c.Health);
             }
-            c.Health -= c.Drain * seconds;
+            c.Health -= DrainPerSecond * c.Type.DrainScale * seconds;
             Advance(c, seconds);
         }
     }
