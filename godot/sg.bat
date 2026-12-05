@@ -22,6 +22,7 @@ echo    3  Play: a new garden, very fast (3600x, its own save)
 echo    4  Play: pretend a day has passed (real pace)
 echo    5  Open in the Godot editor
 echo    6  Build the beta release (zip in builds\)
+echo    7  Play: --path game -- --profile=NAME --jobs=all
 echo.
 echo    0  Quit
 echo.
@@ -49,4 +50,5 @@ if "%PICK%"=="2" start "Space Garden" "%GODOT%" --path game -- --grow=60
 if "%PICK%"=="3" start "Space Garden" "%GODOT%" --path game -- --fresh --grow=3600 --profile=fast
 if "%PICK%"=="4" start "Space Garden" "%GODOT%" --path game -- --grow=1 --away=24
 if "%PICK%"=="5" start "Space Garden" "%GODOT%" --editor --path game
+if "%PICK%"=="7" start "Space Garden" "%GODOT%" --path game -- --jobs=all
 exit /b
