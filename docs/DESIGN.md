@@ -774,7 +774,7 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
 
 ### Open
 
-- **Breed's margin:** 1.25 for now (`Tuning.CrawlerBreedMargin`); 1.5 keeps colonies about a fifth smaller.
+- **Breed's margin:** 1.25 (`Tuning.CrawlerBreedMargin`; Jeremy, Dec 5: kept over 1.5, which made colonies about a fifth smaller).
 - **Dance and the core's transfer** (Jeremy, Dec 5): a dance could also raise the core's transfer for a while, so its power reaches the plant sooner. A candidate for Dance II or III.
 - Save version: 10 or optional fields on 9.
 - **Food supply** (the main balance question): Berries come only from growth blobs landing on Homes and Lumber Groves (about 7 blobs a fruit). The sim must show a stable garden feeding its crawlers indefinitely, away time included, with the retuned lifespan.

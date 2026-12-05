@@ -437,7 +437,7 @@ public static class Tuning
     // (its drain ÷ a full Berry's worth: about 40 an hour). So it fades to 0 as the colony nears what its food feeds.
     // Also 0 with C >= the ripe Berries, and for CrawlerStarvingBrakeSeconds after any crawler went Starving or starved.
     // It eats Berries until it is past its breeding health, so the next step a child is born, and ends there.
-    public const double CrawlerBreedWeight = 10, CrawlerBreedMargin = 1.25;
+    public const double CrawlerBreedWeight = 10, CrawlerBreedMargin = 1.25; // (Jeremy, Dec 5: kept over 1.5)
     public const int CrawlerSupplyMinutes = 60;
     public const double CrawlerStarvingBrakeSeconds = 600;
     // Dance weighs CrawlerDanceBase + CrawlerDancePull × what the core is missing (0 once it's full). A dance is
