@@ -275,7 +275,7 @@ public class FoodGateTests
         Assert.Equal(fine.Sum(r => r.Alive), coarse.Sum(r => r.Alive));
         Assert.Equal(fine.Sum(r => r.Starved), coarse.Sum(r => r.Starved));
         Assert.InRange(coarse.Sum(r => r.Bred), 0.95 * fine.Sum(r => r.Bred), 1.05 * fine.Sum(r => r.Bred));
-        Assert.True(fine.Sum(r => r.Bred) > 10, both);
+        if (sink) Assert.True(fine.Sum(r => r.Bred) > 10, both); // (as it is, the small garden's supply feeds no more crawlers)
         var counts = sink
             ? new Func<Result, double>[] { r => r.Researched, r => r.Powered, r => r.Danced, r => r.Tended, r => r.Wisdom }
             : [r => r.Eaten, r => r.Researched, r => r.Danced, r => r.Tended, r => r.Wisdom];
@@ -288,47 +288,53 @@ public class FoodGateTests
     }
 
     // FOODGATE=5: Breed against the food gate (step 7d, jobs). The one-grove sweep (every basic grove of seeds 1-3, a
-    // Home near it, one crawler) and the stable gardens (seeds 1-3, 3 Homes near the groves), a day alone (caught up):
-    // with no jobs, with Breed alone, and with all six. Counts the crawlers alive at the end, born, starved, and the
-    // gardens left with none.
+    // Home near it, one crawler) and the stable gardens (seeds 1-3, 3 Homes near the groves), left alone (caught up):
+    // with no jobs, with Breed alone, and with all six, at each margin of BREEDMARGIN (default 1.25,1.5; Breed's
+    // supply rule, Tuning.CrawlerBreedMargin) over BREEDHOURS (default 72). Counts the crawlers alive at the end and the
+    // most alive at once (sampled each hour), born, starved, and the gardens left with none.
     [Fact]
     public void BreedFoodGate()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("FOODGATE") == "5", "a tuning aid, run by hand (FOODGATE=5)");
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
         var text = new StringBuilder();
         int[] seeds = [1, 2, 3];
         Parallel.ForEach(seeds, seed => Tended(seed));
         var groves = seeds.SelectMany(s => Enumerable.Range(0, Groves(s)).Select(g => (Seed: s, Grove: g))).ToArray();
-        var sets = new (string Name, CommandKind[] Jobs)[]
+        CommandKind[] all = [CommandKind.Research, CommandKind.Power, CommandKind.Breed, CommandKind.Dance, CommandKind.Tend, CommandKind.Ponder];
+        var margins = (Environment.GetEnvironmentVariable("BREEDMARGIN") ?? "1.25,1.5").Split(',').Select(s => double.Parse(s, inv)).ToArray();
+        double hours = double.Parse(Environment.GetEnvironmentVariable("BREEDHOURS") ?? "72", inv);
+        var sets = new List<(string Name, CommandKind[] Jobs, double Margin)> { ("no jobs", [], 0) };
+        foreach (double m in margins)
         {
-            ("no jobs", []),
-            ("Breed", [CommandKind.Breed]),
-            ("all six", [CommandKind.Research, CommandKind.Power, CommandKind.Breed, CommandKind.Dance, CommandKind.Tend, CommandKind.Ponder]),
-        };
-        // (BREEDCAP=a,b: also Breed with the crawlers capped at that many times the Homes, Colony.BreedHomeCap.)
-        var caps = new List<double> { 0 };
-        foreach (var s in (Environment.GetEnvironmentVariable("BREEDCAP") ?? "").Split(",", StringSplitOptions.RemoveEmptyEntries)) caps.Add(double.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
-        double hoursOnly = double.Parse(Environment.GetEnvironmentVariable("BREEDHOURS") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
-        foreach (double cap in caps)
-        foreach (double hours in hoursOnly > 0 ? new[] { hoursOnly } : new[] { 24.0, 72.0 })
-            foreach (var (name, jobs) in sets)
+            sets.Add(($"Breed, margin {m}", [CommandKind.Breed], m));
+            sets.Add(($"all six, margin {m}", all, m));
+        }
+        (Result Result, int Most) Run(Garden g, CommandKind[] jobs, double margin)
+        {
+            foreach (var job in jobs) g.Colony.Learn(job);
+            if (margin > 0) g.Colony.BreedMargin = margin;
+            int crawlers = g.Colony.Crawlers.Count, most = crawlers, born = g.Colony.Bred, died = g.Colony.Deaths.GetValueOrDefault(DeathCause.Starved);
+            int eaten = g.Colony.Eaten;
+            for (int h = 0; h < hours; h++)
             {
-                Garden Teach(Garden g)
-                {
-                    foreach (var job in jobs) g.Colony.Learn(job);
-                    g.Colony.BreedHomeCap = cap;
-                    return g;
-                }
-                var one = groves.AsParallel().AsOrdered().Select(c => Leave(Teach(OneGrove(c.Seed, c.Grove, Spot.Near, 1)), hours, coarse: true)).ToArray();
-                var full = seeds.AsParallel().AsOrdered().Select(s => Leave(Teach(Stable(s, 3, Spot.Near)), hours, coarse: true)).ToArray();
-                string Say(Result[] r) => $"alive {string.Join("/", r.Select(x => x.Alive))}, bred {r.Sum(x => x.Bred)}, "
-                    + $"starved {r.Sum(x => x.Starved)}, none left {r.Count(x => x.Alive == 0)}/{r.Length}, "
-                    + $"eaten {r.Average(x => x.Eaten / x.Hours):0}/h a garden";
-                if (cap > 0 && jobs.Length == 0) continue;
-                string capped = cap > 0 ? $", capped at {cap} x Homes" : "";
-                text.AppendLine($"{hours} h, {name}{capped}: one grove: {Say(one)}");
-                text.AppendLine($"{hours} h, {name}{capped}: stable K=3: {Say(full)}");
+                g.CatchUp(Hour);
+                most = Math.Max(most, g.Colony.Crawlers.Count);
             }
+            var r = new Result(0, 0, crawlers, g.Colony.Crawlers.Count, g.Colony.Deaths.GetValueOrDefault(DeathCause.Starved) - died,
+                g.Colony.Eaten - eaten, 0, hours, double.NaN, 0, Bred: g.Colony.Bred - born);
+            return (r, most);
+        }
+        foreach (var (name, jobs, margin) in sets)
+        {
+            var one = groves.AsParallel().AsOrdered().Select(c => Run(OneGrove(c.Seed, c.Grove, Spot.Near, 1), jobs, margin)).ToArray();
+            var full = seeds.AsParallel().AsOrdered().Select(s => Run(Stable(s, 3, Spot.Near), jobs, margin)).ToArray();
+            string Say((Result Result, int Most)[] r) => $"alive {string.Join("/", r.Select(x => x.Result.Alive))} (most {string.Join("/", r.Select(x => x.Most))}), "
+                + $"bred {r.Sum(x => x.Result.Bred)}, starved {r.Sum(x => x.Result.Starved)}, none left {r.Count(x => x.Result.Alive == 0)}/{r.Length}, "
+                + $"eaten {r.Average(x => x.Result.Eaten / hours):0}/h a garden";
+            text.AppendLine($"{hours} h, {name}: one grove: {Say(one)}");
+            text.AppendLine($"{hours} h, {name}: stable K=3: {Say(full)}");
+        }
         Assert.Skip(text.ToString());
     }
 

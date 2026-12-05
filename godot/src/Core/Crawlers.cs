@@ -451,9 +451,11 @@ sealed class BreedCommand : Command
         foreach (var node in colony.Garden.Nodes)
             if (Colony.Ripe(node)) ripe++;
         int crawlers = colony.Crawlers.Count;
-        if (colony.BreedHomeCap > 0 && crawlers >= colony.BreedHomeCap * colony.Garden.Nodes.Count(n => n.Spec.Kind == NodeKind.Home)) return 0;
-        if (crawlers >= ripe) return 0;
-        return Tuning.CrawlerBreedWeight * ripe / (ripe + 2.0 * crawlers) * Love(crawler, Kind);
+        if (crawlers >= ripe || colony.Hungry) return 0;
+        double supply = colony.FoodSupply;
+        if (supply <= 0) return 0;
+        double share = 1 - (crawlers + 1) * colony.BerriesNeeded * colony.BreedMargin / supply;
+        return Math.Max(0, Tuning.CrawlerBreedWeight * share) * Love(crawler, Kind);
     }
 
     public override void Start(Crawler crawler, Colony colony)
@@ -629,9 +631,73 @@ public sealed class Colony
 
     // The base crawler's health drain a second (Tuning's; the food-gate sim tries others).
     public double DrainPerSecond = Tuning.CrawlerDrainPerSecond;
-    // Breed's cap (step 7d; Tuning.CrawlerBreedHomeCap): above 0, Breed weighs 0 once the crawlers are this many times
-    // the Homes. 0: no such cap (the rule agreed Dec 5; the food-gate sim tries others).
-    public double BreedHomeCap = Tuning.CrawlerBreedHomeCap;
+    // Breed's margin (Tuning.CrawlerBreedMargin; the food-gate sim tries others).
+    public double BreedMargin = Tuning.CrawlerBreedMargin;
+
+    // ==== FOOD SUPPLY (Breed, 7d) ==== \\
+    // The growth blobs that reached a Berry-bearer powered enough to ripen fruit (its first on the blob's walk, full or
+    // not: Garden.Walk), minute by minute over the last CrawlerSupplyMinutes on the garden's clock (Tracking.Age, so it
+    // runs with or without crawlers), and when a crawler last went Starving or starved. Saved (FoodSave).
+    readonly int[] foodMinutes = new int[Tuning.CrawlerSupplyMinutes];
+    long foodMinute;
+    double lastHungry = double.NegativeInfinity;
+
+    double Clock => garden.Tracking.Age;
+
+    // Moves the minutes on to now, clearing those that passed.
+    void RollMinutes()
+    {
+        long now = (long)Math.Floor(Clock / 60);
+        if (now - foodMinute >= foodMinutes.Length) Array.Clear(foodMinutes);
+        else for (long m = foodMinute + 1; m <= now; m++) foodMinutes[m % foodMinutes.Length] = 0;
+        foodMinute = Math.Max(foodMinute, now);
+    }
+
+    internal void FoodBlob()
+    {
+        RollMinutes();
+        foodMinutes[foodMinute % foodMinutes.Length]++;
+    }
+
+    // Those blobs over the last CrawlerSupplyMinutes (the minute under way counts as one of them), and the Berries they
+    // could grow (a blob's BlobGrowth of a Berry's FruitGrowth): what the food-bearers could feed with room to grow,
+    // which Berries grown can't show, as a fed colony keeps its Homes full. (A Big Grove's bigger blobs count as one.)
+    public int FoodBlobs
+    {
+        get
+        {
+            RollMinutes();
+            return foodMinutes.Sum();
+        }
+    }
+
+    public double FoodSupply => FoodBlobs * (double)Tuning.BlobGrowth / Tuning.FruitGrowth;
+
+    // What one base crawler eats over that time: its drain ÷ a full Berry's worth (about 40 an hour).
+    public double BerriesNeeded =>
+        DrainPerSecond * Tuning.CrawlerSupplyMinutes * 60 / (NodeBase.FruitStore * Tuning.CrawlerEatRatio);
+
+    // A crawler went Starving or starved within CrawlerStarvingBrakeSeconds: the colony is short of food now.
+    public bool Hungry => Clock - lastHungry < Tuning.CrawlerStarvingBrakeSeconds;
+
+    public FoodSave FoodToSave()
+    {
+        RollMinutes();
+        int n = foodMinutes.Length;
+        // Oldest minute first, the minute under way last.
+        var minutes = Enumerable.Range(1, n).Select(i => foodMinutes[(foodMinute + i) % n]).ToList();
+        return new FoodSave(minutes, double.IsNegativeInfinity(lastHungry) ? null : Clock - lastHungry);
+    }
+
+    internal void LoadFood(FoodSave save)
+    {
+        foodMinute = (long)Math.Floor(Clock / 60);
+        int n = foodMinutes.Length;
+        var minutes = save.Minutes.TakeLast(n).ToList();
+        for (int i = 0; i < minutes.Count; i++)
+            foodMinutes[(foodMinute - (minutes.Count - 1 - i) + n * 2) % n] = minutes[i];
+        if (save.SinceHungry is { } since) lastHungry = Clock - since;
+    }
 
     // Seconds of crawler time run (the colony's clock).
     public double Time { get; private set; }
@@ -735,6 +801,7 @@ public sealed class Colony
         crawler.Plan.Clear();
         Crawlers.Remove(crawler);
         Deaths[cause] = Deaths.GetValueOrDefault(cause) + 1;
+        if (cause == DeathCause.Starved) lastHungry = Clock;
     }
 
     // Parts left the garden (a prune, or a wildflower ending): a crawler standing on one, or whose next step is one,
@@ -841,6 +908,7 @@ public sealed class Colony
         Unclaim(c);
         if (kind != CommandKind.Frustrated) c.FrustratedBy = null;
         c.Command = kind;
+        if (kind == CommandKind.Starving) lastHungry = Clock;
         Command.All[kind].Start(c, this);
     }
 
@@ -1142,3 +1210,8 @@ public sealed class Colony
 // A crawler as saved (the old ICrawlerSave, plus the flag reserved for Execute): its type, preference, health and the
 // part it stands on (the part's saved id).
 public sealed record CrawlerSave(CrawlerKind Type, CommandKind Preference, double Health, int Node, bool Flagged = false);
+
+// Breed's food record (step 7d), saved so a loaded garden breeds as it would have: the Berries grown each minute of the
+// last CrawlerSupplyMinutes, oldest first, the minute under way last; and how long ago a crawler last went Starving or
+// starved (null: never).
+public sealed record FoodSave(List<int> Minutes, double? SinceHungry = null);

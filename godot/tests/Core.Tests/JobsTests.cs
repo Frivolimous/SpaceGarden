@@ -64,24 +64,67 @@ public class JobsTests
 
     // ==== BREED ==== \\
 
+    // Breed weighs by the food supply (Jeremy, Dec 5): 10 × (1 − (C + 1) × d × 1.25 ÷ S), S the Berries the growth
+    // blobs reaching food-bearers over the last hour could grow and d what a crawler eats in an hour; 0 when that runs
+    // out, when C >= the ripe Berries, and for 10 minutes after a crawler went Starving.
     [Fact]
-    public void BreedWeighsByRipeBerriesPerCrawlerAndNeverWhenCrawlersOutnumberThem()
+    public void BreedWeighsByTheFoodSupplyAgainstTheColonysNeed()
     {
         var (garden, a, b) = Line();
-        var crawler = garden.Colony.Spawn(garden.Core, preference: CommandKind.Wander);
+        var colony = garden.Colony;
+        var crawler = colony.Spawn(garden.Core, preference: CommandKind.Wander);
+        double d = Tuning.CrawlerDrainPerSecond * 3600 / (100 * Tuning.CrawlerEatRatio);
+        Assert.Equal(d, colony.BerriesNeeded, 9); // about 40 an hour
+        Assert.InRange(d, 39, 40);
         Assert.Equal(0, W(CommandKind.Breed, crawler, garden)); // no Berry
-        var home = Bearing(garden, b, NodeKind.Home, fill: 0.5f); // unripe
-        Assert.Equal(0, W(CommandKind.Breed, crawler, garden));
-        home.Fruits[0].Power = 100; // R = 1, C = 1: C >= R
-        Assert.Equal(0, W(CommandKind.Breed, crawler, garden));
-        foreach (var berry in home.Fruits) berry.Power = 100; // R = 3, C = 1
-        Assert.Equal(10.0 * 3 / (3 + 2), W(CommandKind.Breed, crawler, garden), 9);
+        Bearing(garden, b, NodeKind.Home); // 3 ripe Berries, but no growth blob has reached it
+        Assert.Equal(0, colony.FoodBlobs);
+        Assert.Equal(0, W(CommandKind.Breed, crawler, garden)); // no supply
+        for (int i = 0; i < 2000; i++) colony.FoodBlob(); // 2000 blobs: 200 Berries an hour
+        double Expect(int c) => Math.Max(0, 10 * (1 - (c + 1) * d * 1.25 / 200));
+        Assert.Equal(Expect(1), W(CommandKind.Breed, crawler, garden), 5);
         crawler.Preference = CommandKind.Breed;
-        Assert.Equal(10.0 * 3 / 5 * 3, W(CommandKind.Breed, crawler, garden), 9); // loved: ×3
-        garden.Colony.Spawn(garden.Core); // C = 2: 3 / 7
-        Assert.Equal(10.0 * 3 / 7 * 3, W(CommandKind.Breed, crawler, garden), 9);
-        garden.Colony.Spawn(garden.Core); // C = 3 = R
+        Assert.Equal(Expect(1) * 3, W(CommandKind.Breed, crawler, garden), 5); // loved: ×3
+        colony.Spawn(garden.Core); // C = 2: 3 × 49.5 of 200
+        Assert.Equal(Expect(2) * 3, W(CommandKind.Breed, crawler, garden), 5);
+        colony.Spawn(garden.Core); // C = 3 = R: 0 whatever the supply
         Assert.Equal(0, W(CommandKind.Breed, crawler, garden));
+        colony.Kill(colony.Crawlers[^1], DeathCause.Executed);
+        for (int i = 0; i < 4000; i++) colony.FoodBlob(); // 600 Berries an hour: C = 2, (C + 1) × 49.5 under it
+        Assert.True(W(CommandKind.Breed, crawler, garden) > 0);
+
+        // The brake: a crawler goes Starving, and for 10 minutes nobody breeds.
+        colony.SetCommand(colony.Crawlers[^1], CommandKind.Starving);
+        Assert.True(colony.Hungry);
+        Assert.Equal(0, W(CommandKind.Breed, crawler, garden));
+        garden.Tracking.Age += Tuning.CrawlerStarvingBrakeSeconds + 1;
+        Assert.False(colony.Hungry);
+        Assert.True(W(CommandKind.Breed, crawler, garden) > 0);
+        // The supply is the last hour's: an hour on, it has gone.
+        garden.Tracking.Age += 3600;
+        Assert.Equal(0, colony.FoodBlobs);
+        Assert.Equal(0, W(CommandKind.Breed, crawler, garden));
+    }
+
+    // The food record is saved, so a loaded garden breeds as it would have.
+    [Fact]
+    public void TheFoodRecordIsSaved()
+    {
+        var (garden, _, b) = Line();
+        var colony = garden.Colony;
+        colony.Spawn(garden.Core);
+        for (int i = 0; i < 500; i++) colony.FoodBlob();
+        garden.Tracking.Age += 120;
+        for (int i = 0; i < 300; i++) colony.FoodBlob();
+        colony.SetCommand(colony.Crawlers[0], CommandKind.Starving);
+        garden.Tracking.Age += 100;
+        var json = JsonSerializer.Serialize(garden.ToSave(), SaveJson.Options);
+        var loaded = Garden.FromSave(JsonSerializer.Deserialize<GardenSave>(json, SaveJson.Options)!, 7);
+        Assert.Equal(800, loaded.Colony.FoodBlobs);
+        Assert.True(loaded.Colony.Hungry);
+        loaded.Tracking.Age += 3600 - 110; // the first 500 are past the hour, the 300 not yet
+        Assert.Equal(300, loaded.Colony.FoodBlobs);
+        Assert.False(loaded.Colony.Hungry);
     }
 
     // A crawler at 0.4 health eats Berry after Berry until it is past its breeding health, and ends: a child is born

@@ -1306,6 +1306,8 @@ public sealed class Garden
         int hops = Tuning.BlobMaxHops)
     {
         Amplified = 1;
+        // (Breed's supply, step 7d: the first Berry-bearer powered enough to ripen fruit that a growth blob reaches, full or not.)
+        bool fed = genes;
         route?.Add(from);
         var at = from;
         for (int hop = 0; hop < hops; hop++)
@@ -1316,6 +1318,11 @@ public sealed class Garden
             at = next;
             route?.Add(at);
             if (TrackTraffic) CountTraffic(cameFrom, at, genes ? BlobKind.Genes : BlobKind.Growth);
+            if (!fed && Colony.BearsFood(at) && at.Fill >= Tuning.CrawlerRipeFill)
+            {
+                fed = true;
+                Colony.FoodBlob();
+            }
             if (genes ? CatchesGenes(at) : Absorbs(at, counts)) return at;
             if (Amplified == 1 && at.Spec.DoublesBlobs)
             {
@@ -2882,7 +2889,8 @@ public sealed class Garden
         new HubSave(HubPool, HubPoints, HubPointsEarned, HubGenes, new(HubLevels)), Tutorial,
         new ChecklistSave(ticked.ToList(), acted.ToList(), popups.ToList(), ChecklistCollapsed),
         Colony.Crawlers.Count > 0 ? Colony.ToSave() : null, Colony.Learned.Count > 0 ? Colony.Learned.ToList() : null,
-        Colony.WisdomEarned > 0 ? Colony.Wisdom : null, Colony.WisdomEarned > 0 ? Colony.WisdomEarned : null);
+        Colony.WisdomEarned > 0 ? Colony.Wisdom : null, Colony.WisdomEarned > 0 ? Colony.WisdomEarned : null,
+        Colony.FoodBlobs > 0 || Colony.Hungry ? Colony.FoodToSave() : null);
 
     // Parts are saved in the order they grew, so a parent always comes before its children.
     public static Garden FromSave(GardenSave save, int? seed = null)
@@ -2955,6 +2963,7 @@ public sealed class Garden
         foreach (var job in save.Jobs ?? []) garden.Colony.Learn(job);
         garden.Colony.Wisdom = save.Wisdom ?? 0;
         garden.Colony.WisdomEarned = save.WisdomEarned ?? 0;
+        if (save.Food != null) garden.Colony.LoadFood(save.Food);
         foreach (var c in save.Crawlers ?? [])
             garden.Colony.Load(c, byId.TryGetValue(c.Node, out var at) && !at.Spec.IsFruit ? at : garden.Core);
         garden.loading = false;
@@ -3071,13 +3080,14 @@ public sealed record NodeSave(int Id, NodeKind Kind, int ParentId, float X, floa
 // levels. Tutorial since Nov 3: the opening tutorial's step, null when there's none. Crawlers since step 7b, an
 // optional field on version 9 for now (7f settles the version): null when there are none. Jobs since step 7d, the
 // jobs the colony learned (see Colony.Learn), also optional on 9: null when none. Wisdom and WisdomEarned since 7d
-// (jobs), the colony's wisdom balance and lifetime total, optional on 9: null before any is earned.)
+// (jobs), the colony's wisdom balance and lifetime total, optional on 9: null before any is earned; Food, Breed's food
+// record (Colony.FoodToSave), also optional: null with no food blob in the last hour and no hunger.)
 public sealed record GardenSave(Layout Layout, double EconomyClock, Capacity Capacity, List<NodeSave> Nodes,
     double Genes = 0, List<ShapingSave>? Shaping = null, TrackingSave? Tracking = null, double GeneBalance = 0,
     ResearchSave? Research = null, List<NodeKind>? WildUnlocked = null, Dictionary<NodeKind, int>? WildCaps = null,
     List<EvolutionSave>? Evolutions = null, HubSave? Hub = null, TutorialStep? Tutorial = null,
     ChecklistSave? Checklist = null, List<CrawlerSave>? Crawlers = null, List<CommandKind>? Jobs = null,
-    double? Wisdom = null, double? WisdomEarned = null);
+    double? Wisdom = null, double? WisdomEarned = null, FoodSave? Food = null);
 
 // The tutorial's checklists (Dec 1): the items ticked (in order), the player's acts, the popups waiting, and whether Next
 // steps is minimized.

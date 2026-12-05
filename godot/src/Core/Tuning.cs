@@ -430,13 +430,16 @@ public static class Tuning
     // the nearest. That part (or seedling) is where the Watts goes.
     public const double CrawlerPowerSeedlingBase = 20, CrawlerPowerPull = 60, CrawlerPowerLowFill = 0.8;
     public const int CrawlerPowerNear = 5;
-    // The other learned jobs (step 7d; Jeremy, Dec 5). Breed weighs CrawlerBreedWeight × R ÷ (R + 2C), R the ripe
-    // Berries and C the crawlers alive, 0 with C >= R: kept rare, as few births fill a colony. It eats Berries until
-    // it is past its breeding health, so the next step a child is born, and ends there.
-    public const double CrawlerBreedWeight = 10;
-    // A cap Jeremy may choose (FoodGateTests.BreedFoodGate): above 0, Breed weighs 0 once the crawlers are this many
-    // times the Homes. Off (0) as agreed Dec 5; the sim found 2 keeps the stable gardens fed (DESIGN.md, Built in 7d (jobs)).
-    public const double CrawlerBreedHomeCap = 0;
+    // The other learned jobs (step 7d; Jeremy, Dec 5). Breed is fed by the supply (Jeremy, Dec 5: groves, not Homes,
+    // feed crawlers): it weighs CrawlerBreedWeight × (1 − (C + 1) × d × CrawlerBreedMargin ÷ S), at least 0, S the
+    // Berries that the growth blobs reaching food-bearers over the last CrawlerSupplyMinutes (an hour) could grow (full
+    // or not: Colony.FoodSupply), C the crawlers alive and d what one eats in that time
+    // (its drain ÷ a full Berry's worth: about 40 an hour). So it fades to 0 as the colony nears what its food feeds.
+    // Also 0 with C >= the ripe Berries, and for CrawlerStarvingBrakeSeconds after any crawler went Starving or starved.
+    // It eats Berries until it is past its breeding health, so the next step a child is born, and ends there.
+    public const double CrawlerBreedWeight = 10, CrawlerBreedMargin = 1.25;
+    public const int CrawlerSupplyMinutes = 60;
+    public const double CrawlerStarvingBrakeSeconds = 600;
     // Dance weighs CrawlerDanceBase + CrawlerDancePull × what the core is missing (0 once it's full). A dance is
     // CrawlerDanceHops hops of a second on the core, each adding CrawlerDanceShare of the core's store: the old 0.25 a
     // tick (15 a second) into an old core of 300, so 40 a second on an 800 core, 280 a dance. Uncapped: past full, the
