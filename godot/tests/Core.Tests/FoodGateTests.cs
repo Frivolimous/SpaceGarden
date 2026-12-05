@@ -516,6 +516,120 @@ public class FoodGateTests
         Assert.Skip(text.ToString());
     }
 
+    // FOODGATE=6: what the jobs are worth against the parts (step 7d, jobs). The stable garden (seeds 1-3) as tended, and
+    // with 3 Homes near the groves in 3 labs' places and their crawlers taught Research, Power, Dance, Tend and Ponder
+    // (not Breed, so the count holds; or JOBS=a,b to pick), each lived through for 6 hours after half an hour's warm-up.
+    // Per crawler-hour: its time on each command and each job's output; per part-hour: a lab's genes reaching the core,
+    // a generator's power, a grove's growth, a Home's upkeep; and both gardens' totals.
+    [Fact]
+    public void JobsWorthAid()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("FOODGATE") == "6", "a tuning aid, run by hand (FOODGATE=6)");
+        double hours = double.Parse(Environment.GetEnvironmentVariable("WORTHHOURS") ?? "6", System.Globalization.CultureInfo.InvariantCulture);
+        var jobs = (Environment.GetEnvironmentVariable("JOBS") ?? "Research,Power,Dance,Tend,Ponder")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<CommandKind>).ToArray();
+        var text = new StringBuilder();
+        int[] seeds = [1, 2, 3];
+        Parallel.ForEach(seeds, seed => Tended(seed));
+        var lines = seeds.AsParallel().AsOrdered().Select(seed =>
+        {
+            var sb = new StringBuilder();
+            foreach (bool homes in new[] { false, true })
+            {
+                var g = homes ? Stable(seed, 3, Spot.Near) : Tended(seed);
+                foreach (var job in jobs) if (homes) g.Colony.Learn(job);
+                foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
+                g.Grow(1800);
+                var col = g.Colony;
+                double genes0 = g.Genes, carried0 = col.GenesCarried, power0 = col.PowerCarried, dance0 = col.DancePower;
+                int tended0 = col.Tended, done0 = col.Completed, eaten0 = col.Eaten, researched0 = col.Researched, powered0 = col.Powered, danced0 = col.Danced;
+                double wisdom0 = col.WisdomEarned, crawlerSeconds = 0, gen = 0, upkeepHomes = 0, groveGrowth = 0, production = 0, upkeep = 0;
+                var time = new Dictionary<CommandKind, double>();
+                int steps = (int)(hours * Hour / Tuning.EconomyStepSeconds);
+                for (int i = 0; i < steps; i++)
+                {
+                    g.Grow(Tuning.EconomyStepSeconds);
+                    foreach (var c in col.Crawlers) time[c.Command] = time.GetValueOrDefault(c.Command) + Tuning.EconomyStepSeconds;
+                    crawlerSeconds += col.Crawlers.Count * Tuning.EconomyStepSeconds;
+                    if (i % 80 == 0) // (every 30 s)
+                    {
+                        foreach (var n in g.Nodes)
+                        {
+                            if (n.Spec.Kind == NodeKind.Generator) gen += Garden.ProductionPerSecond(n) * 30;
+                            if (n.Spec.Kind == NodeKind.Home) upkeepHomes += Garden.UpkeepPerSecond(n) * 30;
+                            if (n.Spec.Sends == BlobKind.Growth) groveGrowth += Garden.BlobsPerHour(n) * Tuning.BlobGrowth * 30 / Hour;
+                            production += Garden.ProductionPerSecond(n) * 30;
+                            upkeep += Garden.UpkeepPerSecond(n) * 30;
+                        }
+                    }
+                }
+                double ch = crawlerSeconds / Hour;
+                int labs = Count(g, NodeKind.Lab), gens = Count(g, NodeKind.Generator), groves = g.Nodes.Count(n => n.Spec.Sends == BlobKind.Growth);
+                double labGenes = g.Genes - genes0 - (col.GenesCarried - carried0);
+                sb.AppendLine($"seed {seed}, {(homes ? "3 Homes, " + col.Crawlers.Count + " crawlers alive at the end" : "as tended (labs)")}: "
+                    + $"{labs} labs, {gens} generators, {groves} groves; genes {(g.Genes - genes0) / hours:0}/h "
+                    + $"(labs {labGenes / hours:0}/h, {labGenes / hours / Math.Max(1, labs):0}/h a lab); "
+                    + $"generators {gen / hours / Math.Max(1, gens):0} power/h each; groves {groveGrowth / hours / Math.Max(1, groves):0.0} growth/h each; "
+                    + $"garden power made {production / hours:0}/h, upkeep {upkeep / hours:0}/h");
+                if (!homes) continue;
+                sb.AppendLine($"   {ch:0.0} crawler-hours; a crawler-hour: Research {(col.GenesCarried - carried0) / ch:0} genes ({(col.Researched - researched0) / ch:0.0} Notes), "
+                    + $"Power {(col.PowerCarried - power0) / ch:0} power ({(col.Powered - powered0) / ch:0.0} Watts), Dance {(col.DancePower - dance0) / ch:0} power ({(col.Danced - danced0) / ch:0.0} dances), "
+                    + $"Tend {(col.Tended - tended0) * Tuning.CrawlerTendGrowth / ch:0.0} growth ({(col.Tended - tended0) / ch:0.0} tends, {(col.Completed - done0) / ch:0.0} completed), "
+                    + $"wisdom {(col.WisdomEarned - wisdom0) / ch:0.0} (Ponder's {(col.WisdomEarned - wisdom0 - ch * 60) / ch:0.00}), eats {(col.Eaten - eaten0) / ch:0.0} Berries; "
+                    + $"a Home's upkeep {upkeepHomes / hours / 3:0}/h");
+                sb.AppendLine("   time: " + string.Join(", ", time.OrderByDescending(t => t.Value).Select(t => $"{t.Key} {t.Value / crawlerSeconds:0%}")));
+            }
+            return sb.ToString();
+        }).ToArray();
+        foreach (var l in lines) text.Append(l);
+        Assert.Skip(text.ToString());
+    }
+
+    // FOODGATE=7: the density sweep (step 7d, jobs). The stable garden (seeds 1-3) with K Homes in the places of the K
+    // labs nearest its groves (K from DENSITYK, default 0,1,2,3,5,7), their crawlers taught Research, Power, Dance, Tend
+    // and Ponder (not Breed), lived through for 3 hours after half an hour's warm-up. Per K: the labs' genes and the
+    // crawlers' genes an hour, the power made against the upkeep, and starvation; so where the total peaks.
+    [Fact]
+    public void JobsDensityAid()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("FOODGATE") == "7", "a tuning aid, run by hand (FOODGATE=7)");
+        var ks = (Environment.GetEnvironmentVariable("DENSITYK") ?? "0,1,2,3,5,7").Split(',').Select(int.Parse).ToArray();
+        const double hours = 3;
+        int[] seeds = [1, 2, 3];
+        Parallel.ForEach(seeds, seed => Tended(seed));
+        var cases = ks.SelectMany(k => seeds.Select(s => (K: k, Seed: s))).ToArray();
+        var results = cases.AsParallel().AsOrdered().Select(c =>
+        {
+            var g = c.K == 0 ? Tended(c.Seed) : Stable(c.Seed, c.K, Spot.Near);
+            foreach (var job in new[] { CommandKind.Research, CommandKind.Power, CommandKind.Dance, CommandKind.Tend, CommandKind.Ponder })
+                g.Colony.Learn(job);
+            foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
+            g.Grow(1800);
+            var col = g.Colony;
+            double genes0 = g.Genes, carried0 = col.GenesCarried, power0 = col.PowerCarried + col.DancePower, made = 0, upkeep = 0;
+            int starved0 = col.Deaths.GetValueOrDefault(DeathCause.Starved);
+            int steps = (int)(hours * Hour / Tuning.EconomyStepSeconds);
+            for (int i = 0; i < steps; i += 80)
+            {
+                g.Grow(80 * Tuning.EconomyStepSeconds);
+                foreach (var n in g.Nodes)
+                {
+                    made += Garden.ProductionPerSecond(n) * 30;
+                    upkeep += Garden.UpkeepPerSecond(n) * 30;
+                }
+            }
+            double carried = col.GenesCarried - carried0;
+            return (c.K, c.Seed, Labs: Count(g, NodeKind.Lab), Crawlers: col.Crawlers.Count, LabGenes: (g.Genes - genes0 - carried) / hours,
+                Carried: carried / hours, Delivered: (col.PowerCarried + col.DancePower - power0) / hours, Made: made / hours, Upkeep: upkeep / hours,
+                Starved: col.Deaths.GetValueOrDefault(DeathCause.Starved) - starved0, Fill: g.Nodes.Where(n => !n.Spec.IsFruit).Average(n => Math.Min(1, n.Fill)));
+        }).ToArray();
+        var text = new StringBuilder("K Homes: labs, crawlers alive | genes/h from labs + carried (Research) = total | power made - upkeep, delivered by crawlers | mean fill | starved\n");
+        foreach (var r in results)
+            text.AppendLine($"K={r.K} seed {r.Seed}: {r.Labs} labs, {r.Crawlers} crawlers | {r.LabGenes:0} + {r.Carried:0} = {r.LabGenes + r.Carried:0} "
+                + $"| {r.Made - r.Upkeep:0}/h net, {r.Delivered:0}/h delivered | fill {r.Fill:0%} | starved {r.Starved}");
+        Assert.Skip(text.ToString());
+    }
+
     // ==== ONE GROVE ==== \\
 
     // The tuning target (Jeremy, Dec 4): one grove feeds one crawler, with a margin. The tended garden cut down to one
