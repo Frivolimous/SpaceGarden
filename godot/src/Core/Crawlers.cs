@@ -380,7 +380,7 @@ sealed class ResearchCommand : CarryCommand
 
     protected override void Deliver(Crawler crawler, Colony colony, PlantNode fruit)
     {
-        double genes = fruit.Power * Tuning.CrawlerResearchRatio;
+        double genes = fruit.Power * colony.ResearchRatio;
         colony.Garden.Deliver(genes);
         colony.GenesCarried += genes;
         colony.Researched++;
@@ -633,6 +633,8 @@ public sealed class Colony
     public double DrainPerSecond = Tuning.CrawlerDrainPerSecond;
     // Breed's margin (Tuning.CrawlerBreedMargin; the food-gate sim tries others).
     public double BreedMargin = Tuning.CrawlerBreedMargin;
+    // A Note's worth in genes, as a share of its power (Tuning.CrawlerResearchRatio; the parity aid tries others).
+    public double ResearchRatio = Tuning.CrawlerResearchRatio;
 
     // ==== FOOD SUPPLY (Breed, 7d) ==== \\
     // The growth blobs that reached a Berry-bearer powered enough to ripen fruit (its first on the blob's walk, full or

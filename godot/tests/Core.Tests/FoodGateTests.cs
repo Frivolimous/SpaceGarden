@@ -630,6 +630,87 @@ public class FoodGateTests
         Assert.Skip(text.ToString());
     }
 
+
+    // FOODGATE=8: Research parity (Jeremy, Dec 5). Only Research is learned. The baseline is the stable garden as the
+    // smart player tended it (no Homes, no crawlers). Then K Homes and G new groves take labs' places (groves at the
+    // labs farthest from any grove, to spread the growth; then Homes at the labs nearest a grove), K from PARITYK
+    // (default 0,2,4,6,8,10,12), G = round(K × PARITYGROVES) (default 0.5). Each lived through for 3 hours after half an
+    // hour's warm-up, with a Note worth its full power (ResearchRatio 1), so the Notes' power carried is measured and the
+    // genes at any ratio r are the labs' + r × that. Per K: working parts (not stems, Homes or fruit) and crawlers per
+    // part, the labs' genes, the Notes carried and their power, and the ratio that gives the baseline's genes.
+    [Fact]
+    public void ResearchParityAid()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("FOODGATE") == "8", "a tuning aid, run by hand (FOODGATE=8)");
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var ks = (Environment.GetEnvironmentVariable("PARITYK") ?? "0,2,4,6,8,10,12").Split(',').Select(int.Parse).ToArray();
+        double perK = double.Parse(Environment.GetEnvironmentVariable("PARITYGROVES") ?? "0.5", inv);
+        double hours = double.Parse(Environment.GetEnvironmentVariable("PARITYHOURS") ?? "3", inv);
+        int[] seeds = [1, 2, 3];
+        Parallel.ForEach(seeds, seed => Tended(seed));
+        var cases = ks.SelectMany(k => seeds.Select(s => (K: k, Seed: s))).ToArray();
+        var results = cases.AsParallel().AsOrdered().Select(c =>
+        {
+            int groves = (int)Math.Round(c.K * perK);
+            var g = Mixed(c.Seed, c.K, groves);
+            g.Colony.Learn(CommandKind.Research);
+            g.Colony.ResearchRatio = 1;
+            foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
+            g.Grow(1800);
+            var col = g.Colony;
+            double genes0 = g.Genes, carried0 = col.GenesCarried;
+            int notes0 = col.Researched, starved0 = col.Deaths.GetValueOrDefault(DeathCause.Starved), eaten0 = col.Eaten;
+            for (double t = 0; t < hours * Hour; t += 60) g.Grow(60);
+            double carried = (col.GenesCarried - carried0) / hours;
+            int working = g.Nodes.Count(n => !n.Spec.IsFruit && n.Spec.Kind is not (NodeKind.Core or NodeKind.Stem or NodeKind.Home or NodeKind.BigStem));
+            return (c.K, c.Seed, Groves: g.Nodes.Count(n => n.Spec.Sends == BlobKind.Growth), Labs: Count(g, NodeKind.Lab), Working: working,
+                Crawlers: col.Crawlers.Count, LabGenes: (g.Genes - genes0) / hours - carried, NotePower: carried,
+                Notes: (col.Researched - notes0) / hours, Eaten: (col.Eaten - eaten0) / hours,
+                Starved: col.Deaths.GetValueOrDefault(DeathCause.Starved) - starved0);
+        }).ToArray();
+        var text = new StringBuilder($"PARITYGROVES {perK}, {hours} h. K Homes: groves, labs, working parts, crawlers alive (per part) | labs' genes/h, Notes/h carried (power/h) | ratio for parity | eaten/h, starved\n");
+        foreach (var r in results)
+        {
+            var b = results.First(x => x.K == 0 && x.Seed == r.Seed);
+            string parity = r.NotePower > 0 ? $"{(b.LabGenes - r.LabGenes) / r.NotePower:0.000}" : "-";
+            text.AppendLine($"K={r.K} seed {r.Seed}: {r.Groves} groves, {r.Labs} labs, {r.Working} parts, {r.Crawlers} crawlers (1 per {r.Working / Math.Max(1.0, r.Crawlers):0.0}) "
+                + $"| {r.LabGenes:0} genes, {r.Notes:0.0} Notes ({r.NotePower:0} power) | parity ratio {parity} | eaten {r.Eaten:0.0}/h, starved {r.Starved}");
+        }
+        // The genes at each tried ratio (RATIOS, default 0.05,0.1,0.2,0.5), as K grows: where the total peaks.
+        foreach (double ratio in (Environment.GetEnvironmentVariable("RATIOS") ?? "0.05,0.1,0.2,0.5").Split(',').Select(s => double.Parse(s, inv)))
+        {
+            text.Append($"ratio {ratio}: genes/h by K ({string.Join(",", ks)}):");
+            foreach (int seed in seeds)
+                text.Append($" seed {seed} " + string.Join(" ", results.Where(r => r.Seed == seed).Select(r => $"{r.LabGenes + ratio * r.NotePower:0}")) + ";");
+            text.AppendLine();
+        }
+        Assert.Skip(text.ToString());
+    }
+
+    // The stable garden with G new groves and then K Homes in labs' places (see ResearchParityAid).
+    static Garden Mixed(int seed, int homes, int groves)
+    {
+        var garden = Tended(seed);
+        garden.CoreBought = Math.Max(garden.CoreBought, Tuning.HomeStep + 1);
+        PlantNode Replace(Func<List<PlantNode>, List<PlantNode>, PlantNode> pick, NodeKind kind)
+        {
+            var labs = garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Parent != null).ToList();
+            if (labs.Count == 0) throw new InvalidOperationException("no lab left to replace");
+            var growers = garden.Nodes.Where(n => n.Spec.Sends == BlobKind.Growth).ToList();
+            var lab = pick(labs, growers);
+            var parent = lab.Parent!;
+            garden.Prune(lab);
+            var part = garden.GrowBranch(parent, kind) ?? throw new InvalidOperationException($"no room for a {kind}");
+            part.Power = part.Store / 2;
+            return part;
+        }
+        for (int i = 0; i < groves; i++)
+            Replace((labs, growers) => labs.MaxBy(n => growers.Min(g => Hops(garden, n, g)))!, NodeKind.Grove);
+        for (int k = 0; k < homes; k++)
+            Replace((labs, growers) => labs.MinBy(n => growers.Min(g => Hops(garden, n, g)))!, NodeKind.Home);
+        garden.ForgetPrune();
+        return garden;
+    }
     // ==== ONE GROVE ==== \\
 
     // The tuning target (Jeremy, Dec 4): one grove feeds one crawler, with a margin. The tended garden cut down to one
