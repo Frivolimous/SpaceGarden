@@ -239,21 +239,21 @@ public class CrawlerTests
     }
 
     [Fact]
-    public void TheLowestScoreWinsAndAHungryCrawlerEats()
+    public void AHungryCrawlerAlwaysEatsAndTheRestIsRolledByWeight()
     {
         var (garden, a, b, c) = Line();
         var crawler = garden.Colony.Spawn(a);
-        var eat = Command.All[CommandKind.Eat];
-        Assert.Equal(Tuning.CrawlerNotNow, eat.Score(crawler, garden.Colony));
+        crawler.Preference = CommandKind.Wander;
         crawler.Health = 0.4;
-        Assert.Equal(0.2, eat.Score(crawler, garden.Colony), 1e-9);
-        for (int i = 0; i < 50; i++)
-        {
-            Assert.InRange(Command.All[CommandKind.Wander].Score(crawler, garden.Colony), 0.9, 1.05); // loved: −0.10
-            Assert.InRange(Command.All[CommandKind.Idle].Score(crawler, garden.Colony), 1, 1.15);
-        }
-        Assert.Equal(Tuning.CrawlerNotNow, Command.All[CommandKind.Frustrated].Score(crawler, garden.Colony));
-        Assert.Equal(Tuning.CrawlerNotNow, Command.All[CommandKind.Starving].Score(crawler, garden.Colony));
+        Assert.Equal(new Dictionary<CommandKind, double> { [CommandKind.Eat] = 1 }, garden.Colony.Chances(crawler));
+        crawler.Health = 1;
+        foreach (var kind in new[] { CommandKind.Eat, CommandKind.Frustrated, CommandKind.Starving })
+            Assert.Equal(0, Command.All[kind].Weight(crawler, garden.Colony));
+        Assert.Equal(20, Command.All[CommandKind.Wander].Weight(crawler, garden.Colony)); // loved: ×2
+        Assert.Equal(10, Command.All[CommandKind.Idle].Weight(crawler, garden.Colony));
+        var chances = garden.Colony.Chances(crawler);
+        Assert.Equal(2.0 / 3, chances[CommandKind.Wander], 9);
+        Assert.Equal(1.0 / 3, chances[CommandKind.Idle], 9);
     }
 
     [Fact]
@@ -270,12 +270,12 @@ public class CrawlerTests
             seen.Add(crawler.Command);
         }
         Assert.Equal([CommandKind.Wander, CommandKind.Idle], seen.Order());
-        // Loved, Wander's −0.10 against a 0.15 jitter wins about 94% of the picks (unloved, half).
+        // Loved, Wander weighs 20 against Idle's 10: two picks in three.
+        crawler.Preference = CommandKind.Wander;
         int wanders = 0;
         for (int i = 0; i < 10000; i++)
-            if (Command.All[CommandKind.Wander].Score(crawler, garden.Colony) < Command.All[CommandKind.Idle].Score(crawler, garden.Colony))
-                wanders++;
-        Assert.InRange(wanders, 9200, 9650);
+            if (garden.Colony.Pick(crawler) == CommandKind.Wander) wanders++;
+        Assert.InRange(wanders, 6400, 6950);
     }
 
     // ==== PRUNING ==== \\

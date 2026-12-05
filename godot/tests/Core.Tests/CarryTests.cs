@@ -101,50 +101,59 @@ public class CarryTests
         Assert.Empty(old.Colony.Learned);
     }
 
-    // ==== SCORES ==== \\
+    // ==== WEIGHTS ==== \
 
     [Fact]
-    public void ResearchScoresByTheShareOfNotesRipe()
+    public void ResearchWeighsByTheShareOfNotesRipe()
     {
         var (garden, a, b) = Line();
         var colony = garden.Colony;
         var crawler = colony.Spawn(garden.Core);
+        crawler.Preference = CommandKind.Wander;
         var research = Command.All[CommandKind.Research];
-        Assert.Equal(Tuning.CrawlerNotNow, research.Score(crawler, colony)); // no lab
+        Assert.Equal(0, research.Weight(crawler, colony)); // no lab
         var lab = Bearing(garden, b, NodeKind.Lab, fill: 0.5f); // unripe (60% is the line)
-        Assert.Equal(Tuning.CrawlerNotNow, research.Score(crawler, colony));
+        Assert.Equal(0, research.Weight(crawler, colony));
         lab.Fruits[0].Power = 100;
-        Assert.Equal(1.15 - 0.5 / 3, research.Score(crawler, colony), 9); // 1 of the 3 a lab holds
+        Assert.Equal(30.0 / 3, research.Weight(crawler, colony), 9); // 1 of the 3 a lab holds
         foreach (var note in lab.Fruits) note.Power = 100;
-        Assert.Equal(0.65, research.Score(crawler, colony), 9);
+        Assert.Equal(30, research.Weight(crawler, colony), 9);
         Bearing(garden, a, NodeKind.Lab, fruit: 0); // a second lab, empty: 3 of 6
-        Assert.Equal(0.9, research.Score(crawler, colony), 9);
+        Assert.Equal(15, research.Weight(crawler, colony), 9);
         crawler.Preference = CommandKind.Research;
-        Assert.Equal(0.8, research.Score(crawler, colony), 9); // loved: −0.10
+        Assert.Equal(30, research.Weight(crawler, colony), 9); // loved: ×2
         lab.Fruits[0].ClaimedBy = colony.Spawn(garden.Core); // a claimed Note isn't ripe for another
-        Assert.Equal(1.15 - 2.0 / 6 * 0.5 - 0.1, research.Score(crawler, colony), 9);
+        Assert.Equal(30 * 2.0 / 6 * 2, research.Weight(crawler, colony), 9);
     }
 
     [Fact]
-    public void PowerScoresByTheNearestSeedlingOrLowPart()
+    public void PowerWeighsByTheSeedlingFirstThenTheLowestPartNearby()
     {
         var (garden, a, b) = Line();
         var colony = garden.Colony;
         var crawler = colony.Spawn(garden.Core);
+        crawler.Preference = CommandKind.Wander;
         var power = Command.All[CommandKind.Power];
         var lab = Add(garden, b, NodeKind.Lab);
-        lab.Power = lab.Store;
-        Assert.Equal(Tuning.CrawlerNotNow, power.Score(crawler, colony)); // no Watts
-        Bearing(garden, a, NodeKind.Grove);
-        Assert.Equal(Tuning.CrawlerNotNow, power.Score(crawler, colony)); // all full: nowhere low, no seedling
-        lab.Power = lab.Store * 0.25f; // weight 1: 0.25
-        Assert.Equal(0.5 + 0.25, power.Score(crawler, colony), 5);
+        void AllFull() { foreach (var n in garden.Nodes) if (!n.Spec.IsFruit) n.Power = n.Store; }
+        AllFull();
+        Assert.Equal(0, power.Weight(crawler, colony)); // no Watts
+        var grove = Bearing(garden, a, NodeKind.Grove);
+        AllFull();
+        Assert.Equal(0, power.Weight(crawler, colony)); // all full: nowhere low, no seedling
+        a.Power = a.Store * 0.1f; // a stem: never a target
+        Assert.Equal(0, power.Weight(crawler, colony));
+        lab.Power = lab.Store * 0.25f;
+        grove.Power = grove.Store * 0.5f; // nearer, but not the lowest within 5 links
+        Assert.Equal(lab, PowerCommand.Target(crawler.At, colony).To);
+        Assert.Equal(60 * 0.75, power.Weight(crawler, colony), 4);
         crawler.Preference = CommandKind.Power;
-        Assert.Equal(0.65, power.Score(crawler, colony), 5);
+        Assert.Equal(60 * 0.75 * 2, power.Weight(crawler, colony), 4); // loved: ×2
         crawler.Preference = CommandKind.Wander;
-        var seedling = garden.PlantSeedling()!; // (at the tip)
-        seedling.Power = seedling.Store * 0.4f; // 0.25 + 0.85 × 0.4 = 0.59, the lower
-        Assert.Equal(0.59, power.Score(crawler, colony), 5);
+        var seedling = garden.PlantSeedling()!; // a seedling still filling always comes first
+        seedling.Power = seedling.Store * 0.4f;
+        Assert.Equal((seedling, true), PowerCommand.Target(crawler.At, colony));
+        Assert.Equal(20 + 60 * 0.6, power.Weight(crawler, colony), 4);
     }
 
     // ==== RESEARCH ==== \\
@@ -230,12 +239,12 @@ public class CarryTests
     }
 
     [Fact]
-    public void PowerTakesWattsToASeedlingUpTo120Percent()
+    public void PowerTakesWattsToASeedlingStillFilling()
     {
         var (garden, a, b) = Line();
         var grove = Bearing(garden, garden.Core, NodeKind.Grove);
         var seedling = garden.PlantSeedling()!; // (at the tip)
-        seedling.Power = seedling.Store * 1.1f; // weight 1.5: 165%, but a seedling takes it to 120%
+        seedling.Power = seedling.Store * 0.9f; // still filling: a seedling always comes first (Jeremy, Dec 5)
         var crawler = Worker(garden, grove, CommandKind.Power);
         Run(garden, 12);
         Assert.Equal(1, garden.Colony.Powered);

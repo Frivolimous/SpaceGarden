@@ -245,7 +245,7 @@ public class FoodGateTests
     }
 
     // The small garden with a stem from the core bearing a lab (its Notes grown, full), and Research and Power learned;
-    // with a sink, a seedling beside the lab whose evolution needs 1,000,000 power, and crawlers that never tire.
+    // with a sink, a seedling beside the lab whose evolution needs 1,000,000 power (Second Path: Power takes a seedling first, so it may bloom within the 72 h, and into a flower that never ends; the old default, Core Growth, bloomed an Ember that burned out under a crawler), and crawlers that never tire.
     internal static Garden Carrying(int seed, bool sink)
     {
         var garden = Small(seed, drain: sink ? 0 : Tuning.CrawlerDrainPerSecond);
@@ -253,7 +253,7 @@ public class FoodGateTests
         var stem = garden.GrowBranch(garden.Core, NodeKind.Stem) ?? throw new InvalidOperationException();
         var lab = garden.GrowBranch(stem, NodeKind.Lab) ?? throw new InvalidOperationException();
         while (garden.GrowFruit(lab) is { } note) note.Power = 100;
-        if (sink) (garden.PlantSeedling() ?? throw new InvalidOperationException()).Evolution = new Evolution { Target = 1e6 };
+        if (sink) (garden.PlantSeedling() ?? throw new InvalidOperationException()).Evolution = new Evolution { Kind = EvolutionKind.SecondPath, Target = 1e6 };
         foreach (var n in garden.Nodes)
             if (!n.Spec.IsFruit && !n.IsSeedling) n.Power = n.Store;
         garden.Colony.Learn(CommandKind.Research);

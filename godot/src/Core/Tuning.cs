@@ -206,7 +206,7 @@ public static class Tuning
     // CometBuffTime times as long.
     public const float CometActiveSeconds = 600, CometFadeSeconds = 6 * 3600, CometBlobValue = 2, CometBuffTime = 2;
     // Moonflower: each makes buds within MoonflowerReach links MoonflowerBoost more likely to grow wild (twice as likely,
-    // with one), and wild flowers within that reach make MoonlitBonus more (power and blobs; not stacking).
+    // with one), and wild flowers within that reach make MoonlitBonus more (power and blobs, a Buffer's buff motes too; not stacking).
     public const int MoonflowerReach = 5;
     public const float MoonflowerBoost = 1, MoonlitBonus = 0.25f;
     // (The Nebula Bloom is retired, Nov 3: it no longer grows. One in an older garden keeps its effect: power reaching a
@@ -411,20 +411,24 @@ public static class Tuning
     // An idle loop goes out and back at speed × pace × CrawlerLoopScale ÷ the part's radius a second (the old
     // updateIdle's 50).
     public const double CrawlerLoopScale = 50;
-    // Scores (lowest wins): the jitter's size (rand × 0.15), a loved command's bonus, and "not now" (20).
-    public const double CrawlerScoreJitter = 0.15, CrawlerLoveBonus = 0.10, CrawlerNotNow = 20;
+    // Choosing a command (Jeremy, Dec 5; replaced the old lowest-score-wins): each command has a weight, and the next is
+    // rolled in proportion (chance = weight ÷ the total; 0 is never). Wander and Idle, with Research, are the baseline;
+    // a loved command's weight is CrawlerLoveFactor times as much. Hunger isn't weighed: below CrawlerEatBelow a crawler
+    // always eats.
+    public const double CrawlerWanderWeight = 10, CrawlerIdleWeight = 10, CrawlerLoveFactor = 2;
     // The carrying jobs (step 7d; the old commandConfig): Research delivers a Note's power × CrawlerResearchRatio as
     // genes to the core (a full Note: 50, a draft known to be small: DESIGN.md, Crawlers > Open), Power a Watts' power ×
     // CrawlerPowerRatio as power (a full one: 200). Handing it over takes CrawlerDeliverSeconds (the old 500 ms tween).
     public const double CrawlerResearchRatio = 0.5, CrawlerPowerRatio = 2;
     public const double CrawlerDeliverSeconds = 0.5;
-    // Research's score: 1.15 less the share of the Notes the garden can hold that are ripe, × 0.5.
-    public const double CrawlerResearchBase = 1.15, CrawlerResearchPull = 0.5;
-    // Power's score: the nearest seedling's 0.25 + 0.85 × its fill, or the nearest part under PowerLowFill weighted fill's
-    // 0.5 + that fill. It delivers to a seedling at PowerSeedlingFill or less, or a part (not a stem) under
-    // PowerDeliverFill weighted fill (a part's fill × its PowerWeight).
-    public const double CrawlerPowerSeedlingBase = 0.25, CrawlerPowerSeedlingPull = 0.85, CrawlerPowerPartBase = 0.5;
-    public const double CrawlerPowerLowFill = 0.5, CrawlerPowerDeliverFill = 0.7, CrawlerPowerSeedlingFill = 1.2;
+    // Research's weight: CrawlerResearchWeight × the share of the Notes the garden can hold that are ripe.
+    public const double CrawlerResearchWeight = 30;
+    // Power's weight (needs a ripe Watts somewhere): a seedling still filling, always first, is
+    // CrawlerPowerSeedlingBase + CrawlerPowerPull × the power it's missing (1 − its fill); otherwise a part (not a stem)
+    // under CrawlerPowerLowFill is CrawlerPowerPull × what it's missing: the lowest within CrawlerPowerNear links, else
+    // the nearest. That part (or seedling) is where the Watts goes.
+    public const double CrawlerPowerSeedlingBase = 20, CrawlerPowerPull = 60, CrawlerPowerLowFill = 0.8;
+    public const int CrawlerPowerNear = 5;
 
     // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; see SkillMap.Cost). A draft: the base
     // cost c in wisdom, 2 crawler-hours (a living crawler earns 1 wisdom a minute), to be tuned in the sim. The nth

@@ -356,4 +356,20 @@ public class WildTests
         Assert.True(wildLab.Moonlit);
         Assert.False(amplifier.Moonlit);
     }
+
+    // Dec 5 (Jeremy): a Buffer near a Moonflower is lit too, and sends a quarter more buff motes.
+    [Fact]
+    public void AMoonflowerLightsABufferToSendMoreBuffs()
+    {
+        var (garden, stem) = Make(wildLimit: 4);
+        var branch = Add(garden, stem, NodeKind.Stem);
+        var buffer = Add(garden, branch, NodeKind.Buffer);
+        garden.Grow(Tuning.EconomyStepSeconds);
+        Assert.False(buffer.Moonlit);
+        float alone = Garden.FullBlobsPerHour(buffer);
+        Add(garden, branch, NodeKind.Moonflower);
+        garden.Grow(Tuning.EconomyStepSeconds);
+        Assert.True(buffer.Moonlit);
+        Assert.Equal(alone * (1 + buffer.MoonlitBonus), Garden.FullBlobsPerHour(buffer), 3);
+    }
 }
