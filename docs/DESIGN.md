@@ -584,28 +584,28 @@ Crawlers are step 7, started Dec 4 (Jeremy, with a chat agent). **They are a 1:1
 
 - **Life.** A crawler starts at health 1 and loses 0.0002 a tick (about 83 s from full to empty). It dies at 0 or less. **The clock is to be retuned** (Jeremy, Dec 4): every crawler gets a much longer lifespan than the old 83 s, as food here comes only from growth blobs (one Berry a minute a crawler at the old rate), not from steady fruit regrowth. Tune the drain and `eatRatio` together in the sim so a stable garden feeds its crawlers with room to spare (see the pillar Never punishing); the old per-tick numbers below are the ratios to keep, not the speed. Eating a food fruit gives the fruit's power × `eatRatio` 0.0065 (a 100-power fruit: +0.65).
 - **Brain** (Jeremy, Dec 5: replaced the old lowest-score-wins, which locked a crawler onto whichever job scored lowest). When a command ends, a crawler below 0.5 health always eats; otherwise the next command is **rolled by weight**: each command's chance is its weight ÷ the total of the weights, and a weight of 0 is never picked (none weighing anything: Idle). Wander, Idle and Research are the baseline. The old jitter is gone, as the roll replaces it. Its body tints to the current command's colour over 500 ms. A new crawler starts on Idle.
-- **Preference.** Each crawler gets one random command from its type's `preferenceList` ("Loves to X"), which doubles that command's weight (Jeremy, Dec 5; was −0.10 off its score). The list starts as Wander only; each job learned adds itself (see Wisdom and the skill map), so more jobs dilute the pool. A child rolls its own preference at random (the old code didn't inherit it); Execute and Breed together are how the player shapes the colony (Jeremy, Dec 4): cull the crawlers whose preferences you don't want, and breed for new rolls.
+- **Preference.** Each crawler gets one random command from its type's `preferenceList` ("Loves to X"), which triples that command's weight (Jeremy, Dec 5: ×3, first ×2; was −0.10 off its score). The list starts as Wander only; each job learned adds itself (see Wisdom and the skill map), so more jobs dilute the pool. A child rolls its own preference at random (the old code didn't inherit it); Execute and Breed together are how the player shapes the colony (Jeremy, Dec 4): cull the crawlers whose preferences you don't want, and breed for new rolls.
 - **Movement.** A crawler walks the links at 0.01 of a link a tick (0.5× when wandering), standing at a node between steps. It claims the fruit it is walking to, so two never take the same one. A harvestable fruit is one more than 60% full (`Config.NODE.FRUIT_THRESHOLD`) and unclaimed.
 - **Pathfinding** (Jeremy, Dec 4: "A* might be overkill, leave the algorithm up to Opus"). The spec is the behaviour: the nearest node that satisfies a condition, by hops along the links, or no path. No path is what sends a crawler to Frustrated or Starving. The garden is a mostly tree-shaped graph of at most about 250 nodes with equal links, so a breadth-first search gives the same answers (a hint, not a requirement).
 
-| Command | Colour | Weight (Dec 5; ×2 if loved) | What it does |
+| Command | Colour | Weight (Dec 5; ×3 if loved) | What it does |
 | --- | --- | --- | --- |
 | Wander | green | 10 | 1 to 2 random hops (`wanderRepeat` 2), at half speed |
 | Idle | dark green | 10 | 1 to 3 loops about the node (`idleRepeat` 3) |
 | Eat | blue | not rolled: always below 0.5 health | Walk to the nearest ripe Berry, grab it (1 s), eat it |
 | Frustrated | red | set only by a failed path or a vanished target | Jitters in place 3 times (`frustratedRepeat`) |
 | Starving | dark blue | set only when Eat finds no food | Walks to the nearest Berry-bearer and idles there |
-| Research (Librarians) | purple | 30 × the share of the Notes (the lab's fruit) the garden's labs can hold that are ripe (0 with none) | Carries a Note to the core; delivers fruit power × `researchRatio` 0.5 as genes |
+| Research (Librarians) | purple | 20 × the share of the Notes (the lab's fruit) the garden's labs can hold that are ripe (0 with none; Jeremy, Dec 5: 20, was 30, "too common") | Carries a Note to the core; delivers fruit power × `researchRatio` 0.5 as genes |
 | Power (Wattkeepers) | yellow | 0 with no ripe Watts anywhere. Its target: the nearest seedling still filling, always first: 20 + 60 × the power it's missing (1 − its fill); else a part (not a stem) under 80% fill, the lowest within 5 links or, with none, the nearest: 60 × what it's missing. Plain fill, not the old weighted fill | Carries a Watts to that target (worked out again once grabbed; with none left, hands it over where it stands); delivers fruit power × `powerRatio` 2 as power |
-| Breed (Handmaidens) | light blue | 20 if no ripe Berry; else 0.65 + crawlers ÷ ripe Berries × 0.5, −0.15 if loved | Keeps eating Berries until health reaches `BREED_AT` 1.5 |
-| Dance (Worshippers) | light yellow | 0.2 + 0.85 × the core's fill, −0.15 if loved | Walks to the core and hops on it for 420 ticks (7 s), see Dance |
+| Breed (Handmaidens) | light blue | 10 × R ÷ (R + 2C), R the ripe Berries and C the crawlers alive; 0 when C ≥ R (so 0 with no ripe Berry). Kept rare: few births fill a colony (Jeremy, Dec 5) | Eats Berries as Eat does, again and again, until it is past its breeding health (1.25), and ends: the next step it breeds (one child a Breed; Jeremy, Dec 5, replacing the old `BREED_AT` 1.5, see Built in 7d (jobs)) |
+| Dance (Worshippers) | light yellow | 5 + 40 × what the core is missing (1 − its fill); 0 once it is full | Walks to the core and hops on it for 7 s, each second adding 1/20 of the core's store (40 a second, 280 a dance on an 800 core), past full if it must (Jeremy, Dec 5), see Dance |
 | Bless (Shaman; the old Buff) | white | 2 if no unbuffed crawler on its node or arriving; else 1 − 0.1 × those crawlers, −0.15 if loved | Blesses one: ×1.5 speed for 10 s (`buffMult`, `buffTime`) |
 | Buff (Shaman; new) | white | Draft: 2 if no part that uses a buff lacks one; else lower the more there are | Walks to a part that uses a buff and has none (or under 5 s of one), and buffs it by the Buffer's rule (buffs don't stack) |
 | Execute (Shaman) | grey | 0 if any crawler is flagged, else 9 | The Shaman **walks to** the flagged crawler (Jeremy, Dec 4: it seeks), see Execute |
-| Tend (new) | brown | Draft: 20 if nothing is forming; else lower the more forming fruit and buds there are, −0.10 if loved | Walks to the nearest forming fruit or bud and stands there about 3 s, adding growth worth about three growth blobs. With Tend Refresh, a bloom's decay is also a target (see the skill map) |
-| Ponder (new) | deep purple | Draft: 1.05 + rand × 0.15, −0.10 if loved | Stands and thinks: adds half the crawler's base wisdom (+0.5 a minute) while it does |
+| Tend (new) | brown | 60 × (empty fruit slots + buds forming) ÷ the garden's fruit slots, at most 60; 0 with nothing forming (Jeremy, Dec 5) | Walks to the nearest part forming a fruit or bud and stands there 3 s, then adds three growth blobs' worth (0.3), which may complete it. With Tend Refresh, a bloom's decay is also a target (see the skill map) |
+| Ponder (new) | deep purple | 10 | Stands and thinks for 10 s: earns +0.5 wisdom a minute on top of every crawler's +1 while it does |
 
-The rows still to build (Breed, Dance, Bless, Buff, Execute, Tend, Ponder) give the old scores; each becomes a weight when it is built, against the baseline of Wander 10, Idle 10 and Research up to 30 (Dec 5). Idle to Ponder becomes a weight change too.
+The rows still to build (Bless, Buff, Execute) give the old scores; each becomes a weight when it is built, against the baseline of Wander 10, Idle 10 and Research up to 20 (Dec 5). Idle to Ponder becomes a weight change too.
 
 - **Breeding.** A crawler whose health goes over `breedThreshold` (1.25) halves its health and spawns a child at its node (a random available type under its `maxCount`). Without Handmaidens, a crawler eats only below 0.5 health and reaches about 1.15 at most, so it never breeds.
 - **Types.** Crawler: health 1, drain 0.0002, speed 0.01, breed 1.25. Chieftain: health 1.5, drain 0.00015, speed 0.015, at most 1, a stat variant (Leadership). Shaman (the name stays, Jeremy, Dec 4): health 1, drain 0.00013, speed 0.007, breed 10, at most 1, commands Wander, Idle, Eat, Frustrated, Starving and Bless, with **Buff** and **Execute** added by their own skill nodes. Chieftain and Shaman appear through spawning or breeding, once their skill is learned, as the old `determineNextCrawler` picked a random available type under its `maxCount`.
@@ -741,8 +741,37 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
   - The Garden card's gene rate is worked out from the labs' blobs and the plant's shape, not counted from deliveries, so it doesn't include the crawlers' genes. Adding them would need a rate counted over recent minutes.
 - **Dev aid:** `--jobs=research,power` or `--jobs=all` teaches the jobs at once (see godot/README.md). On a `--profile` save they stay learned.
 
+### Built in 7d (jobs)
+
+*Dec 5, branch `claude/crawlers-7d-jobs-a0f29b`.* The other four learned jobs, Breed, Dance, Tend and Ponder, with their weights (Jeremy, Dec 5; see the command table), and a minimal wisdom counter. The Shaman's jobs, the skill map's buying and Tend Refresh come later.
+- **Weights changed with them** (Jeremy, Dec 5): a loved command is **×3** (was ×2), and Research's weight is **20** × the share of Notes ripe (was 30, "too common"). In the stable garden (seeds 1 to 3, 3 or 6 Homes near the groves, an hour sampled: `FOODGATE=4`) the core sat at 97 to 99%, 12 to 29 Berries ripe, 1 to 7 fruit forming and no buds (the garden at its caps), and 30 to 87% of the Notes ripe.
+- **Breed** (`BreedCommand`). It eats as Eat does, Berry after Berry, until it is past its breeding health (1.25), and ends; the next step the colony's rule halves its health and a child is born. One child a Breed (Jeremy, Dec 5): the old command ate on to `BREED_AT` 1.5, but the halving at 1.25 came first, so it would breed again and again while Berries lasted. No Berry in reach: Frustrated.
+- **Dance** (`DanceCommand`). It walks to the core and hops on it 7 times, a second each; each hop adds 1/20 of the core's store (the old 0.25 a tick, 15 a second, into the old core's 300). On an 800 core that is 40 a second, 280 a dance, uncapped (Jeremy, Dec 5): past full, the core sends it on. A dancer that dies mid-dance gives only the hops it finished.
+- **Tend** (`TendCommand`). It walks to the nearest part forming a fruit or a bud, stands 3 s, then adds 0.3 growth (three growth blobs) through the garden's own growth rule (`Garden.Tend`), so it can complete the fruit or bud. If it finished or was cancelled on the way, nothing. Its weight's share: the empty fruit slots plus the buds forming, over the garden's fruit slots (Jeremy, Dec 5: "empty fruit + links"; read as buds forming, since a free link in a capped garden can't grow).
+- **Ponder** (`PonderCommand`). It stands 10 s where it is.
+- **Wisdom** (`Colony.Wisdom`, `WisdomEarned`). Every living crawler earns 1 a minute; a pondering one earns 0.5 a minute more for the time it stands. Earned within the economy steps, so a catch-up counts it as living through it would. Saved as `GardenSave.Wisdom` and `WisdomEarned`, optional fields on version 9 (null before any is earned). No spending yet. The Crawlers window's header reads "5 live · Wisdom: 134 (+5/min)".
+- **Plumbing.** All six jobs are `Colony.IsJob`, so `--jobs=all` teaches them. They are made of the same phases (walk, stand), so the coarse catch-up resolves them whole with no new rules.
+- **Catch-up against live** (`FoodGateTests.ACatchUpAgreesWithLivingThroughItWithEveryJob`, the small garden with a lab, all six jobs, seeds 1 to 4, 72 hours). Survivors and deaths agree exactly, births and the counts within 5%:
+  - **As it is:** alive 0 / 0, starved 378 / 378, bred 366 / 366, Berries eaten 10,936 / 10,936, Notes 3,136 / 3,136, dances 4,388 / 4,388, tends 33,102 / 33,102, wisdom 13,921 / 13,921. (The same to the unit; see below for why every colony died.)
+  - **With the sink** (crawlers that never tire): alive 36 / 36, bred 24 / 24, Notes 32,122 / 32,215, Watts 75,225 / 75,127, dances 68,436 / 68,425, tends 201,397 / 201,451, wisdom 176,321 / 176,260.
+- **Breed against the food gate** (`FOODGATE=5`, `FoodGateTests.BreedFoodGate`, caught up). **As agreed, breeding overruns the food.** The C ≥ R stop counts the Berries ripe now, a stock of 12 to 29 in the stable garden, not the supply, so the colony grows to about the stock and then starves in waves:
+
+  | 72 h alone | One grove (8 gardens, 1 Home, 1 crawler) | Stable garden (3 gardens, 3 Homes) |
+  | --- | --- | --- |
+  | No jobs | alive 5 of 8 gardens, 3 starved | 3 / 3 / 3 alive, none starved |
+  | Breed | none left in 8 of 8: 162 bred, 170 starved | 22 / 19 / 14 alive: 115 bred, 69 starved |
+  | All six | none left in 8 of 8 | 18 / 12 / 10 alive: 312 bred, 281 starved |
+  | Breed, crawlers capped at 2 × Homes | none left in 7 of 8 | 8 / 8 / 6 alive: 13 bred, **none starved** |
+  | All six, capped at 2 × Homes | none left in 8 of 8 | 6 / 7 / 6 alive: 10 bred, **none starved** |
+  | Breed, capped at 1 × Homes | as no jobs (nothing bred) | as no jobs |
+
+  - So a stable garden **does not** feed a breeding colony under the agreed rule: it holds 5 to 7 crawlers on 3 Homes, but breeds past that and loses a crawler or more an hour. A cap of 2 × Homes (`Tuning.CrawlerBreedHomeCap`, off for now: Jeremy to choose) keeps the stable gardens fed with none starved.
+  - One grove can't afford breeding at all: a parent and child at half health each need food at once. With all six jobs learned it lost its crawler even with breeding capped (6 of 8 lost, against 3 of 8 with no jobs); not yet traced, one guess is Power carrying the only grove's Watts away, which slows its growth blobs.
+
 ### Open
 
+- **Breed's cap** (above): none (as agreed), 2 × Homes, or a rule on the Berries' supply rather than the stock.
+- **Dance and the core's transfer** (Jeremy, Dec 5): a dance could also raise the core's transfer for a while, so its power reaches the plant sooner. A candidate for Dance II or III.
 - Save version: 10 or optional fields on 9.
 - **Food supply** (the main balance question): Berries come only from growth blobs landing on Homes and Lumber Groves (about 7 blobs a fruit). The sim must show a stable garden feeding its crawlers indefinitely, away time included, with the retuned lifespan.
 - **Performance:** decided in 7c (see Performance budget, Crawlers): they move and draw in Active and Ambient, and nothing runs while hidden (caught up on return). The CPU runs against the idle targets are still to do.

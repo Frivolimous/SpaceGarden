@@ -77,7 +77,8 @@ public class FoodGateTests
     // ==== MEASURING ==== \\
 
     public sealed record Result(int Groves, int Homes, int Crawlers, int Alive, int Starved, int Eaten, int BerriesGrown,
-        double Hours, double LowestHealth, double Seconds, int Researched = 0, int Powered = 0)
+        double Hours, double LowestHealth, double Seconds, int Researched = 0, int Powered = 0, int Bred = 0, int Danced = 0,
+        int Tended = 0, double Wisdom = 0)
     {
         public double BerriesPerHomeHour => BerriesGrown / (Hours * Homes);
         public double EatenPerCrawlerHour => Eaten / (Hours * Crawlers);
@@ -90,6 +91,8 @@ public class FoodGateTests
         int berries0 = garden.Tracking.Grown.GetValueOrDefault(NodeKind.Berries), eaten0 = garden.Colony.Eaten;
         int starved0 = garden.Colony.Deaths.GetValueOrDefault(DeathCause.Starved);
         int researched0 = garden.Colony.Researched, powered0 = garden.Colony.Powered;
+        int bred0 = garden.Colony.Bred, danced0 = garden.Colony.Danced, tended0 = garden.Colony.Tended;
+        double wisdom0 = garden.Colony.WisdomEarned;
         double lowest = garden.Colony.Crawlers.Select(c => c.Health).DefaultIfEmpty(1).Min();
         var clock = Stopwatch.StartNew();
         if (coarse) garden.CatchUp(hours * Hour);
@@ -107,7 +110,9 @@ public class FoodGateTests
         return new Result(garden.Nodes.Count(n => n.Spec.Sends == BlobKind.Growth), homes, crawlers,
             garden.Colony.Crawlers.Count, garden.Colony.Deaths.GetValueOrDefault(DeathCause.Starved) - starved0,
             garden.Colony.Eaten - eaten0, garden.Tracking.Grown.GetValueOrDefault(NodeKind.Berries) - berries0, hours, lowest,
-            clock.Elapsed.TotalSeconds, garden.Colony.Researched - researched0, garden.Colony.Powered - powered0);
+            clock.Elapsed.TotalSeconds, garden.Colony.Researched - researched0, garden.Colony.Powered - powered0,
+            garden.Colony.Bred - bred0, garden.Colony.Danced - danced0, garden.Colony.Tended - tended0,
+            garden.Colony.WisdomEarned - wisdom0);
     }
 
     // The Berries the Homes could grow if every ripe one were taken at once (the supply's ceiling): no crawlers, and
@@ -244,6 +249,89 @@ public class FoodGateTests
         }
     }
 
+    // The same with all six jobs learned (step 7d, jobs): the carrying garden, Breed, Dance, Tend and Ponder taught too.
+    // Breeding makes the count of crawlers part of the outcome, so survivors (and so births) and deaths must agree
+    // exactly; Berries eaten, Notes delivered, tends and wisdom earned within 5%. With the sink, Power and Dance have
+    // work too.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACatchUpAgreesWithLivingThroughItWithEveryJob(bool sink)
+    {
+        Garden Make(int seed)
+        {
+            var garden = Carrying(seed, sink);
+            foreach (var job in new[] { CommandKind.Breed, CommandKind.Dance, CommandKind.Tend, CommandKind.Ponder })
+                garden.Colony.Learn(job);
+            return garden;
+        }
+        var fine = Enumerable.Range(1, 4).AsParallel().AsOrdered().Select(s => Leave(Make(s), 72, coarse: false)).ToArray();
+        var coarse = Enumerable.Range(1, 4).AsParallel().AsOrdered().Select(s => Leave(Make(s), 72, coarse: true)).ToArray();
+        string Say(Result[] r) => $"alive {r.Sum(x => x.Alive)}, starved {r.Sum(x => x.Starved)}, bred {r.Sum(x => x.Bred)}, "
+            + $"eaten {r.Sum(x => x.Eaten)}, researched {r.Sum(x => x.Researched)}, powered {r.Sum(x => x.Powered)}, "
+            + $"danced {r.Sum(x => x.Danced)}, tended {r.Sum(x => x.Tended)}, wisdom {r.Sum(x => x.Wisdom):0}";
+        string both = $"fine: {Say(fine)}; coarse: {Say(coarse)}";
+        Console.WriteLine(both);
+        Assert.Equal(fine.Sum(r => r.Alive), coarse.Sum(r => r.Alive));
+        Assert.Equal(fine.Sum(r => r.Starved), coarse.Sum(r => r.Starved));
+        Assert.InRange(coarse.Sum(r => r.Bred), 0.95 * fine.Sum(r => r.Bred), 1.05 * fine.Sum(r => r.Bred));
+        Assert.True(fine.Sum(r => r.Bred) > 10, both);
+        var counts = sink
+            ? new Func<Result, double>[] { r => r.Researched, r => r.Powered, r => r.Danced, r => r.Tended, r => r.Wisdom }
+            : [r => r.Eaten, r => r.Researched, r => r.Danced, r => r.Tended, r => r.Wisdom];
+        foreach (var count in counts)
+        {
+            double f = fine.Sum(count), c = coarse.Sum(count);
+            Assert.True(f > 1000, both);
+            Assert.True(c >= 0.95 * f && c <= 1.05 * f, both);
+        }
+    }
+
+    // FOODGATE=5: Breed against the food gate (step 7d, jobs). The one-grove sweep (every basic grove of seeds 1-3, a
+    // Home near it, one crawler) and the stable gardens (seeds 1-3, 3 Homes near the groves), a day alone (caught up):
+    // with no jobs, with Breed alone, and with all six. Counts the crawlers alive at the end, born, starved, and the
+    // gardens left with none.
+    [Fact]
+    public void BreedFoodGate()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("FOODGATE") == "5", "a tuning aid, run by hand (FOODGATE=5)");
+        var text = new StringBuilder();
+        int[] seeds = [1, 2, 3];
+        Parallel.ForEach(seeds, seed => Tended(seed));
+        var groves = seeds.SelectMany(s => Enumerable.Range(0, Groves(s)).Select(g => (Seed: s, Grove: g))).ToArray();
+        var sets = new (string Name, CommandKind[] Jobs)[]
+        {
+            ("no jobs", []),
+            ("Breed", [CommandKind.Breed]),
+            ("all six", [CommandKind.Research, CommandKind.Power, CommandKind.Breed, CommandKind.Dance, CommandKind.Tend, CommandKind.Ponder]),
+        };
+        // (BREEDCAP=a,b: also Breed with the crawlers capped at that many times the Homes, Colony.BreedHomeCap.)
+        var caps = new List<double> { 0 };
+        foreach (var s in (Environment.GetEnvironmentVariable("BREEDCAP") ?? "").Split(",", StringSplitOptions.RemoveEmptyEntries)) caps.Add(double.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
+        double hoursOnly = double.Parse(Environment.GetEnvironmentVariable("BREEDHOURS") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+        foreach (double cap in caps)
+        foreach (double hours in hoursOnly > 0 ? new[] { hoursOnly } : new[] { 24.0, 72.0 })
+            foreach (var (name, jobs) in sets)
+            {
+                Garden Teach(Garden g)
+                {
+                    foreach (var job in jobs) g.Colony.Learn(job);
+                    g.Colony.BreedHomeCap = cap;
+                    return g;
+                }
+                var one = groves.AsParallel().AsOrdered().Select(c => Leave(Teach(OneGrove(c.Seed, c.Grove, Spot.Near, 1)), hours, coarse: true)).ToArray();
+                var full = seeds.AsParallel().AsOrdered().Select(s => Leave(Teach(Stable(s, 3, Spot.Near)), hours, coarse: true)).ToArray();
+                string Say(Result[] r) => $"alive {string.Join("/", r.Select(x => x.Alive))}, bred {r.Sum(x => x.Bred)}, "
+                    + $"starved {r.Sum(x => x.Starved)}, none left {r.Count(x => x.Alive == 0)}/{r.Length}, "
+                    + $"eaten {r.Average(x => x.Eaten / x.Hours):0}/h a garden";
+                if (cap > 0 && jobs.Length == 0) continue;
+                string capped = cap > 0 ? $", capped at {cap} x Homes" : "";
+                text.AppendLine($"{hours} h, {name}{capped}: one grove: {Say(one)}");
+                text.AppendLine($"{hours} h, {name}{capped}: stable K=3: {Say(full)}");
+            }
+        Assert.Skip(text.ToString());
+    }
+
     // The small garden with a stem from the core bearing a lab (its Notes grown, full), and Research and Power learned;
     // with a sink, a seedling beside the lab whose evolution needs 1,000,000 power (Second Path: Power takes a seedling first, so it may bloom within the 72 h, and into a flower that never ends; the old default, Core Growth, bloomed an Ember that burned out under a crawler), and crawlers that never tire.
     internal static Garden Carrying(int seed, bool sink)
@@ -377,6 +465,47 @@ public class FoodGateTests
                 text.AppendLine($"Tended 3 days, life {lifeHours * 60:0.0} min, {spot} K=3: starved {string.Join("/", results.Select(r => r.Starved))}, "
                     + $"pruned {string.Join("/", results.Select(r => r.Pruned))}, eaten {results.Average(r => r.Eaten):0.00}/h a crawler, "
                     + $"lowest {results.Min(r => r.Lowest):0.00}, stems after {string.Join("/", results.Select(r => r.Stems))}");
+            }
+        Assert.Skip(text.ToString());
+    }
+
+    // FOODGATE=4: what the jobs' weights would see in the stable garden (seeds 1-3, K Homes near the groves, Research
+    // and Power learned), sampled every 10 s over an hour lived through: the core's fill, ripe Berries, crawlers, the
+    // parts forming a fruit or a bud, and the share of Notes ripe.
+    [Fact]
+    public void JobsWeightAid()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("FOODGATE") == "4", "a tuning aid, run by hand (FOODGATE=4)");
+        var text = new StringBuilder();
+        foreach (int k in new[] { 3, 6 })
+            foreach (int seed in new[] { 1, 2, 3 })
+            {
+                var g = Stable(seed, k, Spot.Near);
+                g.Colony.Learn(CommandKind.Research);
+                g.Colony.Learn(CommandKind.Power);
+                g.Grow(600);
+                var core = new List<double>(); var ripe = new List<double>(); var crawlers = new List<double>();
+                var fruit = new List<double>(); var buds = new List<double>(); var notes = new List<double>();
+                for (int i = 0; i < 360; i++)
+                {
+                    g.Grow(10);
+                    core.Add(g.Core.Fill);
+                    ripe.Add(g.Nodes.Count(n => Colony.Ripe(n)));
+                    crawlers.Add(g.Colony.Crawlers.Count);
+                    fruit.Add(g.Nodes.Count(n => n.FormingFruit));
+                    buds.Add(g.Nodes.Count(n => n.FormingBud));
+                    int holds = 0, r = 0;
+                    foreach (var n in g.Nodes)
+                    {
+                        if (n.Spec.IsFruit || n.Spec.Fruit != NodeKind.Research) continue;
+                        holds += n.MaxFruits;
+                        r += n.Fruits.Count(f => Colony.Ripe(f, NodeKind.Research));
+                    }
+                    notes.Add((double)r / Math.Max(1, holds));
+                }
+                string S(List<double> xs, string f = "0.0") => $"{xs.Average().ToString(f)} ({xs.Min().ToString(f)}-{xs.Max().ToString(f)})";
+                text.AppendLine($"seed {seed} K={k}: core fill {S(core, "0.00")}, core store {g.Core.Store:0}, ripe Berries {S(ripe)}, "
+                    + $"crawlers {S(crawlers)}, forming fruit {S(fruit)}, forming buds {S(buds)}, Notes ripe {S(notes, "0.00")}");
             }
         Assert.Skip(text.ToString());
     }

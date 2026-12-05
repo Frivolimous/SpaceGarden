@@ -249,11 +249,11 @@ public class CrawlerTests
         crawler.Health = 1;
         foreach (var kind in new[] { CommandKind.Eat, CommandKind.Frustrated, CommandKind.Starving })
             Assert.Equal(0, Command.All[kind].Weight(crawler, garden.Colony));
-        Assert.Equal(20, Command.All[CommandKind.Wander].Weight(crawler, garden.Colony)); // loved: ×2
+        Assert.Equal(30, Command.All[CommandKind.Wander].Weight(crawler, garden.Colony)); // loved: ×3
         Assert.Equal(10, Command.All[CommandKind.Idle].Weight(crawler, garden.Colony));
         var chances = garden.Colony.Chances(crawler);
-        Assert.Equal(2.0 / 3, chances[CommandKind.Wander], 9);
-        Assert.Equal(1.0 / 3, chances[CommandKind.Idle], 9);
+        Assert.Equal(3.0 / 4, chances[CommandKind.Wander], 9);
+        Assert.Equal(1.0 / 4, chances[CommandKind.Idle], 9);
     }
 
     [Fact]
@@ -270,12 +270,12 @@ public class CrawlerTests
             seen.Add(crawler.Command);
         }
         Assert.Equal([CommandKind.Wander, CommandKind.Idle], seen.Order());
-        // Loved, Wander weighs 20 against Idle's 10: two picks in three.
+        // Loved, Wander weighs 30 against Idle's 10: three picks in four.
         crawler.Preference = CommandKind.Wander;
         int wanders = 0;
         for (int i = 0; i < 10000; i++)
             if (garden.Colony.Pick(crawler) == CommandKind.Wander) wanders++;
-        Assert.InRange(wanders, 6400, 6950);
+        Assert.InRange(wanders, 7250, 7750);
     }
 
     // ==== PRUNING ==== \\

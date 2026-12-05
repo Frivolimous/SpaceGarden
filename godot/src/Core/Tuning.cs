@@ -415,20 +415,43 @@ public static class Tuning
     // rolled in proportion (chance = weight ÷ the total; 0 is never). Wander and Idle, with Research, are the baseline;
     // a loved command's weight is CrawlerLoveFactor times as much. Hunger isn't weighed: below CrawlerEatBelow a crawler
     // always eats.
-    public const double CrawlerWanderWeight = 10, CrawlerIdleWeight = 10, CrawlerLoveFactor = 2;
+    public const double CrawlerWanderWeight = 10, CrawlerIdleWeight = 10, CrawlerLoveFactor = 3; // (×3 since Dec 5; was ×2)
     // The carrying jobs (step 7d; the old commandConfig): Research delivers a Note's power × CrawlerResearchRatio as
     // genes to the core (a full Note: 50, a draft known to be small: DESIGN.md, Crawlers > Open), Power a Watts' power ×
     // CrawlerPowerRatio as power (a full one: 200). Handing it over takes CrawlerDeliverSeconds (the old 500 ms tween).
     public const double CrawlerResearchRatio = 0.5, CrawlerPowerRatio = 2;
     public const double CrawlerDeliverSeconds = 0.5;
-    // Research's weight: CrawlerResearchWeight × the share of the Notes the garden can hold that are ripe.
-    public const double CrawlerResearchWeight = 30;
+    // Research's weight: CrawlerResearchWeight × the share of the Notes the garden can hold that are ripe (Jeremy,
+    // Dec 5: 20, was 30, "too common").
+    public const double CrawlerResearchWeight = 20;
     // Power's weight (needs a ripe Watts somewhere): a seedling still filling, always first, is
     // CrawlerPowerSeedlingBase + CrawlerPowerPull × the power it's missing (1 − its fill); otherwise a part (not a stem)
     // under CrawlerPowerLowFill is CrawlerPowerPull × what it's missing: the lowest within CrawlerPowerNear links, else
     // the nearest. That part (or seedling) is where the Watts goes.
     public const double CrawlerPowerSeedlingBase = 20, CrawlerPowerPull = 60, CrawlerPowerLowFill = 0.8;
     public const int CrawlerPowerNear = 5;
+    // The other learned jobs (step 7d; Jeremy, Dec 5). Breed weighs CrawlerBreedWeight × R ÷ (R + 2C), R the ripe
+    // Berries and C the crawlers alive, 0 with C >= R: kept rare, as few births fill a colony. It eats Berries until
+    // it is past its breeding health, so the next step a child is born, and ends there.
+    public const double CrawlerBreedWeight = 10;
+    // A cap Jeremy may choose (FoodGateTests.BreedFoodGate): above 0, Breed weighs 0 once the crawlers are this many
+    // times the Homes. Off (0) as agreed Dec 5; the sim found 2 keeps the stable gardens fed (DESIGN.md, Built in 7d (jobs)).
+    public const double CrawlerBreedHomeCap = 0;
+    // Dance weighs CrawlerDanceBase + CrawlerDancePull × what the core is missing (0 once it's full). A dance is
+    // CrawlerDanceHops hops of a second on the core, each adding CrawlerDanceShare of the core's store: the old 0.25 a
+    // tick (15 a second) into an old core of 300, so 40 a second on an 800 core, 280 a dance. Uncapped: past full, the
+    // core sends it on.
+    public const double CrawlerDanceBase = 5, CrawlerDancePull = 40, CrawlerDanceShare = 0.25 * TicksPerSecond / 300;
+    public const int CrawlerDanceHops = 7;
+    // Tend weighs CrawlerTendWeight × (empty fruit slots + buds forming) ÷ the garden's fruit slots, at most
+    // CrawlerTendWeight, and 0 with nothing forming. It stands CrawlerTendSeconds at the nearest part forming a fruit
+    // or bud, then adds CrawlerTendGrowth (three growth blobs' worth).
+    public const double CrawlerTendWeight = 60, CrawlerTendSeconds = 3;
+    public const float CrawlerTendGrowth = 3 * BlobGrowth;
+    // Ponder weighs CrawlerPonderWeight and stands CrawlerPonderSeconds. Wisdom (DESIGN.md, Wisdom and the skill map):
+    // every living crawler earns CrawlerWisdomPerMinute, and one pondering CrawlerPonderWisdomPerMinute more.
+    public const double CrawlerPonderWeight = 10, CrawlerPonderSeconds = 10;
+    public const double CrawlerWisdomPerMinute = 1, CrawlerPonderWisdomPerMinute = 0.5;
 
     // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; see SkillMap.Cost). A draft: the base
     // cost c in wisdom, 2 crawler-hours (a living crawler earns 1 wisdom a minute), to be tuned in the sim. The nth

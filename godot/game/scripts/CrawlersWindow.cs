@@ -51,7 +51,10 @@ public partial class CrawlersWindow : FloatingWindow
     void Fill(Garden garden, double delta)
     {
         int count = garden.Colony.Crawlers.Count;
-        Note.Text = count == 1 ? "1 live" : $"{count} live";
+        // (Wisdom since 7d: the balance and its rate now, as DESIGN.md's Display has it.)
+        var colony = garden.Colony;
+        Note.Text = (count == 1 ? "1 live" : $"{count} live")
+            + $"  ·  Wisdom: {Math.Floor(colony.Wisdom):0} (+{colony.WisdomPerMinute:0.#}/min)";
         list.Update(garden, delta);
     }
 }

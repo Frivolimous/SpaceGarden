@@ -61,7 +61,7 @@ public class CarryTests
         Assert.False(colony.Learn(CommandKind.Research)); // once
         Assert.True(colony.Learn(CommandKind.Power));
         Assert.False(colony.Learn(CommandKind.Bless)); // the Shaman's, not a job
-        Assert.False(colony.Learn(CommandKind.Breed)); // no command yet
+        Assert.False(colony.Learn(CommandKind.Execute)); // the Shaman's too
         Assert.False(colony.Learn(CommandKind.Eat));
         Assert.Equal([CommandKind.Research, CommandKind.Power], colony.Learned);
         Assert.Equal([.. type.Commands, CommandKind.Research, CommandKind.Power], colony.CommandsOf(type));
@@ -115,15 +115,15 @@ public class CarryTests
         var lab = Bearing(garden, b, NodeKind.Lab, fill: 0.5f); // unripe (60% is the line)
         Assert.Equal(0, research.Weight(crawler, colony));
         lab.Fruits[0].Power = 100;
-        Assert.Equal(30.0 / 3, research.Weight(crawler, colony), 9); // 1 of the 3 a lab holds
+        Assert.Equal(20.0 / 3, research.Weight(crawler, colony), 9); // 1 of the 3 a lab holds
         foreach (var note in lab.Fruits) note.Power = 100;
-        Assert.Equal(30, research.Weight(crawler, colony), 9);
+        Assert.Equal(20, research.Weight(crawler, colony), 9);
         Bearing(garden, a, NodeKind.Lab, fruit: 0); // a second lab, empty: 3 of 6
-        Assert.Equal(15, research.Weight(crawler, colony), 9);
+        Assert.Equal(10, research.Weight(crawler, colony), 9);
         crawler.Preference = CommandKind.Research;
-        Assert.Equal(30, research.Weight(crawler, colony), 9); // loved: ×2
+        Assert.Equal(30, research.Weight(crawler, colony), 9); // loved: ×3
         lab.Fruits[0].ClaimedBy = colony.Spawn(garden.Core); // a claimed Note isn't ripe for another
-        Assert.Equal(30 * 2.0 / 6 * 2, research.Weight(crawler, colony), 9);
+        Assert.Equal(20 * 2.0 / 6 * 3, research.Weight(crawler, colony), 9);
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class CarryTests
         Assert.Equal(lab, PowerCommand.Target(crawler.At, colony).To);
         Assert.Equal(60 * 0.75, power.Weight(crawler, colony), 4);
         crawler.Preference = CommandKind.Power;
-        Assert.Equal(60 * 0.75 * 2, power.Weight(crawler, colony), 4); // loved: ×2
+        Assert.Equal(60 * 0.75 * 3, power.Weight(crawler, colony), 4); // loved: ×3
         crawler.Preference = CommandKind.Wander;
         var seedling = garden.PlantSeedling()!; // a seedling still filling always comes first
         seedling.Power = seedling.Store * 0.4f;
