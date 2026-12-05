@@ -417,9 +417,9 @@ public static class Tuning
     // always eats.
     public const double CrawlerWanderWeight = 10, CrawlerIdleWeight = 10, CrawlerLoveFactor = 3; // (×3 since Dec 5; was ×2)
     // The carrying jobs (step 7d; the old commandConfig): Research delivers a Note's power × CrawlerResearchRatio as
-    // genes to the core (a full Note: 50, a draft known to be small: DESIGN.md, Crawlers > Open), Power a Watts' power ×
+    // genes to the core (a full Note: 12), Power a Watts' power ×
     // CrawlerPowerRatio as power (a full one: 200). Handing it over takes CrawlerDeliverSeconds (the old 500 ms tween).
-    public const double CrawlerResearchRatio = 0.5, CrawlerPowerRatio = 2;
+    public const double CrawlerResearchRatio = 0.12, CrawlerPowerRatio = 2; // (Research 0.12 since Dec 5, was 0.5: FOODGATE=8)
     public const double CrawlerDeliverSeconds = 0.5;
     // Research's weight: CrawlerResearchWeight × the share of the Notes the garden can hold that are ripe (Jeremy,
     // Dec 5: 20, was 30, "too common").
@@ -428,7 +428,7 @@ public static class Tuning
     // CrawlerPowerSeedlingBase + CrawlerPowerPull × the power it's missing (1 − its fill); otherwise a part (not a stem)
     // under CrawlerPowerLowFill is CrawlerPowerPull × what it's missing: the lowest within CrawlerPowerNear links, else
     // the nearest. That part (or seedling) is where the Watts goes.
-    public const double CrawlerPowerSeedlingBase = 20, CrawlerPowerPull = 60, CrawlerPowerLowFill = 0.8;
+    public const double CrawlerPowerSeedlingBase = 20, CrawlerPowerPull = 15, CrawlerPowerLowFill = 0.8; // (pull 15 since Dec 5, was 60: FOODGATE=8)
     public const int CrawlerPowerNear = 5;
     // The other learned jobs (step 7d; Jeremy, Dec 5). Breed is fed by the supply (Jeremy, Dec 5: groves, not Homes,
     // feed crawlers): it weighs CrawlerBreedWeight × (1 − (C + 1) × d × CrawlerBreedMargin ÷ S), at least 0, S the
