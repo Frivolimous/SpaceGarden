@@ -417,9 +417,9 @@ public static class Tuning
     // always eats.
     public const double CrawlerWanderWeight = 10, CrawlerIdleWeight = 10, CrawlerLoveFactor = 3; // (×3 since Dec 5; was ×2)
     // The carrying jobs (step 7d; the old commandConfig): Research delivers a Note's power × CrawlerResearchRatio as
-    // genes to the core (a full Note: 10), Power a Watts' power ×
+    // genes to the core (a full Note: 20), Power a Watts' power ×
     // CrawlerPowerRatio as power (a full one: 200). Handing it over takes CrawlerDeliverSeconds (the old 500 ms tween).
-    public const double CrawlerResearchRatio = 0.1, CrawlerPowerRatio = 2; // (Research 0.1: Jeremy, Dec 5, was 0.5; FOODGATE=8)
+    public const double CrawlerResearchRatio = 0.2, CrawlerPowerRatio = 2; // (Research 0.2: Jeremy, Dec 6; 0.1 on Dec 5, was 0.5; FOODGATE=8)
     public const double CrawlerDeliverSeconds = 0.5;
     // Research's weight: CrawlerResearchWeight × the share of the Notes the garden can hold that are ripe (Jeremy,
     // Dec 5: 20, was 30, "too common").

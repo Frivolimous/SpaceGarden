@@ -180,7 +180,7 @@ public class CarryTests
         Assert.Equal(1, garden.Colony.Researched);
         Assert.Equal(garden.Core, crawler.At);
         Assert.Null(crawler.Carrying); // used up
-        Assert.Equal(100 * Tuning.CrawlerResearchRatio, garden.Colony.GenesCarried, 6); // 10 genes
+        Assert.Equal(100 * Tuning.CrawlerResearchRatio, garden.Colony.GenesCarried, 6); // 20 genes
         // Counted as genes reaching the core are: the balance, the lifetime total and the tracking.
         Assert.True(garden.GeneBalance - balance >= 100 * Tuning.CrawlerResearchRatio);
         Assert.True(garden.Genes - genes >= 100 * Tuning.CrawlerResearchRatio);
