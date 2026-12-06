@@ -660,8 +660,8 @@ public class FoodGateTests
             foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
             g.Grow(1800);
             var col = g.Colony;
-            double genes0 = g.Genes, hub0 = g.HubGenes, carried0 = col.GenesCarried, danced0 = col.DancePower, net = 0, coreFill = 0;
-            int dances0 = col.Danced;
+            double genes0 = g.Genes, hub0 = g.HubGenes, carried0 = col.GenesCarried, danced0 = col.DancePower, powered0 = col.PowerCarried, net = 0, coreFill = 0;
+            int dances0 = col.Danced, watts0 = col.Powered;
             int notes0 = col.Researched, starved0 = col.Deaths.GetValueOrDefault(DeathCause.Starved), eaten0 = col.Eaten;
             for (double t = 0; t < hours * Hour; t += 60)
             {
@@ -673,7 +673,7 @@ public class FoodGateTests
             int working = g.Nodes.Count(n => !n.Spec.IsFruit && n.Spec.Kind is not (NodeKind.Core or NodeKind.Stem or NodeKind.Home or NodeKind.BigStem));
             return (c.K, c.Seed, Groves: g.Nodes.Count(n => n.Spec.Sends == BlobKind.Growth), Labs: Count(g, NodeKind.Lab), Working: working,
                 Gens: Count(g, NodeKind.Generator), Crawlers: col.Crawlers.Count, LabGenes: (g.Genes - genes0 + g.HubGenes - hub0) / hours - carried, HubGenes: (g.HubGenes - hub0) / hours, NotePower: carried,
-                Notes: (col.Researched - notes0) / hours, Eaten: (col.Eaten - eaten0) / hours, Dances: (col.Danced - dances0) / hours,
+                Notes: (col.Researched - notes0) / hours, Eaten: (col.Eaten - eaten0) / hours, Dances: (col.Danced - dances0) / hours, Watts: (col.Powered - watts0) / hours, Powered: (col.PowerCarried - powered0) / hours,
                 Danced: (col.DancePower - danced0) / hours, Net: net / hours, CoreFill: coreFill,
                 Starved: col.Deaths.GetValueOrDefault(DeathCause.Starved) - starved0);
         }).ToArray();
@@ -683,7 +683,7 @@ public class FoodGateTests
             var b = results.First(x => x.K == 0 && x.Seed == r.Seed);
             string parity = r.NotePower > 0 ? $"{(b.LabGenes - r.LabGenes) / r.NotePower:0.000}" : "-";
             text.AppendLine($"K={r.K} seed {r.Seed}: {r.Groves} groves, {r.Labs} labs, {r.Gens} generators, {r.Working} parts, {r.Crawlers} crawlers (1 per {r.Working / Math.Max(1.0, r.Crawlers):0.0}) "
-                + $"| {r.LabGenes:0} genes (Hub {r.HubGenes:0}), {r.Notes:0.0} Notes ({r.NotePower:0} power) | parity ratio {parity} | {r.Dances:0} dances ({r.Danced:0} power), power made - upkeep {r.Net:0}, core fill {r.CoreFill:0%} | eaten {r.Eaten:0.0}/h, starved {r.Starved}");
+                + $"| {r.LabGenes:0} genes (Hub {r.HubGenes:0}), {r.Notes:0.0} Notes ({r.NotePower:0} power) | parity ratio {parity} | {r.Dances:0} dances ({r.Danced:0} power), {r.Watts:0} Watts ({r.Powered:0} power), power made - upkeep {r.Net:0}, core fill {r.CoreFill:0%} | eaten {r.Eaten:0.0}/h, starved {r.Starved}");
         }
         // The genes at each tried ratio (RATIOS, default 0.05,0.1,0.2,0.5), as K grows: where the total peaks.
         foreach (double ratio in (Environment.GetEnvironmentVariable("RATIOS") ?? "0.05,0.1,0.2,0.5").Split(',').Select(s => double.Parse(s, inv)))
