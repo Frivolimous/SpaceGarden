@@ -634,7 +634,8 @@ public class FoodGateTests
     // FOODGATE=8: Research parity (Jeremy, Dec 5). Only Research is learned. The baseline is the stable garden as the
     // smart player tended it (no Homes, no crawlers). Then K Homes and G new groves take labs' places (groves at the
     // labs farthest from any grove, to spread the growth; then Homes at the labs nearest a grove), K from PARITYK
-    // (default 0,2,4,6,8,10,12), G = round(K × PARITYGROVES) (default 0.5). Each lived through for 3 hours after half an
+    // (default 0,2,4,6,8,10,12), G = round(K × PARITYGROVES) (default 0.5); the crawlers learn JOBS (default Research); the
+    // Homes take PARITYREPLACE's places (default Lab; Generator for the power jobs: Jeremy, Dec 6). Each lived through for 3 hours after half an
     // hour's warm-up, with a Note worth its full power (ResearchRatio 1), so the Notes' power carried is measured and the
     // genes at any ratio r are the labs' + r × that. Per K: working parts (not stems, Homes or fruit) and crawlers per
     // part, the labs' genes (to the core and the Hub: Jeremy, Dec 6), the Notes carried and their power, and the ratio
@@ -653,20 +654,27 @@ public class FoodGateTests
         var results = cases.AsParallel().AsOrdered().Select(c =>
         {
             int groves = (int)Math.Round(c.K * perK);
-            var g = Mixed(c.Seed, c.K, groves);
-            g.Colony.Learn(CommandKind.Research);
+            var g = Mixed(c.Seed, c.K, groves, Enum.Parse<NodeKind>(Environment.GetEnvironmentVariable("PARITYREPLACE") ?? "Lab"));
+            foreach (var job in (Environment.GetEnvironmentVariable("JOBS") ?? "Research").Split(',').Select(Enum.Parse<CommandKind>)) g.Colony.Learn(job);
             g.Colony.ResearchRatio = 1;
             foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
             g.Grow(1800);
             var col = g.Colony;
-            double genes0 = g.Genes, hub0 = g.HubGenes, carried0 = col.GenesCarried;
+            double genes0 = g.Genes, hub0 = g.HubGenes, carried0 = col.GenesCarried, danced0 = col.DancePower, net = 0, coreFill = 0;
+            int dances0 = col.Danced;
             int notes0 = col.Researched, starved0 = col.Deaths.GetValueOrDefault(DeathCause.Starved), eaten0 = col.Eaten;
-            for (double t = 0; t < hours * Hour; t += 60) g.Grow(60);
+            for (double t = 0; t < hours * Hour; t += 60)
+            {
+                g.Grow(60);
+                net += g.Nodes.Sum(n => Garden.ProductionPerSecond(n) - Garden.UpkeepPerSecond(n)) * 60;
+                coreFill += g.Core.Fill / (hours * 60);
+            }
             double carried = (col.GenesCarried - carried0) / hours;
             int working = g.Nodes.Count(n => !n.Spec.IsFruit && n.Spec.Kind is not (NodeKind.Core or NodeKind.Stem or NodeKind.Home or NodeKind.BigStem));
             return (c.K, c.Seed, Groves: g.Nodes.Count(n => n.Spec.Sends == BlobKind.Growth), Labs: Count(g, NodeKind.Lab), Working: working,
-                Crawlers: col.Crawlers.Count, LabGenes: (g.Genes - genes0 + g.HubGenes - hub0) / hours - carried, HubGenes: (g.HubGenes - hub0) / hours, NotePower: carried,
-                Notes: (col.Researched - notes0) / hours, Eaten: (col.Eaten - eaten0) / hours,
+                Gens: Count(g, NodeKind.Generator), Crawlers: col.Crawlers.Count, LabGenes: (g.Genes - genes0 + g.HubGenes - hub0) / hours - carried, HubGenes: (g.HubGenes - hub0) / hours, NotePower: carried,
+                Notes: (col.Researched - notes0) / hours, Eaten: (col.Eaten - eaten0) / hours, Dances: (col.Danced - dances0) / hours,
+                Danced: (col.DancePower - danced0) / hours, Net: net / hours, CoreFill: coreFill,
                 Starved: col.Deaths.GetValueOrDefault(DeathCause.Starved) - starved0);
         }).ToArray();
         var text = new StringBuilder($"PARITYGROVES {perK}, {hours} h. K Homes: groves, labs, working parts, crawlers alive (per part) | labs' genes/h, Notes/h carried (power/h) | ratio for parity | eaten/h, starved\n");
@@ -674,8 +682,8 @@ public class FoodGateTests
         {
             var b = results.First(x => x.K == 0 && x.Seed == r.Seed);
             string parity = r.NotePower > 0 ? $"{(b.LabGenes - r.LabGenes) / r.NotePower:0.000}" : "-";
-            text.AppendLine($"K={r.K} seed {r.Seed}: {r.Groves} groves, {r.Labs} labs, {r.Working} parts, {r.Crawlers} crawlers (1 per {r.Working / Math.Max(1.0, r.Crawlers):0.0}) "
-                + $"| {r.LabGenes:0} genes (Hub {r.HubGenes:0}), {r.Notes:0.0} Notes ({r.NotePower:0} power) | parity ratio {parity} | eaten {r.Eaten:0.0}/h, starved {r.Starved}");
+            text.AppendLine($"K={r.K} seed {r.Seed}: {r.Groves} groves, {r.Labs} labs, {r.Gens} generators, {r.Working} parts, {r.Crawlers} crawlers (1 per {r.Working / Math.Max(1.0, r.Crawlers):0.0}) "
+                + $"| {r.LabGenes:0} genes (Hub {r.HubGenes:0}), {r.Notes:0.0} Notes ({r.NotePower:0} power) | parity ratio {parity} | {r.Dances:0} dances ({r.Danced:0} power), power made - upkeep {r.Net:0}, core fill {r.CoreFill:0%} | eaten {r.Eaten:0.0}/h, starved {r.Starved}");
         }
         // The genes at each tried ratio (RATIOS, default 0.05,0.1,0.2,0.5), as K grows: where the total peaks.
         foreach (double ratio in (Environment.GetEnvironmentVariable("RATIOS") ?? "0.05,0.1,0.2,0.5").Split(',').Select(s => double.Parse(s, inv)))
@@ -688,15 +696,16 @@ public class FoodGateTests
         Assert.Skip(text.ToString());
     }
 
-    // The stable garden with G new groves and then K Homes in labs' places (see ResearchParityAid).
-    static Garden Mixed(int seed, int homes, int groves)
+    // The stable garden with G new groves in labs' places, then K Homes in labs' (or, say, generators' with no branch of
+    // their own) places (see ResearchParityAid).
+    static Garden Mixed(int seed, int homes, int groves, NodeKind homesIn = NodeKind.Lab)
     {
         var garden = Tended(seed);
         garden.CoreBought = Math.Max(garden.CoreBought, Tuning.HomeStep + 1);
-        PlantNode Replace(Func<List<PlantNode>, List<PlantNode>, PlantNode> pick, NodeKind kind)
+        PlantNode Replace(Func<List<PlantNode>, List<PlantNode>, PlantNode> pick, NodeKind kind, NodeKind from = NodeKind.Lab)
         {
-            var labs = garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Parent != null).ToList();
-            if (labs.Count == 0) throw new InvalidOperationException("no lab left to replace");
+            var labs = garden.Nodes.Where(n => n.Spec.Kind == from && n.Parent != null && (from == NodeKind.Lab || n.Branches.Count == 0)).ToList();
+            if (labs.Count == 0) throw new InvalidOperationException($"no {from} left to replace");
             var growers = garden.Nodes.Where(n => n.Spec.Sends == BlobKind.Growth).ToList();
             var lab = pick(labs, growers);
             var parent = lab.Parent!;
@@ -708,7 +717,7 @@ public class FoodGateTests
         for (int i = 0; i < groves; i++)
             Replace((labs, growers) => labs.MaxBy(n => growers.Min(g => Hops(garden, n, g)))!, NodeKind.Grove);
         for (int k = 0; k < homes; k++)
-            Replace((labs, growers) => labs.MinBy(n => growers.Min(g => Hops(garden, n, g)))!, NodeKind.Home);
+            Replace((labs, growers) => labs.MinBy(n => growers.Min(g => Hops(garden, n, g)))!, NodeKind.Home, homesIn);
         garden.ForgetPrune();
         return garden;
     }
