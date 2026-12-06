@@ -659,6 +659,7 @@ public class FoodGateTests
             foreach (var job in (Environment.GetEnvironmentVariable("JOBS") ?? "Research").Split(',').Select(Enum.Parse<CommandKind>)) g.Colony.Learn(job);
             g.Colony.ResearchRatio = 1;
             if (Environment.GetEnvironmentVariable("POWERRATIO") is { } powerRatio) g.Colony.PowerRatio = double.Parse(powerRatio, inv);
+            if (Environment.GetEnvironmentVariable("CHARGESECONDS") is { } charge) g.Colony.ChargeSeconds = float.Parse(charge, inv);
             foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
             g.Grow(1800);
             var col = g.Colony;
