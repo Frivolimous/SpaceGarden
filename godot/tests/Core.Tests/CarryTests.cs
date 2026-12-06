@@ -146,14 +146,14 @@ public class CarryTests
         lab.Power = lab.Store * 0.25f;
         grove.Power = grove.Store * 0.5f; // nearer, but not the lowest within 5 links
         Assert.Equal(lab, PowerCommand.Target(crawler.At, colony).To);
-        Assert.Equal(Tuning.CrawlerPowerPull * 0.75, power.Weight(crawler, colony), 4);
+        Assert.Equal(60 * 0.75, power.Weight(crawler, colony), 4);
         crawler.Preference = CommandKind.Power;
-        Assert.Equal(Tuning.CrawlerPowerPull * 0.75 * 3, power.Weight(crawler, colony), 4); // loved: ×3
+        Assert.Equal(60 * 0.75 * 3, power.Weight(crawler, colony), 4); // loved: ×3
         crawler.Preference = CommandKind.Wander;
         var seedling = garden.PlantSeedling()!; // a seedling still filling always comes first
         seedling.Power = seedling.Store * 0.4f;
         Assert.Equal((seedling, true), PowerCommand.Target(crawler.At, colony));
-        Assert.Equal(Tuning.CrawlerPowerSeedlingBase + Tuning.CrawlerPowerPull * 0.6, power.Weight(crawler, colony), 4);
+        Assert.Equal(20 + 60 * 0.6, power.Weight(crawler, colony), 4);
     }
 
     // ==== RESEARCH ==== \\
@@ -180,12 +180,12 @@ public class CarryTests
         Assert.Equal(1, garden.Colony.Researched);
         Assert.Equal(garden.Core, crawler.At);
         Assert.Null(crawler.Carrying); // used up
-        Assert.Equal(100 * Tuning.CrawlerResearchRatio, garden.Colony.GenesCarried, 6); // 12 genes
+        Assert.Equal(100 * Tuning.CrawlerResearchRatio, garden.Colony.GenesCarried, 6); // 50 genes
         // Counted as genes reaching the core are: the balance, the lifetime total and the tracking.
-        Assert.True(garden.GeneBalance - balance >= 100 * Tuning.CrawlerResearchRatio);
-        Assert.True(garden.Genes - genes >= 100 * Tuning.CrawlerResearchRatio);
+        Assert.True(garden.GeneBalance - balance >= 50);
+        Assert.True(garden.Genes - genes >= 50);
         var history = garden.Tracking.History.ToSave();
-        Assert.True(history.Minutes.Sum(m => m.Genes) + history.Open.Genes >= 100 * Tuning.CrawlerResearchRatio);
+        Assert.True(history.Minutes.Sum(m => m.Genes) + history.Open.Genes >= 50);
         Assert.Equal(0, garden.HubGenes);
     }
 
