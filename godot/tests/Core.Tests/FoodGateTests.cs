@@ -679,7 +679,7 @@ public class FoodGateTests
                 Danced: (col.DancePower - danced0) / hours, Net: net / hours, CoreFill: coreFill,
                 Starved: col.Deaths.GetValueOrDefault(DeathCause.Starved) - starved0,
                 HomeFill: g.Nodes.Where(n => n.Spec.Kind == NodeKind.Home).Select(n => n.Fill).DefaultIfEmpty(0).Average(),
-                GroveFill: g.Nodes.Where(n => n.Spec.Kind == NodeKind.Grove).Average(n => n.Fill),
+                GroveFill: g.Nodes.Where(n => n.Spec.Kind == NodeKind.Grove).Select(n => n.Fill).DefaultIfEmpty(0).Average(),
                 Deaths: string.Join(" ", col.Deaths.Where(d => d.Value > 0).Select(d => $"{d.Key} {d.Value}")));
         }).ToArray();
         var text = new StringBuilder($"PARITYGROVES {perK}, {hours} h. K Homes: groves, labs, working parts, crawlers alive (per part) | labs' genes/h, Notes/h carried (power/h) | ratio for parity | eaten/h, starved\n");
