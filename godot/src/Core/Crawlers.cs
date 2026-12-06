@@ -428,7 +428,7 @@ sealed class PowerCommand : CarryCommand
 
     protected override void Deliver(Crawler crawler, Colony colony, PlantNode fruit)
     {
-        double power = fruit.Power * Tuning.CrawlerPowerRatio;
+        double power = fruit.Power * colony.PowerRatio;
         crawler.At.Power += (float)power;
         colony.PowerCarried += power;
         colony.Powered++;
@@ -635,6 +635,8 @@ public sealed class Colony
     public double BreedMargin = Tuning.CrawlerBreedMargin;
     // A Note's worth in genes, as a share of its power (Tuning.CrawlerResearchRatio; the parity aid tries others).
     public double ResearchRatio = Tuning.CrawlerResearchRatio;
+    // A Watts' worth in power, as a multiple of its own (Tuning.CrawlerPowerRatio; the parity aid tries others).
+    public double PowerRatio = Tuning.CrawlerPowerRatio;
 
     // ==== FOOD SUPPLY (Breed, 7d) ==== \\
     // The growth blobs that reached a Berry-bearer powered enough to ripen fruit (its first on the blob's walk, full or
