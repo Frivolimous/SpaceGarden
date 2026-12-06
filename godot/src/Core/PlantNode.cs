@@ -53,6 +53,8 @@ public sealed class PlantNode
     // Seconds left of a Wattkeeper's charge (Jeremy, Dec 6): while it lasts the part holds and works up to
     // 1 + Tuning.CrawlerChargeBonus of its store (see Garden.PowerCap, Output). Not saved: it's brief.
     public float Charge;
+    // How much more it holds and works while charged (Tuning.CrawlerChargeBonus, set as it's charged).
+    public float ChargeBonus = Tuning.CrawlerChargeBonus;
     // A wild flower within MoonflowerReach links of a Moonflower, which makes it a little more (worked out each
     // economy step).
     public bool Moonlit;

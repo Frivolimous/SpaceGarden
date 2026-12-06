@@ -1198,7 +1198,7 @@ public sealed class Garden
     public static float Output(PlantNode node) => Math.Clamp(node.Fill, 0, Charged(node));
 
     // How far a part may fill and work: 1, or 1 + CrawlerChargeBonus while a Wattkeeper's charge lasts (Jeremy, Dec 6).
-    public static float Charged(PlantNode node) => node.Charge > 0 ? 1 + Tuning.CrawlerChargeBonus : 1;
+    public static float Charged(PlantNode node) => node.Charge > 0 ? 1 + node.ChargeBonus : 1;
 
     // Power a part makes per second now: in proportion to its fill, nothing once full.
     public static float ProductionPerSecond(PlantNode node) =>

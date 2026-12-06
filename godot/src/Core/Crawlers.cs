@@ -421,7 +421,11 @@ sealed class PowerCommand : CarryCommand
     {
         double power = fruit.Power * colony.PowerRatio;
         crawler.At.Power += (float)power;
-        if (Chargeable(crawler.At)) crawler.At.Charge = colony.ChargeSeconds;
+        if (Chargeable(crawler.At))
+        {
+            crawler.At.Charge = colony.ChargeSeconds;
+            crawler.At.ChargeBonus = colony.ChargeBonus;
+        }
         colony.PowerCarried += power;
         colony.Powered++;
     }
@@ -629,8 +633,9 @@ public sealed class Colony
     public double ResearchRatio = Tuning.CrawlerResearchRatio;
     // A Watts' worth in power, as a multiple of its own (Tuning.CrawlerPowerRatio; the parity aid tries others).
     public double PowerRatio = Tuning.CrawlerPowerRatio;
-    // How long a Wattkeeper's charge lasts (Tuning.CrawlerChargeSeconds; the parity aid tries others).
-    public float ChargeSeconds = Tuning.CrawlerChargeSeconds;
+    // How long a Wattkeeper's charge lasts and how much more it lets a part hold and work (Tuning's; the parity aid
+    // tries others).
+    public float ChargeSeconds = Tuning.CrawlerChargeSeconds, ChargeBonus = Tuning.CrawlerChargeBonus;
 
     // ==== FOOD SUPPLY (Breed, 7d) ==== \\
     // The growth blobs that reached a Berry-bearer powered enough to ripen fruit (its first on the blob's walk, full or

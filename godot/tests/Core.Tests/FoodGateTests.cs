@@ -655,11 +655,13 @@ public class FoodGateTests
         {
             int groves = (int)Math.Round(c.K * perK);
             var g = Environment.GetEnvironmentVariable("PARITYUNITS") == "1" ? Units(c.Seed, c.K, int.Parse(Environment.GetEnvironmentVariable("LABS") ?? "0"))
-                : Mixed(c.Seed, c.K, groves, Enum.Parse<NodeKind>(Environment.GetEnvironmentVariable("PARITYREPLACE") ?? "Lab"));
+                : Mixed(c.Seed, c.K, groves, Enum.Parse<NodeKind>(Environment.GetEnvironmentVariable("PARITYREPLACE") ?? "Lab"),
+                    int.Parse(Environment.GetEnvironmentVariable("PERHOME") ?? "1"));
             foreach (var job in (Environment.GetEnvironmentVariable("JOBS") ?? "Research").Split(',').Select(Enum.Parse<CommandKind>)) g.Colony.Learn(job);
             g.Colony.ResearchRatio = 1;
             if (Environment.GetEnvironmentVariable("POWERRATIO") is { } powerRatio) g.Colony.PowerRatio = double.Parse(powerRatio, inv);
             if (Environment.GetEnvironmentVariable("CHARGESECONDS") is { } charge) g.Colony.ChargeSeconds = float.Parse(charge, inv);
+            if (Environment.GetEnvironmentVariable("CHARGEBONUS") is { } bonus) g.Colony.ChargeBonus = float.Parse(bonus, inv);
             foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
             g.Grow(1800);
             var col = g.Colony;
@@ -704,7 +706,7 @@ public class FoodGateTests
 
     // The stable garden with G new groves in labs' places, then K Homes in labs' (or, say, generators' with no branch of
     // their own) places (see ResearchParityAid).
-    static Garden Mixed(int seed, int homes, int groves, NodeKind homesIn = NodeKind.Lab)
+    static Garden Mixed(int seed, int homes, int groves, NodeKind homesIn = NodeKind.Lab, int perHome = 1)
     {
         var garden = Tended(seed);
         garden.CoreBought = Math.Max(garden.CoreBought, Tuning.HomeStep + 1);
@@ -723,7 +725,13 @@ public class FoodGateTests
         for (int i = 0; i < groves; i++)
             Replace((labs, growers) => labs.MaxBy(n => growers.Min(g => Hops(garden, n, g)))!, NodeKind.Grove);
         for (int k = 0; k < homes; k++)
-            Replace((labs, growers) => labs.MinBy(n => growers.Min(g => Hops(garden, n, g)))!, NodeKind.Home, homesIn);
+        {
+            var home = Replace((labs, growers) => labs.MinBy(n => growers.Min(g => Hops(garden, n, g)))!, NodeKind.Home, homesIn);
+            if (perHome <= 1) continue;
+            // (More crawlers beside its own, PERHOME in all, its Berries grown and ripe so they don't starve at the start.)
+            while (garden.GrowFruit(home) is { } berry) berry.Power = berry.Store;
+            while (garden.Colony.Crawlers.Count < perHome * (k + 1)) garden.Colony.Spawn(home); // (a Home is born with one only while there are fewer crawlers than Homes)
+        }
         garden.ForgetPrune();
         return garden;
     }
