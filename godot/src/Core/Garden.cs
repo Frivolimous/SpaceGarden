@@ -1034,6 +1034,7 @@ public sealed class Garden
             node.Power = Math.Max(0, node.Power + (made - cost) * dt);
             node.Blob += BlobsPerHour(node) * hours;
             node.Buff = Math.Max(0, node.Buff - dt);
+            node.Charge = Math.Max(0, node.Charge - dt);
             if (node.Spec.LifeSeconds > 0 && node.Life >= LifeOf(node)) ending.Add(node);
         }
         if (ending.Count > 0)
@@ -1192,8 +1193,12 @@ public sealed class Garden
     public static float FruitClump(PlantNode node) =>
         node.Spec.PowerToFruitPerSecond * (float)Tuning.EconomyStepSeconds;
 
-    // How hard a part works (DESIGN.md: "Everything follows its fill"): in proportion to its fill, up to full.
-    public static float Output(PlantNode node) => Math.Clamp(node.Fill, 0, 1);
+    // How hard a part works (DESIGN.md: "Everything follows its fill"): in proportion to its fill, up to full (charged,
+    // up to 1 + CrawlerChargeBonus).
+    public static float Output(PlantNode node) => Math.Clamp(node.Fill, 0, Charged(node));
+
+    // How far a part may fill and work: 1, or 1 + CrawlerChargeBonus while a Wattkeeper's charge lasts (Jeremy, Dec 6).
+    public static float Charged(PlantNode node) => node.Charge > 0 ? 1 + Tuning.CrawlerChargeBonus : 1;
 
     // Power a part makes per second now: in proportion to its fill, nothing once full.
     public static float ProductionPerSecond(PlantNode node) =>
@@ -1203,8 +1208,9 @@ public sealed class Garden
     public static float MakeCap(PlantNode node) => PowerCap(node) * node.Spec.BurstFill;
 
     // The most power a part can hold: its store, but for one that dims (an Ember) its store times its Brightness, so
-    // as its life runs out its fill, and with it its look and what it makes, fall in proportion (Jeremy, Nov 1).
-    public static float PowerCap(PlantNode node) => node.Spec.Dims ? node.Store * Brightness(node) : node.Store;
+    // as its life runs out its fill, and with it its look and what it makes, fall in proportion (Jeremy, Nov 1). Charged,
+    // 1 + CrawlerChargeBonus of that (Jeremy, Dec 6), so power flows to it, and a generator makes, up to there.
+    public static float PowerCap(PlantNode node) => (node.Spec.Dims ? node.Store * Brightness(node) : node.Store) * Charged(node);
 
     // A part's fill against its PowerCap, for where power flows (past it counts as full).
     static float FlowFill(PlantNode node) => PowerCap(node) is var cap && cap > 0 ? node.Power / cap : node.Power > 0 ? 2 : 1;

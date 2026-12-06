@@ -387,49 +387,41 @@ sealed class ResearchCommand : CarryCommand
     }
 }
 
-// Power (yellow; the Wattkeepers; Jeremy, Dec 5): needs a ripe Watts somewhere (else weight 0). Its target, from where
-// the crawler stands: the nearest seedling still filling, always first, weight 20 + 60 × the power it's missing; else a
-// part (not a stem) under 80% fill, the lowest within 5 links or, with none, the nearest, weight 60 × what it's missing
-// (×2 loved). The Watts goes to that target (worked out again once it's grabbed): its power × PowerRatio as power there.
-// With no target left by then, it hands it over where it stands (the old cancelPath).
+// Power (yellow; the Wattkeepers; Jeremy, Dec 6, replacing Dec 5's carrying to low parts): needs a ripe Watts somewhere
+// (else weight 0); weight 60 × the share of the parts it may charge (any a Buffer's buff could raise, or a Buffer) not
+// charged now (×3 loved). It carries the Watts to the nearest of those not charged (worked out again once grabbed) and
+// charges it: the Watts' power × PowerRatio (1) goes in, and for 30 s the part holds, draws and works up to 125% of
+// its store (see Garden.Charged). With no target left by then, it hands the power over where it stands (charging it
+// if it can be).
 sealed class PowerCommand : CarryCommand
 {
     public override CommandKind Kind => CommandKind.Power;
     protected override NodeKind Fruit => NodeKind.Watts;
     protected override bool DeliverWhereItStands => true;
 
-    static double Missing(PlantNode node) => Math.Max(0, 1 - node.Fill);
-    static bool Filling(PlantNode node) => node.IsSeedling && node.Fill < 1;
-    static bool Low(PlantNode node) =>
-        !node.Spec.IsFruit && !node.IsSeedling && node.Spec.Kind != NodeKind.Stem && node.Fill < Tuning.CrawlerPowerLowFill;
+    // A part a Wattkeeper may charge (Jeremy, Dec 6): any a Buffer's buff could raise, or a Buffer, not charged now.
+    static bool Chargeable(PlantNode node) => !node.Spec.IsFruit && (node.Spec.TakesBuffs || node.Spec.Kind == NodeKind.Buffer);
+    static bool Uncharged(PlantNode node) => Chargeable(node) && node.Charge <= 0;
 
-    // Where a Watts would go from here, and whether it's a seedling.
-    internal static (PlantNode? To, bool Seedling) Target(PlantNode from, Colony colony)
-    {
-        if (colony.FindNearest(from, Filling) is { } seedling) return (seedling, true);
-        PlantNode? lowest = null;
-        foreach (var n in colony.Within(from, Tuning.CrawlerPowerNear))
-            if (Low(n) && (lowest == null || n.Fill < lowest.Fill)) lowest = n;
-        return (lowest ?? colony.FindNearest(from, Low), false);
-    }
+    // Where a Watts would go from here: the nearest part not charged.
+    internal static PlantNode? Target(PlantNode from, Colony colony) => colony.FindNearest(from, Uncharged);
 
     public override double Weight(Crawler crawler, Colony colony)
     {
-        if (!colony.Garden.Nodes.Any(n => Colony.Ripe(n, NodeKind.Watts))) return 0;
-        var (to, seedling) = Target(crawler.At, colony);
-        if (to == null) return 0;
-        double weight = seedling
-            ? Tuning.CrawlerPowerSeedlingBase + Tuning.CrawlerPowerPull * Missing(to)
-            : Tuning.CrawlerPowerPull * Missing(to);
-        return weight * Love(crawler, Kind);
+        var nodes = colony.Garden.Nodes;
+        if (!nodes.Any(n => Colony.Ripe(n, NodeKind.Watts))) return 0;
+        int all = nodes.Count(Chargeable);
+        if (all == 0) return 0;
+        return Tuning.CrawlerPowerPull * nodes.Count(Uncharged) / all * Love(crawler, Kind);
     }
 
-    protected override PlantNode? Destination(Crawler crawler, Colony colony) => Target(crawler.At, colony).To;
+    protected override PlantNode? Destination(Crawler crawler, Colony colony) => Target(crawler.At, colony);
 
     protected override void Deliver(Crawler crawler, Colony colony, PlantNode fruit)
     {
         double power = fruit.Power * colony.PowerRatio;
         crawler.At.Power += (float)power;
+        if (Chargeable(crawler.At)) crawler.At.Charge = Tuning.CrawlerChargeSeconds;
         colony.PowerCarried += power;
         colony.Powered++;
     }

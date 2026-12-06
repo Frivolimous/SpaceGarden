@@ -50,6 +50,9 @@ public sealed class PlantNode
     public float Buff;
     // How much more a buff makes it make (Tuning.BuffBonus, stronger with the Buffer's Hub milestone), set as it's buffed.
     public float BuffBonus = Tuning.BuffBonus;
+    // Seconds left of a Wattkeeper's charge (Jeremy, Dec 6): while it lasts the part holds and works up to
+    // 1 + Tuning.CrawlerChargeBonus of its store (see Garden.PowerCap, Output). Not saved: it's brief.
+    public float Charge;
     // A wild flower within MoonflowerReach links of a Moonflower, which makes it a little more (worked out each
     // economy step).
     public bool Moonlit;
