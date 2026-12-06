@@ -430,7 +430,7 @@ public static class Tuning
     // 130%). The Watts' own power goes in with it (CrawlerPowerRatio 1). Weight: CrawlerPowerPull × the share of those
     // parts not charged (needs a ripe Watts somewhere).
     public const double CrawlerPowerPull = 60;
-    public const float CrawlerChargeSeconds = 30, CrawlerChargeBonus = 0.3f; // (+30%: Jeremy, Dec 6, was 25%)
+    public const float CrawlerChargeSeconds = 240, CrawlerChargeBonus = 0.3f; // (4 min, +30%: Jeremy, Dec 6; first 30 s, 25%)
     // The other learned jobs (step 7d; Jeremy, Dec 5). Breed is fed by the supply (Jeremy, Dec 5: groves, not Homes,
     // feed crawlers): it weighs CrawlerBreedWeight × (1 − (C + 1) × d × CrawlerBreedMargin ÷ S), at least 0, S the
     // Berries that the growth blobs reaching food-bearers over the last CrawlerSupplyMinutes (an hour) could grow (full
