@@ -637,7 +637,8 @@ public class FoodGateTests
     // (default 0,2,4,6,8,10,12), G = round(K × PARITYGROVES) (default 0.5). Each lived through for 3 hours after half an
     // hour's warm-up, with a Note worth its full power (ResearchRatio 1), so the Notes' power carried is measured and the
     // genes at any ratio r are the labs' + r × that. Per K: working parts (not stems, Homes or fruit) and crawlers per
-    // part, the labs' genes, the Notes carried and their power, and the ratio that gives the baseline's genes.
+    // part, the labs' genes (to the core and the Hub: Jeremy, Dec 6), the Notes carried and their power, and the ratio
+    // that gives the baseline's genes.
     [Fact]
     public void ResearchParityAid()
     {
@@ -658,13 +659,13 @@ public class FoodGateTests
             foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
             g.Grow(1800);
             var col = g.Colony;
-            double genes0 = g.Genes, carried0 = col.GenesCarried;
+            double genes0 = g.Genes, hub0 = g.HubGenes, carried0 = col.GenesCarried;
             int notes0 = col.Researched, starved0 = col.Deaths.GetValueOrDefault(DeathCause.Starved), eaten0 = col.Eaten;
             for (double t = 0; t < hours * Hour; t += 60) g.Grow(60);
             double carried = (col.GenesCarried - carried0) / hours;
             int working = g.Nodes.Count(n => !n.Spec.IsFruit && n.Spec.Kind is not (NodeKind.Core or NodeKind.Stem or NodeKind.Home or NodeKind.BigStem));
             return (c.K, c.Seed, Groves: g.Nodes.Count(n => n.Spec.Sends == BlobKind.Growth), Labs: Count(g, NodeKind.Lab), Working: working,
-                Crawlers: col.Crawlers.Count, LabGenes: (g.Genes - genes0) / hours - carried, NotePower: carried,
+                Crawlers: col.Crawlers.Count, LabGenes: (g.Genes - genes0 + g.HubGenes - hub0) / hours - carried, HubGenes: (g.HubGenes - hub0) / hours, NotePower: carried,
                 Notes: (col.Researched - notes0) / hours, Eaten: (col.Eaten - eaten0) / hours,
                 Starved: col.Deaths.GetValueOrDefault(DeathCause.Starved) - starved0);
         }).ToArray();
@@ -674,7 +675,7 @@ public class FoodGateTests
             var b = results.First(x => x.K == 0 && x.Seed == r.Seed);
             string parity = r.NotePower > 0 ? $"{(b.LabGenes - r.LabGenes) / r.NotePower:0.000}" : "-";
             text.AppendLine($"K={r.K} seed {r.Seed}: {r.Groves} groves, {r.Labs} labs, {r.Working} parts, {r.Crawlers} crawlers (1 per {r.Working / Math.Max(1.0, r.Crawlers):0.0}) "
-                + $"| {r.LabGenes:0} genes, {r.Notes:0.0} Notes ({r.NotePower:0} power) | parity ratio {parity} | eaten {r.Eaten:0.0}/h, starved {r.Starved}");
+                + $"| {r.LabGenes:0} genes (Hub {r.HubGenes:0}), {r.Notes:0.0} Notes ({r.NotePower:0} power) | parity ratio {parity} | eaten {r.Eaten:0.0}/h, starved {r.Starved}");
         }
         // The genes at each tried ratio (RATIOS, default 0.05,0.1,0.2,0.5), as K grows: where the total peaks.
         foreach (double ratio in (Environment.GetEnvironmentVariable("RATIOS") ?? "0.05,0.1,0.2,0.5").Split(',').Select(s => double.Parse(s, inv)))
