@@ -161,7 +161,7 @@ public class CarryTests
         Assert.Equal(1, Garden.Output(lab));
         Assert.Equal(lab.Store, Garden.PowerCap(lab));
         lab.Charge = Tuning.CrawlerChargeSeconds;
-        Assert.Equal(1 + Tuning.CrawlerChargeBonus, Garden.Output(lab), 6); // 125%, not 140%
+        Assert.Equal(1 + Tuning.CrawlerChargeBonus, Garden.Output(lab), 6); // 130%, not 140%
         Assert.Equal(lab.Store * (1 + Tuning.CrawlerChargeBonus), Garden.PowerCap(lab), 3); // a lab of 200: 250
         Run(garden, Tuning.CrawlerChargeSeconds + 1); // and it wears off
         Assert.Equal(0, lab.Charge);
@@ -193,7 +193,7 @@ public class CarryTests
         Assert.Equal(1, garden.Colony.Researched);
         Assert.Equal(garden.Core, crawler.At);
         Assert.Null(crawler.Carrying); // used up
-        Assert.Equal(100 * Tuning.CrawlerResearchRatio, garden.Colony.GenesCarried, 6); // 20 genes
+        Assert.Equal(100 * Tuning.CrawlerResearchRatio, garden.Colony.GenesCarried, 6); // 10 genes
         // Counted as genes reaching the core are: the balance, the lifetime total and the tracking.
         Assert.True(garden.GeneBalance - balance >= 100 * Tuning.CrawlerResearchRatio);
         Assert.True(garden.Genes - genes >= 100 * Tuning.CrawlerResearchRatio);

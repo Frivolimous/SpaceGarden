@@ -417,20 +417,20 @@ public static class Tuning
     // always eats.
     public const double CrawlerWanderWeight = 10, CrawlerIdleWeight = 10, CrawlerLoveFactor = 3; // (×3 since Dec 5; was ×2)
     // The carrying jobs (step 7d; the old commandConfig): Research delivers a Note's power × CrawlerResearchRatio as
-    // genes to the core (a full Note: 20), Power a Watts' power ×
+    // genes to the core (a full Note: 10), Power a Watts' power ×
     // CrawlerPowerRatio as power (a full one: 100), and charges (see Power). Handing it over takes CrawlerDeliverSeconds (the old 500 ms tween).
-    public const double CrawlerResearchRatio = 0.2, CrawlerPowerRatio = 1; // (Research 0.2: Jeremy, Dec 6; 0.1 on Dec 5, was 0.5; FOODGATE=8. Power ×1: Jeremy, Dec 6, was ×2, as it charges now)
+    public const double CrawlerResearchRatio = 0.1, CrawlerPowerRatio = 1; // (Research 0.1: Jeremy, Dec 6, back from 0.2 once 3 crawlers a Home showed its true value; was 0.5; FOODGATE=8. Power ×1: Jeremy, Dec 6, was ×2, as it charges now)
     public const double CrawlerDeliverSeconds = 0.5;
     // Research's weight: CrawlerResearchWeight × the share of the Notes the garden can hold that are ripe (Jeremy,
     // Dec 5: 20, was 30, "too common").
     public const double CrawlerResearchWeight = 20;
     // Power, the Wattkeepers (Jeremy, Dec 6, replacing the Dec 5 rule of carrying to low parts): it carries a Watts to
     // the nearest part a Buffer could buff, or a Buffer, that isn't charged, and charges it for CrawlerChargeSeconds:
-    // it then holds, takes power up to, and works at up to 1 + CrawlerChargeBonus of its store (a lab of 200, to 250 and
-    // 125%). The Watts' own power goes in with it (CrawlerPowerRatio 1). Weight: CrawlerPowerPull × the share of those
+    // it then holds, takes power up to, and works at up to 1 + CrawlerChargeBonus of its store (a lab of 200, to 260 and
+    // 130%). The Watts' own power goes in with it (CrawlerPowerRatio 1). Weight: CrawlerPowerPull × the share of those
     // parts not charged (needs a ripe Watts somewhere).
     public const double CrawlerPowerPull = 60;
-    public const float CrawlerChargeSeconds = 30, CrawlerChargeBonus = 0.25f;
+    public const float CrawlerChargeSeconds = 30, CrawlerChargeBonus = 0.3f; // (+30%: Jeremy, Dec 6, was 25%)
     // The other learned jobs (step 7d; Jeremy, Dec 5). Breed is fed by the supply (Jeremy, Dec 5: groves, not Homes,
     // feed crawlers): it weighs CrawlerBreedWeight × (1 − (C + 1) × d × CrawlerBreedMargin ÷ S), at least 0, S the
     // Berries that the growth blobs reaching food-bearers over the last CrawlerSupplyMinutes (an hour) could grow (full

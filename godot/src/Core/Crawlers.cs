@@ -390,7 +390,7 @@ sealed class ResearchCommand : CarryCommand
 // Power (yellow; the Wattkeepers; Jeremy, Dec 6, replacing Dec 5's carrying to low parts): needs a ripe Watts somewhere
 // (else weight 0); weight 60 × the share of the parts it may charge (any a Buffer's buff could raise, or a Buffer) not
 // charged now (×3 loved). It carries the Watts to the nearest of those not charged (worked out again once grabbed) and
-// charges it: the Watts' power × PowerRatio (1) goes in, and for 30 s the part holds, draws and works up to 125% of
+// charges it: the Watts' power × PowerRatio (1) goes in, and for 30 s the part holds, draws and works up to 130% of
 // its store (see Garden.Charged). With no target left by then, it hands the power over where it stands (charging it
 // if it can be).
 sealed class PowerCommand : CarryCommand

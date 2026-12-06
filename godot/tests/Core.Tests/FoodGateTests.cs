@@ -656,7 +656,7 @@ public class FoodGateTests
             int groves = (int)Math.Round(c.K * perK);
             var g = Environment.GetEnvironmentVariable("PARITYUNITS") == "1" ? Units(c.Seed, c.K, int.Parse(Environment.GetEnvironmentVariable("LABS") ?? "0"))
                 : Mixed(c.Seed, c.K, groves, Enum.Parse<NodeKind>(Environment.GetEnvironmentVariable("PARITYREPLACE") ?? "Lab"),
-                    int.Parse(Environment.GetEnvironmentVariable("PERHOME") ?? "1"));
+                    int.Parse(Environment.GetEnvironmentVariable("PERHOME") ?? "1"), int.Parse(Environment.GetEnvironmentVariable("GROVETOLAB") ?? "0"));
             foreach (var job in (Environment.GetEnvironmentVariable("JOBS") ?? "Research").Split(',').Select(Enum.Parse<CommandKind>)) g.Colony.Learn(job);
             g.Colony.ResearchRatio = 1;
             if (Environment.GetEnvironmentVariable("POWERRATIO") is { } powerRatio) g.Colony.PowerRatio = double.Parse(powerRatio, inv);
@@ -706,7 +706,7 @@ public class FoodGateTests
 
     // The stable garden with G new groves in labs' places, then K Homes in labs' (or, say, generators' with no branch of
     // their own) places (see ResearchParityAid).
-    static Garden Mixed(int seed, int homes, int groves, NodeKind homesIn = NodeKind.Lab, int perHome = 1)
+    static Garden Mixed(int seed, int homes, int groves, NodeKind homesIn = NodeKind.Lab, int perHome = 1, int grovesToLabs = 0)
     {
         var garden = Tended(seed);
         garden.CoreBought = Math.Max(garden.CoreBought, Tuning.HomeStep + 1);
@@ -731,6 +731,16 @@ public class FoodGateTests
             // (More crawlers beside its own, PERHOME in all, its Berries grown and ripe so they don't starve at the start.)
             while (garden.GrowFruit(home) is { } berry) berry.Power = berry.Store;
             while (garden.Colony.Crawlers.Count < perHome * (k + 1)) garden.Colony.Spawn(home); // (a Home is born with one only while there are fewer crawlers than Homes)
+        }
+        // With any Home, GROVETOLAB basic groves (with no branch of their own, the deepest first) made labs (Jeremy, Dec 6).
+        for (int i = 0; i < (homes > 0 ? grovesToLabs : 0); i++)
+        {
+            var grove = garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Grove && n.Parent != null && n.Branches.Count == 0)
+                .MaxBy(n => n.Depth) ?? throw new InvalidOperationException("no grove left to make a lab");
+            var parent = grove.Parent!;
+            garden.Prune(grove);
+            var lab = garden.GrowBranch(parent, NodeKind.Lab) ?? throw new InvalidOperationException("no room for a lab");
+            lab.Power = lab.Store / 2;
         }
         garden.ForgetPrune();
         return garden;
