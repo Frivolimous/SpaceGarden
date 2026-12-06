@@ -654,7 +654,7 @@ public class FoodGateTests
         var results = cases.AsParallel().AsOrdered().Select(c =>
         {
             int groves = (int)Math.Round(c.K * perK);
-            var g = Environment.GetEnvironmentVariable("PARITYUNITS") == "1" ? Units(c.Seed, c.K)
+            var g = Environment.GetEnvironmentVariable("PARITYUNITS") == "1" ? Units(c.Seed, c.K, int.Parse(Environment.GetEnvironmentVariable("LABS") ?? "0"))
                 : Mixed(c.Seed, c.K, groves, Enum.Parse<NodeKind>(Environment.GetEnvironmentVariable("PARITYREPLACE") ?? "Lab"));
             foreach (var job in (Environment.GetEnvironmentVariable("JOBS") ?? "Research").Split(',').Select(Enum.Parse<CommandKind>)) g.Colony.Learn(job);
             g.Colony.ResearchRatio = 1;
@@ -732,7 +732,7 @@ public class FoodGateTests
     // and the other three groves, and the Home's crawler gets two more beside it, so 3 crawlers a unit; the Home starts
     // with its Berries ripe
     // (PARITYUNITS=1 in ResearchParityAid).
-    static Garden Units(int seed, int units)
+    static Garden Units(int seed, int units, int labs = 0)
     {
         var garden = Tended(seed);
         garden.CoreBought = Math.Max(garden.CoreBought, Tuning.HomeStep + 1);
@@ -754,6 +754,17 @@ public class FoodGateTests
             while (garden.GrowFruit(home!) is { } berry) berry.Power = berry.Store;
             garden.Colony.Spawn(home!);
             garden.Colony.Spawn(home!);
+        }
+        // Then, with any unit, LABS more generators made labs (Jeremy, Dec 6: the room the crawlers should free).
+        for (int i = 0; i < (units > 0 ? labs : 0); i++)
+        {
+            var growers = garden.Nodes.Where(n => n.Spec.Sends == BlobKind.Growth).ToList();
+            var gen = garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Generator && n.Parent != null && n.Branches.Count == 0)
+                .MinBy(n => growers.Min(g => Hops(garden, n, g))) ?? throw new InvalidOperationException("no generator left to make a lab");
+            var parent = gen.Parent!;
+            garden.Prune(gen);
+            var lab = garden.GrowBranch(parent, NodeKind.Lab) ?? throw new InvalidOperationException("no room for a lab");
+            lab.Power = lab.Store / 2;
         }
         garden.ForgetPrune();
         return garden;
