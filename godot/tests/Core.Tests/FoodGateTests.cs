@@ -957,4 +957,89 @@ public class FoodGateTests
             }
         Assert.Skip(text.ToString());
     }
+
+    // FOODGATE=9: a crawler against a node (Jeremy, Dec 9: "each crawler should give the same benefit as ~1 node; count
+    // nodes maxed out with Hub points; count crawlers with no upgrades"). The tended garden (seeds 1-3) with every Hub
+    // path at its top level. A node's worth: the genes (core + Hub) lost with one lab, or one generator, pruned (the
+    // nearest the core, the middle and the deepest, each alone). A crawler's worth: one Home in the middle lab's place with
+    // CRAWLERS crawlers (default 3) that never tire or eat (drain 0: the Home and groves they need are left for later),
+    // learning one job each run (NODEJOBS, default Research,Power,Dance,Tend), against the same Home with no job learned.
+    // Each lived through for NODEHOURS (default 3) after an hour's warm-up; jobs at their game values.
+    [Fact]
+    public void NodeWorthAid()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("FOODGATE") == "9", "a tuning aid, run by hand (FOODGATE=9)");
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        double hours = double.Parse(Environment.GetEnvironmentVariable("NODEHOURS") ?? "3", inv);
+        int crawlers = int.Parse(Environment.GetEnvironmentVariable("CRAWLERS") ?? "3");
+        var jobs = (Environment.GetEnvironmentVariable("NODEJOBS") ?? "Research,Power,Dance,Tend").Split(',').ToArray();
+        int[] seeds = [1, 2, 3];
+        Parallel.ForEach(seeds, seed => Tended(seed));
+        // A case: what is done to the Hub-maxed garden. "base"; "lab 0/1/2", "generator 0/1/2" (pruned: nearest the core,
+        // middle, deepest; "labs", "generators" all three); "home" (no job); or a job's name.
+        string[] kinds = ["base", "lab 0", "lab 1", "lab 2", "labs", "generator 0", "generator 1", "generator 2", "generators", "home", .. jobs];
+        var cases = seeds.SelectMany(s => kinds.Select(k => (Seed: s, Case: k))).ToArray();
+        var results = cases.AsParallel().AsOrdered().Select(c =>
+        {
+            var g = Tended(c.Seed);
+            foreach (var path in Hubs.Paths) g.HubLevels[path.Kind] = path.MaxLevel;
+            // (Saved and loaded, as loading works the levels out: they only take hold as the boosts are next worked out.)
+            g = Garden.FromSave(JsonSerializer.Deserialize<GardenSave>(JsonSerializer.Serialize(g.ToSave(), SaveJson.Options), SaveJson.Options)!, c.Seed);
+            int working0 = g.Nodes.Count(n => !n.Spec.IsFruit && n.Spec.Kind is not (NodeKind.Core or NodeKind.Stem or NodeKind.BigStem or NodeKind.Hub));
+            if (c.Case.StartsWith("lab") || c.Case.StartsWith("generator"))
+            {
+                var kind = c.Case.StartsWith("lab") ? NodeKind.Lab : NodeKind.Generator;
+                var all = g.Nodes.Where(n => n.Spec.Kind == kind && n.Parent != null).OrderBy(n => n.Depth).ThenBy(n => n.Id).ToList();
+                // ("labs", "generators": all three at once, the loss shared by three, for less noise.)
+                var picked = new[] { all[0], all[all.Count / 2], all[^1] };
+                foreach (var n in c.Case.EndsWith("s") ? picked : [picked[c.Case[^1] - '0']]) g.Prune(n);
+                g.ForgetPrune();
+            }
+            else if (c.Case != "base")
+            {
+                g.CoreBought = Math.Max(g.CoreBought, Tuning.HomeStep + 1);
+                g.Colony.DrainPerSecond = 0;
+                // In the middle lab's place (every link is taken; the "home" case, no job, has it too, so the change is the crawlers').
+                var labs = g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Parent != null).OrderBy(n => n.Depth).ThenBy(n => n.Id).ToList();
+                var lab = labs[labs.Count / 2];
+                var parent = lab.Parent!;
+                g.Prune(lab);
+                g.ForgetPrune();
+                var home = g.GrowBranch(parent, NodeKind.Home) ?? throw new InvalidOperationException("no room for a Home");
+                home.Power = home.Store;
+                while (g.Colony.Crawlers.Count < crawlers) g.Colony.Spawn(home);
+                if (c.Case != "home") g.Colony.Learn(Enum.Parse<CommandKind>(c.Case));
+            }
+            foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
+            g.Grow(Hour);
+            double genes0 = g.Genes + g.HubGenes, carried0 = g.Colony.GenesCarried, net = 0, fill = 0;
+            int samples = 0;
+            for (double t = 0; t < hours * Hour; t += 60)
+            {
+                g.Grow(60);
+                net += g.Nodes.Sum(n => Garden.ProductionPerSecond(n) - Garden.UpkeepPerSecond(n)) * 60;
+                fill += g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab).Select(n => Math.Min(1.3, n.Fill)).DefaultIfEmpty(0).Average();
+                samples++;
+            }
+            return (c.Seed, c.Case, Genes: (g.Genes + g.HubGenes - genes0) / hours, Carried: (g.Colony.GenesCarried - carried0) / hours,
+                Labs: Count(g, NodeKind.Lab), Gens: Count(g, NodeKind.Generator), Working: working0, Net: net / hours, LabFill: fill / samples,
+                Alive: g.Colony.Crawlers.Count, HubComplete: g.HubComplete, Levels: g.HubLevelsBought);
+        }).ToArray();
+        var text = new StringBuilder($"Hub maxed, {hours} h, {crawlers} crawlers (no drain). Genes/h (core + Hub); change against base, a node's or a crawler's\n");
+        foreach (int seed in seeds)
+        {
+            var b = results.First(r => r.Seed == seed && r.Case == "base");
+            var home = results.First(r => r.Seed == seed && r.Case == "home");
+            text.AppendLine($"seed {seed}: base {b.Genes:0} genes/h, {b.Labs} labs, {b.Gens} generators, {b.Working} working parts ({b.Genes / b.Working:0} a part), "
+                + $"net power {b.Net:0}/h, lab fill {b.LabFill:0%}, Hub complete {b.HubComplete}, Hub levels {b.Levels}");
+            foreach (var r in results.Where(r => r.Seed == seed && r.Case != "base"))
+            {
+                bool job = r.Case != "home" && !r.Case.StartsWith("lab") && !r.Case.StartsWith("generator");
+                string worth = job ? $"a crawler {(r.Genes - home.Genes) / crawlers:+0;-0} genes/h ({(r.Genes - home.Genes) / crawlers / (b.Genes / b.Working):0.00} of an average part)"
+                    : r.Case == "home" ? "" : $"a node worth {(b.Genes - r.Genes) / (r.Case.EndsWith("s") ? 3 : 1):0} genes/h";
+                text.AppendLine($"   {r.Case}: {r.Genes:0} ({r.Genes - b.Genes:+0;-0}) {worth} | carried {r.Carried:0}, net power {r.Net:0}/h, lab fill {r.LabFill:0%}, alive {r.Alive}");
+            }
+        }
+        Assert.Skip(text.ToString());
+    }
 }
