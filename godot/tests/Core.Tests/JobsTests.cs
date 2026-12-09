@@ -164,44 +164,50 @@ public class JobsTests
     // ==== DANCE ==== \\
 
     [Fact]
-    public void DanceWeighsMoreAsTheCoreRunsLowAndNotAtAllWhenItIsFull()
+    public void DanceWeighsMoreAsTheGardenRunsLowAndNotAtAllWhenItIsFull()
     {
-        var (garden, _, _) = Line();
+        var (garden, a, b) = Line();
         var crawler = garden.Colony.Spawn(garden.Core, preference: CommandKind.Wander);
         var core = garden.Core;
+        var grove = Bearing(garden, b, NodeKind.Grove, fill: 0); // its empty fruit: not counted
         Assert.Equal(0, W(CommandKind.Dance, crawler, garden));
-        core.Power = core.Store * 0.5f;
-        Assert.Equal(5 + 40 * 0.5, W(CommandKind.Dance, crawler, garden), 4);
-        core.Power = 0;
-        Assert.Equal(45, W(CommandKind.Dance, crawler, garden), 4);
+        foreach (var n in new[] { core, a, b, grove }) n.Power = n.Store * 0.5f;
+        Assert.Equal(5 + 20 * 0.5, W(CommandKind.Dance, crawler, garden), 4);
+        foreach (var n in garden.Nodes) n.Power = 0;
+        Assert.Equal(25, W(CommandKind.Dance, crawler, garden), 4);
         crawler.Preference = CommandKind.Dance;
-        Assert.Equal(135, W(CommandKind.Dance, crawler, garden), 4);
+        Assert.Equal(75, W(CommandKind.Dance, crawler, garden), 4);
     }
 
-    // It walks to the core and hops on it for 7 s, each hop a 20th of the core's store (280 on an 800 core), past full
-    // if it must; one that dies mid-dance gives only the hops it finished.
+    // It walks to the core and hops on it for 7 s, each hop adding a quarter of the core's full power gen, split evenly
+    // over every part (not fruit); one that dies mid-dance gives only the hops it finished.
     [Fact]
-    public void DanceWalksToTheCoreAndPowersItEvenPastFull()
+    public void DanceWalksToTheCoreAndSplitsAQuarterOfItsGenOverEveryPart()
     {
         var (garden, a, b) = Line();
         var core = garden.Core;
-        core.Power = core.Store * 0.9f;
-        float before = core.Power;
+        var grove = Bearing(garden, b, NodeKind.Grove, fruit: 1, fill: 0);
+        var fruit = grove.Fruits[0];
+        var parts = new[] { core, a, b, grove };
+        foreach (var n in parts) n.Power = n.Store * 0.5f;
+        var before = parts.Select(n => n.Power).ToArray();
+        double hop = Garden.FullProductionPerSecond(core) * 0.25;
         var crawler = Worker(garden, b, CommandKind.Dance);
         Live(garden, 2 / Tuning.CrawlerSpeed + 0.1); // the walk: 2 links
         Assert.Equal(core, crawler.At);
         Live(garden, Tuning.CrawlerDanceHops + 0.1);
         Assert.Equal(1, garden.Colony.Danced);
-        Assert.Equal(core.Store * 0.05 * 7, garden.Colony.DancePower, 3);
-        Assert.Equal(before + core.Store * 0.35f, core.Power, 1);
-        Assert.True(core.Fill > 1); // uncapped
+        Assert.Equal(hop * 7, garden.Colony.DancePower, 3);
+        for (int i = 0; i < parts.Length; i++) Assert.Equal(before[i] + hop * 7 / 4, parts[i].Power, 2); // the same to each
+        Assert.Equal(0, fruit.Power);
+        garden.Colony.Kill(crawler, DeathCause.Executed); // (the garden is still short: it would dance again)
 
         var dying = Worker(garden, core, CommandKind.Dance);
         Live(garden, 3.5);
         garden.Colony.Kill(dying, DeathCause.Executed);
         Live(garden, 5);
         Assert.Equal(1, garden.Colony.Danced);
-        Assert.Equal(core.Store * 0.05 * 10, garden.Colony.DancePower, 3); // 7 + 3 hops
+        Assert.Equal(hop * 10, garden.Colony.DancePower, 3); // 7 + 3 hops
     }
 
     // ==== TEND ==== \\

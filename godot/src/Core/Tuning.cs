@@ -441,11 +441,11 @@ public static class Tuning
     public const double CrawlerBreedWeight = 10, CrawlerBreedMargin = 1.25; // (Jeremy, Dec 5: kept over 1.5)
     public const int CrawlerSupplyMinutes = 60;
     public const double CrawlerStarvingBrakeSeconds = 600;
-    // Dance weighs CrawlerDanceBase + CrawlerDancePull × what the core is missing (0 once it's full). A dance is
-    // CrawlerDanceHops hops of a second on the core, each adding CrawlerDanceShare of the core's store: the old 0.25 a
-    // tick (15 a second) into an old core of 300, so 40 a second on an 800 core, 280 a dance. Uncapped: past full, the
-    // core sends it on.
-    public const double CrawlerDanceBase = 5, CrawlerDancePull = 40, CrawlerDanceShare = 0.25 * TicksPerSecond / 300;
+    // Dance, a pure powering job (Jeremy, Dec 9): it weighs CrawlerDanceBase + CrawlerDancePull × (1 − the garden's
+    // fill), 0 once the garden is full (its parts' power over what they hold, fruit left out). A dance is CrawlerDanceHops
+    // hops of a second on the core, each adding CrawlerDanceGenShare of the core's full power gen a second, split evenly
+    // over every part (the core's 24: 6 a second, a dancer; a part's neighbours take what it can't hold).
+    public const double CrawlerDanceBase = 5, CrawlerDancePull = 20, CrawlerDanceGenShare = 0.25; // (Jeremy, Dec 9: was 5 + 40 × the core missing, 1/20 of its store a hop into the core)
     public const int CrawlerDanceHops = 7;
     // Tend weighs CrawlerTendWeight × (empty fruit slots + buds forming) ÷ the garden's fruit slots, at most
     // CrawlerTendWeight, and 0 with nothing forming. It stands CrawlerTendSeconds at the nearest part forming a fruit

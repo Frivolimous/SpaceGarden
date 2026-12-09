@@ -488,20 +488,33 @@ sealed class BreedCommand : Command
     }
 }
 
-// Dance (light yellow; the Worshippers; DESIGN.md, Decided Dec 4: Dance): weight CrawlerDanceBase + CrawlerDancePull ×
-// what the core is missing (×3 loved), 0 once the core is full. It walks to the core and hops on it CrawlerDanceHops
-// times, a second each, every hop putting CrawlerDanceShare of the core's store into it (the old 0.25 a tick over 420
-// ticks, scaled from the old core's 300), uncapped: the core sends what's past full on. A dancer that dies mid-dance
-// gives only the hops it finished.
+// Dance (light yellow; the Worshippers; DESIGN.md, Decided Dec 4: Dance), a pure powering job (Jeremy, Dec 9): weight
+// CrawlerDanceBase + CrawlerDancePull × (1 − the garden's fill) (×3 loved), 0 once the garden is full. It walks to the
+// core and hops on it CrawlerDanceHops times, a second each, every hop adding CrawlerDanceGenShare of the core's full
+// power gen, split evenly over every part (fruit left out; a full part's neighbours take it on). A dancer that dies
+// mid-dance gives only the hops it finished.
 sealed class DanceCommand : Command
 {
     public override CommandKind Kind => CommandKind.Dance;
 
+    // The garden's fill: its parts' power over what they can hold (charged parts more), fruit left out.
+    internal static double GardenFill(Garden garden)
+    {
+        double power = 0, cap = 0;
+        foreach (var n in garden.Nodes)
+        {
+            if (n.Spec.IsFruit) continue;
+            power += n.Power;
+            cap += Garden.PowerCap(n);
+        }
+        return cap > 0 ? power / cap : 1;
+    }
+
     public override double Weight(Crawler crawler, Colony colony)
     {
-        var core = colony.Garden.Core;
-        if (core.Fill >= 1) return 0;
-        return (Tuning.CrawlerDanceBase + Tuning.CrawlerDancePull * (1 - core.Fill)) * Love(crawler, Kind);
+        double fill = GardenFill(colony.Garden);
+        if (fill >= 1) return 0;
+        return (Tuning.CrawlerDanceBase + Tuning.CrawlerDancePull * (1 - fill)) * Love(crawler, Kind);
     }
 
     public override void Start(Crawler crawler, Colony colony)
@@ -517,9 +530,10 @@ sealed class DanceCommand : Command
 
     static void Hop(Crawler crawler, Colony colony, int left) => colony.Stand(crawler, 1, () =>
     {
-        var core = colony.Garden.Core;
-        double power = core.Store * Tuning.CrawlerDanceShare;
-        core.Power += (float)power;
+        var garden = colony.Garden;
+        double power = Garden.FullProductionPerSecond(garden.Core) * Tuning.CrawlerDanceGenShare;
+        var parts = garden.Nodes.Where(n => !n.Spec.IsFruit).ToList();
+        foreach (var n in parts) n.Power += (float)(power / parts.Count);
         colony.DancePower += power;
         if (left > 1) Hop(crawler, colony, left - 1);
         else colony.Danced++;
