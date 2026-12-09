@@ -490,9 +490,9 @@ sealed class BreedCommand : Command
 
 // Dance (light yellow; the Worshippers; DESIGN.md, Decided Dec 4: Dance), a pure powering job (Jeremy, Dec 9): weight
 // CrawlerDanceBase + CrawlerDancePull × (1 − the garden's fill) (×3 loved), 0 once the garden is full. It walks to the
-// core and hops on it CrawlerDanceHops times, a second each, every hop adding CrawlerDanceGenShare of the core's full
-// power gen, split evenly over every part (fruit left out; a full part's neighbours take it on). A dancer that dies
-// mid-dance gives only the hops it finished.
+// core and dances on it CrawlerDanceSeconds, all the while adding CrawlerDanceGenShare of the core's full power gen a
+// second, split evenly over every part (fruit left out; a full part's neighbours take it on: Colony.Run, as a
+// Ponderer's wisdom, exact within a step). A dancer that dies mid-dance gave only for the time it danced.
 sealed class DanceCommand : Command
 {
     public override CommandKind Kind => CommandKind.Dance;
@@ -525,19 +525,19 @@ sealed class DanceCommand : Command
             colony.Frustrate(crawler, Kind);
             return;
         }
-        colony.Walk(crawler, path, 1, () => Hop(crawler, colony, Tuning.CrawlerDanceHops));
+        colony.Walk(crawler, path, 1, () => colony.Stand(crawler, Tuning.CrawlerDanceSeconds, () => colony.Danced++));
     }
 
-    static void Hop(Crawler crawler, Colony colony, int left) => colony.Stand(crawler, 1, () =>
+    // This long of dancing: CrawlerDanceGenShare of the core's full power gen a second, split evenly over every part.
+    internal static void Give(Colony colony, double seconds)
     {
         var garden = colony.Garden;
-        double power = Garden.FullProductionPerSecond(garden.Core) * Tuning.CrawlerDanceGenShare;
-        var parts = garden.Nodes.Where(n => !n.Spec.IsFruit).ToList();
+        double power = Garden.FullProductionPerSecond(garden.Core) * Tuning.CrawlerDanceGenShare * seconds;
+        var parts = garden.Nodes.Where(n => !n.Spec.IsFruit
+            && (!colony.DanceToStems || n.Spec.Kind is NodeKind.Core or NodeKind.Stem or NodeKind.BigStem or NodeKind.Tendril)).ToList();
         foreach (var n in parts) n.Power += (float)(power / parts.Count);
         colony.DancePower += power;
-        if (left > 1) Hop(crawler, colony, left - 1);
-        else colony.Danced++;
-    });
+    }
 }
 
 // Tend (brown; new, DESIGN.md, Decided Dec 4: the job list; Jeremy, Dec 5): weight CrawlerTendWeight × (the empty fruit
@@ -650,6 +650,9 @@ public sealed class Colony
     // How long a Wattkeeper's charge lasts and how much more it lets a part hold and work (Tuning's; the parity aid
     // tries others).
     public float ChargeSeconds = Tuning.CrawlerChargeSeconds, ChargeBonus = Tuning.CrawlerChargeBonus;
+    // Whether a dance's power goes only to the core and the stems (the Big Stems and Tendrils too), not every part: a
+    // tuning aid's (FoodGateTests.NodeWorthAid, DANCESPLIT=stems; Jeremy, Dec 9).
+    public bool DanceToStems;
 
     // ==== FOOD SUPPLY (Breed, 7d) ==== \\
     // The growth blobs that reached a Berry-bearer powered enough to ripen fruit (its first on the blob's walk, full or
@@ -1010,6 +1013,8 @@ public sealed class Colony
         // Pondering: wisdom for the time it stands thinking (exact within a step, so a catch-up agrees).
         if (c.Command == CommandKind.Ponder && phase.Kind == PhaseKind.Stand)
             Earn(Tuning.CrawlerPonderWisdomPerMinute * Math.Min(dt, phase.Left) / 60);
+        // Dancing on the core: power for the time it dances (the same).
+        if (c.Command == CommandKind.Dance && phase.Kind == PhaseKind.Stand) DanceCommand.Give(this, Math.Min(dt, phase.Left));
         if (dt < phase.Left)
         {
             phase.Left -= dt;

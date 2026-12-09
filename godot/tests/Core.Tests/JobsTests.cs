@@ -179,8 +179,8 @@ public class JobsTests
         Assert.Equal(75, W(CommandKind.Dance, crawler, garden), 4);
     }
 
-    // It walks to the core and hops on it for 7 s, each hop adding a quarter of the core's full power gen, split evenly
-    // over every part (not fruit); one that dies mid-dance gives only the hops it finished.
+    // It walks to the core and dances on it for 7 s, all the while adding a quarter of the core's full power gen a second,
+    // split evenly over every part (not fruit); one that dies mid-dance gave only for the time it danced.
     [Fact]
     public void DanceWalksToTheCoreAndSplitsAQuarterOfItsGenOverEveryPart()
     {
@@ -191,23 +191,24 @@ public class JobsTests
         var parts = new[] { core, a, b, grove };
         foreach (var n in parts) n.Power = n.Store * 0.5f;
         var before = parts.Select(n => n.Power).ToArray();
-        double hop = Garden.FullProductionPerSecond(core) * 0.25;
+        double second = Garden.FullProductionPerSecond(core) * 0.25;
         var crawler = Worker(garden, b, CommandKind.Dance);
         Live(garden, 2 / Tuning.CrawlerSpeed + 0.1); // the walk: 2 links
         Assert.Equal(core, crawler.At);
-        Live(garden, Tuning.CrawlerDanceHops + 0.1);
+        Live(garden, Tuning.CrawlerDanceSeconds + 0.1);
         Assert.Equal(1, garden.Colony.Danced);
-        Assert.Equal(hop * 7, garden.Colony.DancePower, 3);
-        for (int i = 0; i < parts.Length; i++) Assert.Equal(before[i] + hop * 7 / 4, parts[i].Power, 2); // the same to each
+        garden.Colony.Kill(crawler, DeathCause.Executed); // (the garden is still short: it has begun again)
+        double danced = garden.Colony.DancePower;
+        Assert.InRange(danced, second * 7, second * 7.7); // 7 s, and a moment of the next
+        for (int i = 0; i < parts.Length; i++) Assert.Equal(before[i] + danced / 4, parts[i].Power, 2); // the same to each
         Assert.Equal(0, fruit.Power);
-        garden.Colony.Kill(crawler, DeathCause.Executed); // (the garden is still short: it would dance again)
 
         var dying = Worker(garden, core, CommandKind.Dance);
         Live(garden, 3.5);
         garden.Colony.Kill(dying, DeathCause.Executed);
         Live(garden, 5);
         Assert.Equal(1, garden.Colony.Danced);
-        Assert.Equal(hop * 10, garden.Colony.DancePower, 3); // 7 + 3 hops
+        Assert.InRange(garden.Colony.DancePower - danced, second * 3, second * 4); // about 3.5 s (to the step)
     }
 
     // ==== TEND ==== \\

@@ -963,7 +963,7 @@ public class FoodGateTests
     // path at its top level. A node's worth: the genes (core + Hub) lost with one lab, or one generator, pruned (the
     // nearest the core, the middle and the deepest, each alone). A crawler's worth: one Home in the middle lab's place with
     // CRAWLERS crawlers (default 3) that never tire or eat (drain 0: the Home and groves they need are left for later),
-    // learning one job each run (NODEJOBS, default Research,Power,Dance,Tend), against the same Home with no job learned.
+    // learning one job each run (NODEJOBS, default Research,Power,Dance,Tend), against the same Home with no job learned. DANCESPLIT=stems: a dance's power to the core and stems only.
     // Each lived through for NODEHOURS (default 3) after an hour's warm-up; jobs at their game values.
     [Fact]
     public void NodeWorthAid()
@@ -1009,6 +1009,7 @@ public class FoodGateTests
                 home.Power = home.Store;
                 while (g.Colony.Crawlers.Count < crawlers) g.Colony.Spawn(home);
                 if (c.Case != "home") g.Colony.Learn(Enum.Parse<CommandKind>(c.Case));
+                g.Colony.DanceToStems = Environment.GetEnvironmentVariable("DANCESPLIT") == "stems";
             }
             foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
             g.Grow(Hour);
