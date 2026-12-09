@@ -985,6 +985,13 @@ public class FoodGateTests
             foreach (var path in Hubs.Paths) g.HubLevels[path.Kind] = path.MaxLevel;
             // (Saved and loaded, as loading works the levels out: they only take hold as the boosts are next worked out.)
             g = Garden.FromSave(JsonSerializer.Deserialize<GardenSave>(JsonSerializer.Serialize(g.ToSave(), SaveJson.Options), SaveJson.Options)!, c.Seed);
+            // (NODEGENSOFF: this many generators pruned in every case first, the middle one each time, so the garden is short of power.)
+            for (int i = 0; i < int.Parse(Environment.GetEnvironmentVariable("NODEGENSOFF") ?? "0"); i++)
+            {
+                var gens = g.Nodes.Where(n => n.Spec.Kind == NodeKind.Generator && n.Parent != null).OrderBy(n => n.Depth).ThenBy(n => n.Id).ToList();
+                g.Prune(gens[gens.Count / 2]);
+                g.ForgetPrune();
+            }
             int working0 = g.Nodes.Count(n => !n.Spec.IsFruit && n.Spec.Kind is not (NodeKind.Core or NodeKind.Stem or NodeKind.BigStem or NodeKind.Hub));
             if (c.Case.StartsWith("lab") || c.Case.StartsWith("generator"))
             {
