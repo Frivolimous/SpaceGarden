@@ -772,6 +772,19 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
   - **One grove** mostly can't afford a second crawler (two need 2 × 40 × 1.25 = 99 Berries an hour of supply, and one grove gives 43 to 92), but a strong grove breeds now and then and the pair can starve together: 4 of 8 one-grove gardens lost every crawler, against 3 of 8 with no jobs.
   - **With all six jobs, one grove loses its crawler** almost always (8 of 8 at 1.25), with or without breeding (5 bred in all). Not traced; one guess is Power carrying the only grove's Watts away, which slows its growth blobs.
 
+### Balance goals (Jeremy, Dec 9-10)
+
+- **A crawler is worth about one node.** Measured against a node with every Hub path at its top level, and a crawler with no skill-map upgrades. Crawlers unlock after the Hub, so they only meet mature gardens. They should let more labs exist and make the whole garden more efficient, not replace its standard parts.
+- **The Home and grove requirements stay as they are for the base crawler unlock.** Crawlers against nodes, with the Homes and groves they need counted in, is balanced later.
+- **Where the jobs stand** (`FOODGATE=9`, `FoodGateTests.NodeWorthAid`, Dec 10). The test garden is the smart player's 7-day garden, seeds 1-3, with the Hub maxed. A Home takes a lab's place, with 3 crawlers that never tire. Each job is compared with the same Home and no job, over 6 hours and 3 sets of crawler dice. Worth is in average parts per crawler, by the genes reaching the core and Hub:
+  - **Research** (0.1): **+1.1**. Crawlers research about 37% of the time.
+  - **Power** (charge +30% for 4 minutes): **about +1**, from a single run per seed.
+  - **Dance** (half the core's gen a second, split evenly over every part while it dances; weight 5 + 20 × (1 − garden fill)): **+0.5**, "close enough". Crawlers dance about 30% of the time.
+  - **Tend** is meant to be weaker than the rest. It doubles a grove's growth blobs for 7 s, weighed by the fruit missing. Alone it has no work, since nothing empties the fruit slots. It earns its keep beside the jobs that take fruit.
+- **The garden's own noise is large.** One run's worth swings by about ±0.5 node per crawler, because any change sends the garden's own dice down another path. Judge from the mean over seeds and dice (`NODEREPEATS`), never one run. The aid's controls show that crawlers don't touch the garden except through their jobs: Dance with no power matches no job exactly.
+- **Not saved, on purpose** (Jeremy, Dec 10): a Wattkeeper's charge and a tend under way are lost on reload.
+- **Left failing** (Jeremy, Dec 10): `ACatchUpAgreesWithLivingThroughItWithEveryJob` (`sink: False`). Alive, eaten and every job's count agree. Starved and bred differ, about 19 / 9, since Dance spreads its power through the garden.
+
 ### Open
 
 - **Breed's margin:** 1.25 (`Tuning.CrawlerBreedMargin`; Jeremy, Dec 5: kept over 1.5, which made colonies about a fifth smaller).
