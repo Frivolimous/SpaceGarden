@@ -185,7 +185,7 @@ Implemented in step 1.
 
 - **Wall-clock driven.** Growth advances by real elapsed time, not frames.
 - **Low-power idle.** When nothing is being touched or moving, rendering drops to the idle frame rate.
-- **Catch-up on return.** The save stores when the garden was last seen; on launch the elapsed time is simulated without drawing, capped at **72 hours** (`Tuning.CatchUpCapSeconds`, to be tuned). Time hidden behind a lock screen or full-screen app is caught up the same way when the garden shows again. So is time the computer slept with the garden showing: a jump of over a minute in the clock between two visibility checks counts as time away, caught up on waking (or folded into the hidden spell, when it wakes to the lock screen). (Playtest 2: a night asleep was lost.)
+- **Catch-up on return.** The save stores when the garden was last seen; on launch the elapsed time is simulated, capped at **12 hours** (`Tuning.CatchUpCapSeconds`; Jeremy, Dec 10, after the beta: was 72 h, and a long catch-up froze a tester's window for seconds with no sign of why). It runs a slice each physics tick, at most 8 ms of real time (`Tuning.CatchUpBudgetSeconds`; `Garden.BeginCatchUp`, `ContinueCatchUp`, `EndCatchUp`), the same steps as all at once. Meanwhile nothing else steps the garden, every click falls through, and the core wears a ring that fills clockwise with the time grown, "Catching up" under it; the away note follows once it's done. A spell away that ends while one is still being caught up joins it, the two together still capped. Saved mid-way, the time not yet grown counts as not yet seen. The playtest log notes each one ("Caught up: 12h in 3.1 s"), to measure the cost on testers' machines. Time hidden behind a lock screen or full-screen app is caught up the same way when the garden shows again. So is time the computer slept with the garden showing: a jump of over a minute in the clock between two visibility checks counts as time away, caught up on waking (or folded into the hidden spell, when it wakes to the lock screen). (Playtest 2: a night asleep was lost.)
 - **Absence never hurts.** Catch-up can't destroy nodes (bar a wildflower whose own life cycle ends it, such as Ember; see Wildflowers); the worst case is an overloaded garden running low, which the player fixes by pruning.
 - **While you were away** (step 4): on return, a short note says what changed (new growth, power dips, and in step 5 seedlings bloomed, new wildflowers, Hub points and burned-out Embers), drawn from the tracking and the Almanac. The old "unlocks reached" went with the unlock track; since 5b it lists shaping tools gained from the garden's size.
 
@@ -1142,7 +1142,7 @@ Settled since the first draft: platform (Godot); "is there any care need?" (no; 
 - **One plant per garden.**
 - **No save migration until release.** Old v29 saves are not carried over, and prototype save formats may break freely before release.
 - **Distribution:** probably Steam.
-- **Catch-up cap:** keep 72 h for now; tweak later if play shows a need.
+- **Catch-up cap:** 12 h (Jeremy, Dec 10, after the beta; was 72 h), the catch-up spread over frames with a ring on the core (see Catch-up on return).
 - **Core links:** the core starts with 1 link (the old unlock track gave +1 at 15,000 genes; step 5 sells one at 4,000 genes in the core track).
 
 ## Next topics

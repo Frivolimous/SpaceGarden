@@ -92,7 +92,9 @@ public partial class Main : Node2D
             double away = Time.GetUnixTimeFromSystem() - save.LastSeenUnix;
             if (args.TryGetValue("away", out var hours)) away = double.Parse(hours) * 3600;
             Garden.Tracking.Event("Opened", $"After {Tracking.AgeText(away)} closed");
-            awayNote = CatchUp(away * GrowthSpeed);
+            // Over frames with its ring, unless a dev aid is about to change the garden (or capture it) at once.
+            if (args.Keys.All(ThrottledArgs.Contains)) StartCatchUp(away * GrowthSpeed, 0);
+            else awayNote = CatchUp(away * GrowthSpeed);
         }
         else Garden = Garden.New(layout, seed);
 
@@ -192,7 +194,11 @@ public partial class Main : Node2D
         if (args.ContainsKey("build")) widget.SetBuilding(true);
         // Dev aid: time away now (HOURS, 8 by default), on whatever garden was loaded or planted, to see its note.
         if (args.TryGetValue("awaynote", out var awayFor))
-            awayNote = CatchUp((awayFor == "" ? 8 : double.Parse(awayFor)) * 3600) ?? awayNote;
+        {
+            double seconds = (awayFor == "" ? 8 : double.Parse(awayFor)) * 3600;
+            if (Garden.CatchingUp) StartCatchUp(seconds, 0);
+            else awayNote = CatchUp(seconds) ?? awayNote;
+        }
 
         ShowGarden();
         // (--view=crawlers alone opens Info too: the Crawlers view and its window, step 7c.)
@@ -208,13 +214,54 @@ public partial class Main : Node2D
         Screenshot.CaptureIfRequested(this);
     }
 
-    // Catches up time away (growth seconds) and works out what changed, or null if nothing worth a note did.
+    // Catches up time away (growth seconds) at once and works out what changed, or null if nothing worth a note did.
+    // For the dev aids; the game spreads its catch-ups over frames (StartCatchUp).
     AwayNote? CatchUp(double seconds)
     {
         var mark = AwayNote.MarkNow(Garden);
         Garden.CatchUp(seconds);
         var note = AwayNote.Since(Garden, mark);
         return note.Any ? note : null;
+    }
+
+    // The dev options that leave a launch's catch-up spread over frames (the rest change the garden, or capture it,
+    // straight after loading, so it catches up at once first).
+    static readonly HashSet<string> ThrottledArgs =
+        ["profile", "grow", "away", "awaynote", "fpslog", "upright", "seed", "scale", "textsize", "backdrop", "alerts", "alertgap"];
+
+    AwayNote.Mark? catchUpMark;
+    double catchUpNoteSeconds; // the shortest spell away the note is shown for, of the spells joined in
+
+    // Starts catching up time away (growth seconds), or adds it to the catch-up under way: _PhysicsProcess grows a
+    // slice of it each tick (Tuning.CatchUpBudgetSeconds of real time), the core showing its ring (GardenView), the
+    // garden untouchable till it's done (Widget); then the away note, if the time away is at least noteSeconds
+    // (Jeremy, Dec 10, after the beta: a long catch-up froze the window with no sign of why).
+    void StartCatchUp(double seconds, double noteSeconds)
+    {
+        if (!Garden.CatchingUp)
+        {
+            catchUpMark = AwayNote.MarkNow(Garden);
+            catchUpNoteSeconds = noteSeconds;
+        }
+        else catchUpNoteSeconds = Math.Min(catchUpNoteSeconds, noteSeconds);
+        Garden.BeginCatchUp(seconds);
+        catchUpClock ??= System.Diagnostics.Stopwatch.StartNew();
+    }
+
+    System.Diagnostics.Stopwatch? catchUpClock;
+
+    void FinishCatchUp()
+    {
+        double grown = Garden.CatchUpTotal;
+        Garden.EndCatchUp();
+        // How long it took, for the measuring (Jeremy, Dec 10): in the playtest log, beside the time it caught up.
+        if (catchUpClock != null)
+            Garden.Tracking.Event("Caught up", $"{Tracking.AgeText(grown)} in {catchUpClock.Elapsed.TotalSeconds:0.0} s");
+        catchUpClock = null;
+        if (catchUpMark == null) return;
+        var note = AwayNote.Since(Garden, catchUpMark);
+        catchUpMark = null;
+        if (note.Any && note.Seconds >= catchUpNoteSeconds) ShowAwayNote(note);
     }
 
     // The settings' Export logs (for testers too), or --export=PATH (debug builds): the history, totals, journal and playtest log as five CSV files,
@@ -420,8 +467,7 @@ public partial class Main : Node2D
         if (slept && HiddenReason == null && reason == null)
         {
             Garden.Tracking.Event("Woke", $"After {Tracking.AgeText(now - last)} asleep");
-            var woke = CatchUp((now - last) * GrowthSpeed);
-            if (woke != null && woke.Seconds >= AwayNoteSeconds) ShowAwayNote(woke);
+            StartCatchUp((now - last) * GrowthSpeed, AwayNoteSeconds);
         }
         if (reason != null && HiddenReason == null)
         {
@@ -434,9 +480,8 @@ public partial class Main : Node2D
         else if (reason == null && HiddenReason != null)
         {
             Garden.Tracking.Event("Shown", $"After {Tracking.AgeText(now - hiddenSinceUnix)} hidden ({HiddenReason})");
-            var note = CatchUp((now - hiddenSinceUnix) * GrowthSpeed);
-            if (note != null && note.Seconds >= AwayNoteSeconds) ShowAwayNote(note);
-            if (args.ContainsKey("fpslog")) GD.Print($"SHOWN after {now - hiddenSinceUnix:0.0} s hidden ({HiddenReason}): {string.Join(" ", note?.Lines ?? [])}");
+            StartCatchUp((now - hiddenSinceUnix) * GrowthSpeed, AwayNoteSeconds);
+            if (args.ContainsKey("fpslog")) GD.Print($"SHOWN after {now - hiddenSinceUnix:0.0} s hidden ({HiddenReason})");
         }
         if (reason != HiddenReason && args.ContainsKey("fpslog") && reason != null) GD.Print($"HIDDEN ({reason})");
         HiddenReason = reason;
@@ -446,6 +491,12 @@ public partial class Main : Node2D
     public override void _PhysicsProcess(double delta)
     {
         if (HiddenReason != null) return; // nothing moves or grows while hidden; growth is caught up on showing
+        // A catch-up under way: a slice of it this tick, and nothing else steps the garden till it's done.
+        if (Garden.CatchingUp)
+        {
+            if (Garden.ContinueCatchUp(Tuning.CatchUpBudgetSeconds)) FinishCatchUp();
+            return;
+        }
         Garden.Step();
         Garden.Grow(delta * GrowthSpeed);
         ShowToolsGained();
@@ -592,7 +643,9 @@ public partial class Main : Node2D
         }));
     }
 
-    void Save() => SaveFile.Write(new SaveData(SaveFile.Version, Garden.ToSave(), Time.GetUnixTimeFromSystem(), widget.PlantScale, widget.IdleFps,
+    // (Mid catch-up, the time not yet grown counts as not yet seen, so the next launch grows it.)
+    void Save() => SaveFile.Write(new SaveData(SaveFile.Version, Garden.ToSave(),
+        Time.GetUnixTimeFromSystem() - (Garden.CatchingUp ? Garden.CatchUpLeft / GrowthSpeed : 0), widget.PlantScale, widget.IdleFps,
         widget.AmbientOpacity, widget.AmbientScale, widget.AmbientIdleFps, UiStyle.Scale));
 
     public void SaveAndQuit()

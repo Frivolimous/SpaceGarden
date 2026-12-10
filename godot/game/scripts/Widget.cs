@@ -882,6 +882,22 @@ public partial class Widget : Node
         var world = ToSim(ToWorld(pointer));
         bool inWindow = GetViewport().GetVisibleRect().HasPoint(pointer);
 
+        // A catch-up under way (Main.StartCatchUp): the garden can't be touched till it's done, so every click falls
+        // through; at the full frame rate, so it finishes soon and its ring turns smoothly.
+        if (Garden.CatchingUp)
+        {
+            undo.Visible = false;
+            pressed = dragging = false;
+            pressNode = null;
+            main.View.Highlight = null;
+            main.View.CoreHover = false;
+            if (ClickThrough.Supported) ClickThrough.Set(true);
+            else UpdateRegion(delta, coreOnly: true);
+            activeTime = SettleSeconds;
+            SetIdle(false);
+            return;
+        }
+
         UpdateTutorial(delta);
         ShowPopup();
 
@@ -1293,6 +1309,7 @@ public partial class Widget : Node
     // Unhandled, so the toolbar's buttons get their clicks first.
     public override void _UnhandledInput(InputEvent e)
     {
+        if (Garden.CatchingUp && e is InputEventMouse) return; // (see _Process: untouchable while it catches up)
         // Keys reach the window only once it has the focus (a click on the plant in Active mode). Off Windows there's
         // no system-wide hotkey, so the same keys toggle the mode here.
         if (e is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true } key)
