@@ -701,7 +701,7 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
 
 ### Save and catch-up
 
-- **Save.** A `Crawlers` field, as the old `ICrawlerSave`: type, preference, health and the node it stands on (plus the Execute flag). The current command and a carried fruit are not saved: a loaded crawler starts on Idle. Homes are ordinary parts; also saved: wisdom (balance and earned), the skill map's purchases and the jobs learned. Whether this bumps the version to 10 or adds optional fields to 9 (as steps 5b to 5d did; beta saves aren't kept) is open.
+- **Save.** A `Crawlers` field, as the old `ICrawlerSave`: type, preference, health and the node it stands on (plus the Execute flag). The current command and a carried fruit are not saved: a loaded crawler starts on Idle. Homes are ordinary parts; also saved: wisdom (balance and earned), the skill map's purchases and the jobs learned. Settled in 7f: optional fields on version 9 (see Built in 7f).
 - **Catch-up.** Per-tick walking can't be simulated over a 72-hour absence. Use a coarse step in which a command resolves whole: the same scores and the same costs and deliveries, with the walk time worked out from path length. It must keep crawler survival, so wisdom and deaths in the away note are honest, and so it must also model Berries regrowing from growth blobs.
 
 ### Built in 7b
@@ -782,7 +782,7 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
 - **The alert** (see Alerts): while `Colony.SkillAffordable`, a ring in the Home's ink on the oldest Home (where the map opens). One Home, not every Home, so a colony of many Homes doesn't flicker; the Crawlers window's button has no dot.
 - **Journal.** "Skill learned: Research" (`JournalKind.Learned`, in the Home's ink in the Almanac), and a playtest-log event with the cost and the wisdom left. The away note shows nothing new (nodes are bought only by the player).
 - **Dev aid:** `--skillmap[=PRESET]` now opens the real map, first granting the colony PRESET's nodes unpaid (none, the default, early, mid, late or all; saved on a `--profile` save); `--wisdom=N` sets the colony's wisdom; `--skillsel`, `--skillhover` and `--skilllabels` as before; `--wisdomrate` is gone.
-- **Not yet:** the export's wisdom spent (`SkillState.Spent` has it), and the away note's "The crawlers gained 240 wisdom.".
+- **Done in 7f:** the export's wisdom spent, and the away note's "The crawlers gained 240 wisdom." (see Built in 7f).
 
 ### Built in 7d (the skill effects)
 
@@ -813,6 +813,22 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
 - **Dev aids:** `--shaman` and `--elite` (the node granted, and Buff and Execute for the Shaman; one born at the first Home), `--flag` (the first base crawler flagged).
 - **Not measured:** what the Shaman and the Elite are worth (`FOODGATE=9`'s node-worth aid hasn't been run with them). With Bless at 60, or 180 loved, a Shaman with crawlers near it blesses most of the time.
 
+### Built in 7f
+
+*Dec 10, branch `claude/crawlers-7f-1e7ada`.* The crawlers in the records: the save version settled, the journal, the Codex, the away note, the playtest log and the export.
+- **Save: still version 9, every crawler field optional.** `SaveFile.Version` must match exactly, so a bump to 10 would set aside every save from 7a to 7e (and every save of the playtests). The crawler fields have been optional on 9 since 7b, and a save without them is a garden with no crawlers. New in 7f, also optional: `GardenSave.CrawlerTotals` (`ColonyTotalsSave`: born, bred, deaths by cause, Berries eaten, Notes and Watts carried with their genes and power, dances and their power, tends, blessings, the Shaman's buffs, executions; null before any crawler was born or died), `TrackingSave.CrawlersFound` (each crawler type's first birth), and ten crawler columns on each hourly `Snapshot` (0 in older ones). A save from before 7f counts its crawlers' types as found as it loads (no journal moment) and its totals start at 0. The Chieftain's old name loads as the Elite in `CrawlersFound` too.
+- **Journal.** Already there: "Home Node bought", "First home emerged" (a kind's first) and "Skill learned: X" (7d). New: each type's first birth, "First crawler born", "First Elite born", "First Shaman born" (`JournalKind.First`). A save's crawlers are not births.
+- **Codex.** A **Crawlers** section after Fruit, for the types born so far, in the order first born: a circle in the newborn's orange (a body's colour after that is its command's, not its type's), the type's words (`CrawlerType.Description`) and "First born day 2, 14:05". The Home's words lost "will": "Where crawlers live: one is born as it grows, while crawlers are fewer than Homes."
+  - Crawler: "Born at a Home. Eats Berries, and earns wisdom for the skill map while it lives. Works the jobs the colony has learned, and loves one of them. Dies if it can't find food."
+  - Elite: "A stronger crawler: half again the health and speed, and hungry at three quarters of the rate. It can't learn Breed. One at a time, two with Extra Elite."
+  - Shaman: "A slow, long-lived crawler that works for the others: it blesses crawlers near it with speed, and with its skills buffs parts and executes the crawlers you flag. It never breeds. One at a time, two with Extra Shaman."
+- **Away note** (after the Hub's points, before the journal's moments): "2 crawlers were born.", "A crawler starved." / "The Shaman executed 2 crawlers." / "A crawler died with the part it stood on." (away, only a wildflower's end takes a part), "The crawlers carried 1,234 genes to the core.", "The crawlers gained 240 wisdom.", and "A new skill can be learned: open the skill map from a Home." when one became affordable while away (not when it already was). The genes carried are also in "genes reached the core".
+- **Playtest log** (`-events.csv`): an event `Crawler` for each birth and death: "Born: a crawler that loves to Research at a home, 4 alive", "Bred: …", "Starved: an Elite that loves to Tend, 3 alive", "Executed: …", "Pruned: …". With the 7d "Skill" and 7e "Flagged" events.
+- **Export.** `-hourly.csv` adds homes, crawlers, crawlers_born, crawlers_died, berries_eaten, crawler_genes, crawler_power, wisdom, wisdom_earned and skills_learned. The totals add crawlers_now (and by type), crawlers_born, _bred, _died, _starved, _pruned, _executed, berries_eaten, notes_carried, crawler_genes, watts_carried, crawler_power, dances, dance_power, tends, blessings, shaman_buffs, executions, wisdom, wisdom_earned, wisdom_spent, skills_learned and jobs_learned.
+- **Tests:** `RecordsTests` (the firsts and the Codex's types, the log's births and deaths, the away note's lines, the export's columns, the round trip, and a save from before 7f loading).
+  `CrawlerTests.CrawlersSurviveTheSaveAndStartOnIdle` now expects the saved birth count back (was 0). The known failing case (`WithEveryJob`, `sink: False`) is unchanged: alive 9 / 12, starved 27 / 19, bred 24 / 19.
+- **Not checked on screen:** the Codex's Crawlers section and the away note's new lines haven't been seen in the game (no visible run was made).
+
 ### Balance goals (Jeremy, Dec 9-10)
 
 - **A crawler is worth about one node.** Measured against a node with every Hub path at its top level, and a crawler with no skill-map upgrades. Crawlers unlock after the Hub, so they only meet mature gardens. They should let more labs exist and make the whole garden more efficient, not replace its standard parts.
@@ -830,7 +846,7 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
 
 - **Breed's margin:** 1.25 (`Tuning.CrawlerBreedMargin`; Jeremy, Dec 5: kept over 1.5, which made colonies about a fifth smaller).
 - **Dance and the core's transfer** (Jeremy, Dec 5): a dance could also raise the core's transfer for a while, so its power reaches the plant sooner. A candidate for Dance II or III.
-- Save version: 10 or optional fields on 9.
+- Save version: settled in 7f, optional fields on 9 (see Built in 7f).
 - **Food supply** (the main balance question): Berries come only from growth blobs landing on Homes and Lumber Groves (about 7 blobs a fruit). The sim must show a stable garden feeding its crawlers indefinitely, away time included, with the retuned lifespan.
 - **Performance:** decided in 7c (see Performance budget, Crawlers): they move and draw in Active and Ambient, and nothing runs while hidden (caught up on return). The CPU runs against the idle targets are still to do.
 - **The Home's Hub path and wildflower variants:** to design.

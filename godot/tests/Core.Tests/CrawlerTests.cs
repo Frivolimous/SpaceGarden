@@ -397,7 +397,7 @@ public class CrawlerTests
         Assert.Equal(CommandKind.Wander, back.Preference);
         Assert.Equal(CommandKind.Idle, back.Command);
         Assert.Equal(NodeKind.Home, back.At.Spec.Kind);
-        Assert.Equal(0, loaded.Colony.Born); // loading isn't a birth
+        Assert.Equal(garden.Colony.Born, loaded.Colony.Born); // loading isn't a birth (the total is saved since 7f)
     }
 
     [Fact]

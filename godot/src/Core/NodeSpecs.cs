@@ -250,7 +250,7 @@ public static class NodeSpecs
             // the old home drained as the old grove did (NodeBase.powerDrain, the "6 a second"), so here the grove's.
             [NodeKind.Home] = new(NodeKind.Home)
             {
-                Name = "Home", Description = "Where crawlers will live. Grows Berries, the food that crawlers eat.\nFruit: 3 Berries, that feed crawlers.",
+                Name = "Home", Description = "Where crawlers live: one is born as it grows, while crawlers are fewer than Homes. Grows Berries, the food that crawlers eat.\nFruit: 3 Berries, that feed crawlers.",
                 Radius = 15, Mass = 2, Force = 1.5f, MaxLinks = 1, Shape = Shape.Circle, Rgb = 0x0093FC,
                 Fruit = NodeKind.Berries, MaxFruits = 3, PowerToFruitPerSecond = NodeBase.PowerToFruit,
                 PowerStore = NodeBase.PowerStore, PowerPerSecond = NodeBase.PowerDrain,

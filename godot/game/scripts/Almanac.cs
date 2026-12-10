@@ -9,7 +9,8 @@ namespace SpaceGarden;
 // Tabs across the top: the Journal, Basics, the Codex (step 5d) and Evolutions (5c), Stats if player-facing graphs come. The Journal is the
 // garden's moments, newest first, under a heading for each day of its life ("Day 2"), each with the time on that day.
 // The Codex lists the kinds the garden has discovered (only those: a kind is discovered the first time it grows), each
-// with what it does and when it was first found, under Structure, Flowers, Wildflowers and Fruit. Evolutions lists the
+// with what it does and when it was first found, under Structure, Flowers, Wildflowers and Fruit, then the crawler
+// types born (step 7f). Evolutions lists the
 // garden's evolutions (see RefreshEvolutions). Basics is the garden's general rules, a heading and a paragraph each
 // (Core's Basics, Jeremy's words of Dec 3), the same for every garden. The page scrolls under the wheel, by its bar, or dragged from anywhere on
 // it (Jeremy, Dec 1; see DragScroll).
@@ -302,9 +303,10 @@ public partial class Almanac : FloatingWindow
     // first found.
     void RefreshCodex(Tracking tracking)
     {
-        if (tracking == codexFor && tracking.Discovered.Count == shownKinds) return;
+        int kinds = tracking.Discovered.Count + tracking.CrawlersFound.Count;
+        if (tracking == codexFor && kinds == shownKinds) return;
         codexFor = tracking;
-        shownKinds = tracking.Discovered.Count;
+        shownKinds = kinds;
         foreach (var child in codex.GetChildren()) child.QueueFree();
         var found = tracking.Discovered.OrderBy(d => d.Value).ThenBy(d => d.Key).Select(d => (Spec: NodeSpecs.All[d.Key], Age: d.Value)).ToList();
         void Section(string title, CodexSection section)
@@ -339,6 +341,15 @@ public partial class Almanac : FloatingWindow
         Section("Flowers", CodexSection.Flowers);
         Section("Wildflowers", CodexSection.Wildflowers);
         Section("Fruit", CodexSection.Fruit);
+        // The crawler types born so far (step 7f), in the order first born: a circle in the newborn's orange, as every
+        // body starts (its colour after that is its command's, not its type's).
+        if (tracking.CrawlersFound.Count == 0) return;
+        codex.AddChild(Heading("Crawlers", null, codex.GetChildCount() == 0, 0));
+        var crawlers = Cards();
+        foreach (var (kind, age) in tracking.CrawlersFound.OrderBy(f => f.Value).ThenBy(f => f.Key))
+            crawlers.AddChild(EntryCard(Card.CrawlerName(kind), Shape.Circle, GardenView.BornTint,
+                CrawlerTypes.All[kind].Description, $"First born day {Tracking.DayOf(age)}, {Tracking.ClockOf(age)}"));
+        codex.AddChild(crawlers);
     }
 
     Tracking? codexFor;

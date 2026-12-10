@@ -36,6 +36,13 @@ public static class SaveJson
 
         public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
             writer.WriteStringValue(value.ToString());
+
+        // (Also as a dictionary key: Tracking.CrawlersFound, step 7f.)
+        public override T ReadAsPropertyName(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            Read(ref reader, type, options);
+
+        public override void WriteAsPropertyName(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+            writer.WritePropertyName(value.ToString());
     }
 
     // Kind names a save may hold from before a rename (step 7a, Dec 4): the grove's berry became Watts, and wood became
