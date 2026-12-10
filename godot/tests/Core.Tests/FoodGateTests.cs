@@ -978,7 +978,10 @@ public class FoodGateTests
         // A case: what is done to the Hub-maxed garden. "base"; "lab 0/1/2", "generator 0/1/2" (pruned: nearest the core,
         // middle, deepest; "labs", "generators" all three); "home" (no job); or a job's name.
         string[] kinds = ["base", "lab 0", "lab 1", "lab 2", "labs", "generator 0", "generator 1", "generator 2", "generators", "home", .. jobs];
-        var cases = seeds.SelectMany(s => kinds.Select(k => (Seed: s, Case: k))).ToArray();
+        // (NODEREPEATS: each case lived through this many times, the crawlers' dice seeded anew after the first; the summary
+        // at the end averages a crawler's worth over them, each job against the no-job Home of the same dice.)
+        int repeats = int.Parse(Environment.GetEnvironmentVariable("NODEREPEATS") ?? "1");
+        var cases = seeds.SelectMany(s => kinds.SelectMany(k => Enumerable.Range(0, repeats).Select(r => (Seed: s, Case: k, Rep: r)))).ToArray();
         var results = cases.AsParallel().AsOrdered().Select(c =>
         {
             var g = Tended(c.Seed);
@@ -992,6 +995,7 @@ public class FoodGateTests
                 g.Prune(gens[gens.Count / 2]);
                 g.ForgetPrune();
             }
+            if (c.Rep > 0) g.Colony.Dice = new Random(c.Seed * 1000 + c.Rep);
             int working0 = g.Nodes.Count(n => !n.Spec.IsFruit && n.Spec.Kind is not (NodeKind.Core or NodeKind.Stem or NodeKind.BigStem or NodeKind.Hub));
             if (c.Case.StartsWith("lab") || c.Case.StartsWith("generator"))
             {
@@ -1029,24 +1033,43 @@ public class FoodGateTests
                 fill += g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab).Select(n => Math.Min(1.3, n.Fill)).DefaultIfEmpty(0).Average();
                 samples++;
             }
-            return (c.Seed, c.Case, Genes: (g.Genes + g.HubGenes - genes0) / hours, Carried: (g.Colony.GenesCarried - carried0) / hours,
+            return (c.Seed, c.Case, c.Rep, Genes: (g.Genes + g.HubGenes - genes0) / hours, Carried: (g.Colony.GenesCarried - carried0) / hours,
                 Labs: Count(g, NodeKind.Lab), Gens: Count(g, NodeKind.Generator), Working: working0, Net: net / hours, LabFill: fill / samples,
                 Alive: g.Colony.Crawlers.Count, HubComplete: g.HubComplete, Levels: g.HubLevelsBought);
         }).ToArray();
         var text = new StringBuilder($"Hub maxed, {hours} h, {crawlers} crawlers (no drain). Genes/h (core + Hub); change against base, a node's or a crawler's\n");
         foreach (int seed in seeds)
         {
-            var b = results.First(r => r.Seed == seed && r.Case == "base");
-            var home = results.First(r => r.Seed == seed && r.Case == "home");
+            var b = results.First(r => r.Seed == seed && r.Case == "base" && r.Rep == 0);
+            var home = results.First(r => r.Seed == seed && r.Case == "home" && r.Rep == 0);
             text.AppendLine($"seed {seed}: base {b.Genes:0} genes/h, {b.Labs} labs, {b.Gens} generators, {b.Working} working parts ({b.Genes / b.Working:0} a part), "
                 + $"net power {b.Net:0}/h, lab fill {b.LabFill:0%}, Hub complete {b.HubComplete}, Hub levels {b.Levels}");
-            foreach (var r in results.Where(r => r.Seed == seed && r.Case != "base"))
+            foreach (var r in results.Where(r => r.Seed == seed && r.Case != "base" && r.Rep == 0))
             {
                 bool job = r.Case != "home" && !r.Case.StartsWith("lab") && !r.Case.StartsWith("generator");
                 string worth = job ? $"a crawler {(r.Genes - home.Genes) / crawlers:+0;-0} genes/h ({(r.Genes - home.Genes) / crawlers / (b.Genes / b.Working):0.00} of an average part)"
                     : r.Case == "home" ? "" : $"a node worth {(b.Genes - r.Genes) / (r.Case.EndsWith("s") ? 3 : 1):0} genes/h";
                 text.AppendLine($"   {r.Case}: {r.Genes:0} ({r.Genes - b.Genes:+0;-0}) {worth} | carried {r.Carried:0}, net power {r.Net:0}/h, lab fill {r.LabFill:0%}, alive {r.Alive}");
             }
+        }
+        if (repeats > 1)
+        {
+            text.AppendLine($"Over {repeats} dice: a crawler's worth in average parts, each run (job − no-job Home of the same dice), and the mean");
+            var all = new Dictionary<string, List<double>>();
+            foreach (int seed in seeds)
+            {
+                var b = results.First(r => r.Seed == seed && r.Case == "base" && r.Rep == 0);
+                double part = b.Genes / b.Working;
+                foreach (var job in jobs)
+                {
+                    var worths = Enumerable.Range(0, repeats).Select(rep =>
+                        (results.First(r => r.Seed == seed && r.Case == job && r.Rep == rep).Genes
+                            - results.First(r => r.Seed == seed && r.Case == "home" && r.Rep == rep).Genes) / crawlers / part).ToList();
+                    (all.TryGetValue(job, out var list) ? list : all[job] = new()).AddRange(worths);
+                    text.AppendLine($"   seed {seed} {job}: {string.Join(" ", worths.Select(w => w.ToString("+0.00;-0.00")))} | mean {worths.Average():+0.00;-0.00}");
+                }
+            }
+            foreach (var (job, worths) in all) text.AppendLine($"   {job} over every seed and dice: mean {worths.Average():+0.00;-0.00}");
         }
         Assert.Skip(text.ToString());
     }
