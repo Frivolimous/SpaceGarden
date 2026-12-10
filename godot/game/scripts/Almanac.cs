@@ -481,7 +481,7 @@ public partial class Almanac : FloatingWindow
     }
 
     // A moment's colour: upgrades bought (and the old track's unlocks) in the genes' purple, shaping tools gained in
-    // the tools' blue, wild flowers discovered in a pale gold.
+    // the tools' blue, wild flowers discovered in a pale gold, skills learned in the Home's ink.
     static Color Colour(JournalKind kind) => kind switch
     {
         JournalKind.Purchase or JournalKind.Unlock => GeneInk,
@@ -489,6 +489,7 @@ public partial class Almanac : FloatingWindow
         JournalKind.Discovery => DiscoveryInk,
         JournalKind.Ended => Dim,
         JournalKind.Chosen or JournalKind.Bloomed => EvolutionInk,
+        JournalKind.Learned => UiStyle.KindInk(NodeKind.Home),
         _ => Ink,
     };
 }

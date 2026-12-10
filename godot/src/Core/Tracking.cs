@@ -247,8 +247,8 @@ public sealed class Tracking
 // Unlock is the old unlock track's (before step 5b), kept so older journals still read; Purchase is a core link or the
 // Hub bought, Tool a shaping tool gained from the garden's size; Discovery a wild flower kind's first appearance, Ended
 // a wild flower whose life cycle ended it (step 5d); Chosen and Bloomed an evolution chosen for a seedling, and its
-// seedling bloomed (step 5c).
-public enum JournalKind { Planted, First, Unlock, Milestone, Purchase, Tool, Discovery, Ended, Chosen, Bloomed, Respec }
+// seedling bloomed (step 5c); Learned a node of the crawlers' skill map bought (step 7d).
+public enum JournalKind { Planted, First, Unlock, Milestone, Purchase, Tool, Discovery, Ended, Chosen, Bloomed, Respec, Learned }
 
 // One moment in the Almanac: when (the garden's age), what sort, and what happened.
 public sealed record JournalEntry(double Age, JournalKind Kind, string Text);

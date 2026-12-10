@@ -2,7 +2,9 @@ namespace SpaceGarden.Core;
 
 // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; Jeremy's sketch, docs/crawler-skill-map.png):
 // 41 nodes round the Crawlers hub, bought with wisdom one at a time, each next to one already owned (the hub is owned
-// from the start), with no respec. A prototype for step 7d: the graph, the cost curve and the buy rule, no effects yet.
+// from the start), with no respec. The graph, the cost curve and the buy rule (step 7d); the colony holds what it owns
+// (Colony.Skills, bought through Garden.BuySkill); their effects are in Colony (SKILLS) and Tuning (Skill…). The 7e
+// nodes (the Shaman's and the Chieftain's, Tend Refresh) do nothing yet.
 public enum Skill
 {
     Crawlers, // the hub
@@ -37,46 +39,46 @@ public static class SkillMap
     [
         new(Skill.Crawlers, "Crawlers", "Crawlers", "Crawlers", SkillKind.Hub, "The colony: owned from the start"),
         Job(Skill.Research, "Research", "Research", "Res", "Learn Research: crawlers carry Notes to the core as genes"),
-        Boost(Skill.Research2, "Research", "Research II", "II", "More genes for each Note carried"),
-        Boost(Skill.Research3, "Research", "Research III", "III", "More genes again for each Note carried"),
+        Boost(Skill.Research2, "Research", "Research II", "II", "Notes carried give 15% more genes"),
+        Boost(Skill.Research3, "Research", "Research III", "III", "Notes carried give 15% more genes again (+30% in all)"),
         Job(Skill.Ponder, "Ponder", "Ponder", "Pon", "Learn Ponder: a crawler stands and thinks, for bonus wisdom"),
-        Boost(Skill.Ponder2, "Ponder", "Ponder II", "II", "More wisdom while pondering"),
-        Boost(Skill.Ponder3, "Ponder", "Ponder III", "III", "More wisdom again while pondering"),
+        Boost(Skill.Ponder2, "Ponder", "Ponder II", "II", "Pondering gives 40% more wisdom"),
+        Boost(Skill.Ponder3, "Ponder", "Ponder III", "III", "Pondering gives 40% more wisdom again (+80% in all)"),
         Job(Skill.Power, "Power", "Power", "Pow", "Learn Power: crawlers carry Watts to seedlings and low parts"),
-        Boost(Skill.Power2, "Power", "Power II", "II", "More power for each Watts carried"),
-        Boost(Skill.Power3, "Power", "Power III", "III", "More power again for each Watts carried"),
+        Boost(Skill.Power2, "Power", "Power II", "II", "A Wattkeeper's charge gives 5% more (+35%)"),
+        Boost(Skill.Power3, "Power", "Power III", "III", "A Wattkeeper's charge gives 5% more again (+40%)"),
         Job(Skill.Dance, "Dance", "Dance", "Dan", "Learn Dance: crawlers hop on the core to fill it"),
-        Boost(Skill.Dance2, "Dance", "Dance II", "II", "More power from each dance, and longer"),
-        Boost(Skill.Dance3, "Dance", "Dance III", "III", "More power again from each dance"),
-        Job(Skill.Tend, "Tend", "Tend", "Ten", "Learn Tend: crawlers speed up forming fruit and buds"),
-        Boost(Skill.Tend2, "Tend", "Tend II", "II", "Faster tending"),
-        Boost(Skill.Tend3, "Tend", "Tend III", "III", "Faster tending again"),
-        Job(Skill.Breed, "Breed", "Breed", "Bre", "Learn Breed: crawlers eat Berries until they breed"),
-        Boost(Skill.Breed2, "Breed", "Breed II", "II", "Breeding comes at a lower health"),
-        Job(Skill.Shaman, "Shaman", "Shaman", "Sha", "The Shaman appears (at most 1), with Bless: speeds up a crawler"),
-        Boost(Skill.Bless2, "Shaman", "Bless II", "Bl", "A stronger, longer Bless"),
-        Job(Skill.Buff, "Buff", "Buff", "Buf", "The Shaman learns Buff: buffs a part"),
-        Job(Skill.Execute, "Execute", "Execute", "Ex", "The Shaman learns Execute, and crawlers get a Flag button"),
-        Boost(Skill.ExtraShaman, "Extra Shaman", "Extra Shaman", "+1", "Shamans: at most +1"),
-        Job(Skill.Chieftain, "Chieftain", "Chieftain", "Chf", "The Chieftain appears: a stronger crawler (at most 1)"),
-        Boost(Skill.ChiefSpeed, "Chieftain", "Chief Speed", "Spd", "The Chieftain moves faster"),
-        Boost(Skill.ChiefHealth, "Chieftain", "Chief Health", "Hp", "The Chieftain's maximum health rises"),
-        Boost(Skill.ExtraChief, "Extra Chief", "Extra Chief", "+1", "Chieftains: at most +1"),
-        Boost(Skill.TendRefresh, "Tend Refresh", "Tend Refresh", "Ref", "Tending an Ember or a Comet Bloom pauses its decay"),
-        Boost(Skill.IdleToPonder, "Idle to Ponder", "Idle to Ponder", "I→P", "Wander and Idle less, Ponder more"),
+        Boost(Skill.Dance2, "Dance", "Dance II", "II", "A dance spreads 25% more of the core's gen (75%)"),
+        Boost(Skill.Dance3, "Dance", "Dance III", "III", "A dance spreads 25% more of the core's gen again (100%)"),
+        Job(Skill.Tend, "Tend", "Tend", "Ten", "Learn Tend: crawlers tend groves, which grow faster while tended"),
+        Boost(Skill.Tend2, "Tend", "Tend II", "II", "A tended grove grows 25% more (×2.25)"),
+        Boost(Skill.Tend3, "Tend", "Tend III", "III", "A tended grove grows 25% more again (×2.5)"),
+        Job(Skill.Breed, "Breed", "Breed", "Bre", "Learn Breed: crawlers eat Berries until past 160% health, then breed"),
+        Boost(Skill.Breed2, "Breed", "Breed II", "II", "Crawlers breed at 125% health instead of 160%"),
+        Job(Skill.Shaman, "Shaman", "Shaman", "Sha", "The Shaman appears (at most 1), with Bless: a crawler 25% faster for 30 s (step 7e)"),
+        Boost(Skill.Bless2, "Shaman", "Bless II", "Bl", "Bless gives 10% more speed (step 7e)"),
+        Job(Skill.Buff, "Buff", "Buff", "Buf", "The Shaman learns Buff: walks to a part and buffs it (step 7e)"),
+        Job(Skill.Execute, "Execute", "Execute", "Ex", "The Shaman learns Execute, and crawlers get a Flag button (step 7e)"),
+        Boost(Skill.ExtraShaman, "Extra Shaman", "Extra Shaman", "+1", "Shamans: at most +1 (step 7e)"),
+        Job(Skill.Chieftain, "Chieftain", "Chieftain", "Chf", "The Chieftain appears (at most 1): 50% more health and speed, hungry 25% slower (step 7e)"),
+        Boost(Skill.ChiefSpeed, "Chieftain", "Chief Speed", "Spd", "The Chieftain moves 50% faster (step 7e)"),
+        Boost(Skill.ChiefHealth, "Chieftain", "Chief Health", "Hp", "The Chieftain's health +50% (step 7e)"),
+        Boost(Skill.ExtraChief, "Extra Chief", "Extra Chief", "+1", "Chieftains: at most +1 (step 7e)"),
+        Boost(Skill.TendRefresh, "Tend Refresh", "Tend Refresh", "Ref", "Tending an Ember or a Comet Bloom pauses its decay (step 7e)"),
+        Boost(Skill.IdleToPonder, "Idle to Ponder", "Idle to Ponder", "I→P", "Crawlers wander and idle less and ponder more"),
         Boost(Skill.Wisdom, "Wisdom", "Wisdom+", "W+", "+20% base wisdom gain"),
-        Boost(Skill.Sturdy1, "Sturdy", "Sturdy I", "St", "Higher maximum health"),
-        Boost(Skill.Sturdy2, "Sturdy", "Sturdy II", "II", "Higher maximum health again"),
-        Boost(Skill.Sturdy3, "Sturdy", "Sturdy III", "III", "Higher maximum health again"),
-        Boost(Skill.Speed1, "Speed", "Speed I", "Sp", "Faster movement"),
-        Boost(Skill.Speed2, "Speed", "Speed II", "II", "Faster movement again"),
-        Boost(Skill.Speed3, "Speed", "Speed III", "III", "Faster movement again"),
-        Boost(Skill.Eating1, "Eating", "Eating I", "Eat", "More health from food"),
-        Boost(Skill.Eating2, "Eating", "Eating II", "II", "More health from food again"),
-        Boost(Skill.Eating3, "Eating", "Eating III", "III", "More health from food again"),
-        Boost(Skill.Longevity1, "Longevity", "Longevity I", "Lon", "Slower health drain"),
-        Boost(Skill.Longevity2, "Longevity", "Longevity II", "II", "Slower health drain again"),
-        Boost(Skill.Longevity3, "Longevity", "Longevity III", "III", "Slower health drain again"),
+        Boost(Skill.Sturdy1, "Sturdy", "Sturdy I", "St", "Full health +15%"),
+        Boost(Skill.Sturdy2, "Sturdy", "Sturdy II", "II", "Full health +15% again"),
+        Boost(Skill.Sturdy3, "Sturdy", "Sturdy III", "III", "Full health +15% again"),
+        Boost(Skill.Speed1, "Speed", "Speed I", "Sp", "Speed +10%"),
+        Boost(Skill.Speed2, "Speed", "Speed II", "II", "Speed +10% again"),
+        Boost(Skill.Speed3, "Speed", "Speed III", "III", "Speed +10% again"),
+        Boost(Skill.Eating1, "Eating", "Eating I", "Eat", "A Berry gives 10 more health (65% to 75%)"),
+        Boost(Skill.Eating2, "Eating", "Eating II", "II", "A Berry gives 10 more health again (85%)"),
+        Boost(Skill.Eating3, "Eating", "Eating III", "III", "A Berry gives 10 more health again (95%)"),
+        Boost(Skill.Longevity1, "Longevity", "Longevity I", "Lon", "Health drains 10% slower"),
+        Boost(Skill.Longevity2, "Longevity", "Longevity II", "II", "Health drains 10% slower again"),
+        Boost(Skill.Longevity3, "Longevity", "Longevity III", "III", "Health drains 10% slower again"),
     ];
 
     public static SkillNode Node(Skill id) => Nodes[(int)id];
@@ -114,35 +116,47 @@ public static class SkillMap
         (baseCost ?? Tuning.SkillBaseCost) * Math.Pow(Tuning.SkillGrowth, n - 1) * Math.Pow(n, Tuning.SkillPower);
 }
 
-// A colony's purchases on the map, and its wisdom (a prototype: nothing saves it yet).
+// A colony's purchases on the map, in the order bought (the hub is owned from the start and isn't one). The rules
+// only: the wisdom is the colony's (Colony.Wisdom), which Garden.BuySkill spends. Saved as GardenSave.Skills.
 public sealed class SkillState
 {
     readonly HashSet<Skill> owned = [Skill.Crawlers];
-    public double Wisdom { get; set; }
+    readonly List<Skill> order = [];
 
     public IReadOnlyCollection<Skill> Owned => owned;
     public bool Owns(Skill id) => owned.Contains(id);
 
-    // Purchases so far (the hub isn't one).
-    public int Bought => owned.Count - 1;
+    // The nodes bought, in order (the hub isn't one).
+    public IReadOnlyList<Skill> Order => order;
+    public int Bought => order.Count;
 
     // What the next node costs, whichever it is.
     public double NextCost => SkillMap.Cost(Bought + 1);
+
+    // The wisdom spent so far: every purchase's cost.
+    public double Spent => Enumerable.Range(1, Bought).Sum(n => SkillMap.Cost(n));
 
     // A node can be bought if it isn't owned and is next to one that is.
     public bool CanReach(Skill id) => !owned.Contains(id) && SkillMap.Neighbours(id).Any(owned.Contains);
 
     // ... and the wisdom covers it.
-    public bool CanBuy(Skill id) => CanReach(id) && Wisdom >= NextCost;
+    public bool CanBuy(Skill id, double wisdom) => CanReach(id) && wisdom >= NextCost;
 
-    public bool Buy(Skill id)
+    // Whether any node could be bought with this much wisdom (false once the map is complete).
+    public bool AnyAffordable(double wisdom) => wisdom >= NextCost && SkillMap.Nodes.Any(n => CanReach(n.Id));
+
+    // Buys a node if it can: the wisdom left after, or null if it can't.
+    public double? Buy(Skill id, double wisdom)
     {
-        if (!CanBuy(id)) return false;
-        Wisdom -= NextCost;
-        owned.Add(id);
-        return true;
+        if (!CanBuy(id, wisdom)) return null;
+        double left = wisdom - NextCost;
+        Grant(id);
+        return left;
     }
 
-    // Marks a node owned without the rules (dev presets and the prototype's fake buy).
-    public void Grant(Skill id) => owned.Add(id);
+    // Marks a node owned without the rules (a loaded save, dev presets), counted as bought.
+    public void Grant(Skill id)
+    {
+        if (owned.Add(id)) order.Add(id);
+    }
 }

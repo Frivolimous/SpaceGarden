@@ -592,7 +592,7 @@ Crawlers are step 7, started Dec 4 (Jeremy, with a chat agent). **They are a 1:1
 | --- | --- | --- | --- |
 | Wander | green | 10 | 1 to 2 random hops (`wanderRepeat` 2), at half speed |
 | Idle | dark green | 10 | 1 to 3 loops about the node (`idleRepeat` 3) |
-| Eat | blue | not rolled: always below 0.5 health | Walk to the nearest ripe Berry, grab it (1 s), eat it |
+| Eat | blue | not rolled: always below half its full health (0.5; Sturdy raises it) | Walk to the nearest ripe Berry, grab it (1 s), eat it; then eat on there, Berry after Berry, until no unclaimed Berry is left or it is past full health (Jeremy, Dec 10) |
 | Frustrated | red | set only by a failed path or a vanished target | Jitters in place 3 times (`frustratedRepeat`) |
 | Starving | dark blue | set only when Eat finds no food | Walks to the nearest Berry-bearer and idles there |
 | Research (Librarians) | purple | 20 × the share of the Notes (the lab's fruit) the garden's labs can hold that are ripe (0 with none; Jeremy, Dec 5: 20, was 30, "too common") | Carries a Note to the core; delivers fruit power × `researchRatio` 0.1 as genes (Jeremy, Dec 6: was 0.5, then 0.1, 0.2, and back to 0.1 once 3 crawlers a Home showed Research's true value: +76% / +77% / +40% with 1 Home at 0.2, FOODGATE=8) |
@@ -608,7 +608,7 @@ Crawlers are step 7, started Dec 4 (Jeremy, with a chat agent). **They are a 1:1
 The rows still to build (Bless, Buff, Execute) give the old scores; each becomes a weight when it is built, against the baseline of Wander 10, Idle 10 and Research up to 20 (Dec 5). Idle to Ponder becomes a weight change too.
 
 - **Breeding.** A crawler whose health goes over `breedThreshold` (1.25) halves its health and spawns a child at its node (a random available type under its `maxCount`). Without Handmaidens, a crawler eats only below 0.5 health and reaches about 1.15 at most, so it never breeds.
-- **Types.** Crawler: health 1, drain 0.0002, speed 0.01, breed 1.25. Chieftain: health 1.5, drain 0.00015, speed 0.015, at most 1, a stat variant (Leadership). Shaman (the name stays, Jeremy, Dec 4): health 1, drain 0.00013, speed 0.007, breed 10, at most 1, commands Wander, Idle, Eat, Frustrated, Starving and Bless, with **Buff** and **Execute** added by their own skill nodes. Chieftain and Shaman appear through spawning or breeding, once their skill is learned, as the old `determineNextCrawler` picked a random available type under its `maxCount`.
+- **Types.** Crawler: health 1, drain 0.0002, speed 0.01, breed 1.25 (1.6 since Dec 10, 1.25 with Breed II: see the nodes). Chieftain: health 1.5, drain 0.00015, speed 0.015, at most 1, a stat variant (Leadership). Shaman (the name stays, Jeremy, Dec 4): health 1, drain 0.00013, speed 0.007, breed 10, at most 1, commands Wander, Idle, Eat, Frustrated, Starving and Bless, with **Buff** and **Execute** added by their own skill nodes. Chieftain and Shaman appear through spawning or breeding, once their skill is learned, as the old `determineNextCrawler` picked a random available type under its `maxCount`.
 - **Carrying.** A carried fruit is pulled along by the crawler (`fruitSpeed` 0.95), and the fruit is used up on delivery, so it removes the part's +10% until it regrows. A fruit being carried is lost if the crawler dies.
 - **Tooltip,** now the crawler's card (see Display): the name in the preference's colour, health in the health gradient, move (speed × 1000), the action in its command's colour ("Frustrated by X" when it has a cause), "Loves to X".
 
@@ -633,28 +633,28 @@ Jobs and upgrades are not bought with genes (Jeremy, Dec 4: a method unlike the 
 
 **The nodes** (41; "job" nodes are unlocks, and the rest boost):
 
-| Group | Nodes | Count | Effect |
+| Group | Nodes | Count | Effect (Jeremy, Dec 10; a chain's levels add on the base) |
 | --- | --- | --- | --- |
-| Research | Research, II, III | 3 | Unlocks the job; then the research ratio climbs |
-| Ponder | Ponder, II, III | 3 | Unlocks the job; then wisdom per ponder climbs |
-| Power | Power, II, III | 3 | Unlocks the job; then the power ratio climbs |
-| Dance | Dance, II, III | 3 | Unlocks the job; then power per dance and its length climb |
-| Tend | Tend, II, III | 3 | Unlocks the job; then the tending rate climbs |
-| Breed | Breed, II | 2 | Unlocks the job; then breeding comes at a lower health threshold |
-| Shaman | Shaman, Bless II | 2 | The Shaman type with Bless; Bless's strength and time climb |
-| Buff | Buff | 1 | The Shaman gains the Buff job |
-| Execute | Execute | 1 | The Shaman gains the Execute job, and crawlers a Flag button |
-| Extra Shaman | Extra Shaman | 1 | Shamans, at most +1 |
-| Chieftain | Chieftain | 1 | Unlocks the stronger crawler (limit 1) |
-| Chieftain | Chief Speed, Chief Health | 2 | The Chieftain's speed and maximum health |
-| Extra Chief | Extra Chief | 1 | Chieftains, at most +1 |
-| Tend Refresh | Tend Refresh | 1 | A crawler **tending an Ember or a Comet Bloom pauses its decay** while it tends (Jeremy, Dec 4: instead of refreshing it); they become Tend targets |
-| Idle to Ponder | Idle to Ponder | 1 | A score change: Wander and Idle score higher (less likely) and Ponder lower (more likely) |
-| Wisdom | Wisdom+ | 1 | **+20% base wisdom gain** (Jeremy, Dec 4: a first draft) |
-| Sturdy | I, II, III | 3 | Higher maximum health |
-| Speed | I, II, III | 3 | Higher movement speed |
-| Eating | I, II, III | 3 | More health from food (the sketch labels them II, III, IV; the first is Eating I) |
-| Longevity | I, II, III | 3 | Slower health drain |
+| Research | Research, II, III | 3 | Unlocks the job; then **Notes give 15% more genes** each (×1.15, ×1.30; Jeremy, Dec 10: 15, down from his first 25) |
+| Ponder | Ponder, II, III | 3 | Unlocks the job; then **Ponder's bonus wisdom +40%** each (0.5 a minute to 0.7, 0.9; the base 1 a minute unchanged) |
+| Power | Power, II, III | 3 | Unlocks the job; then **a Wattkeeper's charge +5 points** each (+30% to +35%, +40%) |
+| Dance | Dance, II, III | 3 | Unlocks the job; then **a dance spreads 25 points more of the core's gen** each (50% to 75%, 100%); its length unchanged |
+| Tend | Tend, II, III | 3 | Unlocks the job; then **a tended grove's blobs +25%** each (×2 to ×2.25, ×2.5) |
+| Breed | Breed, II | 2 | Unlocks the job: crawlers **breed past 160% of full health**; Breed II, **past 125%** |
+| Shaman | Shaman, Bless II | 2 | The Shaman type with Bless: **one crawler 25% faster for 30 s; it takes the Shaman 2 s** (the target isn't paused). Bless II: **+10% speed** (7e) |
+| Buff | Buff | 1 | The Shaman gains Buff: **walks onto a part and buffs it, taking 2 s** (7e) |
+| Execute | Execute | 1 | The Shaman gains Execute, and crawlers a Flag button: **it walks to the crawler; 2 s to perform** (7e) |
+| Extra Shaman | Extra Shaman | 1 | Shamans, at most +1 (7e) |
+| Chieftain | Chieftain | 1 | The stronger crawler (limit 1): **50% more base health and speed, hungry at 75% of the base rate; it can't get the Breed job** (7e) |
+| Chieftain | Chief Speed, Chief Health | 2 | **The Chieftain's speed +50%; its health +50%** (7e) |
+| Extra Chief | Extra Chief | 1 | Chieftains, at most +1 (7e) |
+| Tend Refresh | Tend Refresh | 1 | A crawler **tending an Ember or a Comet Bloom pauses its decay** while it tends (Jeremy, Dec 4: instead of refreshing it); they become Tend targets (7e) |
+| Idle to Ponder | Idle to Ponder | 1 | **Wander −5, Idle −5, Ponder +10** to their weights (10, 10, 10 to 5, 5, 20; before a love's ×3) |
+| Wisdom | Wisdom+ | 1 | **+20% base wisdom gain** (1 a minute a crawler to 1.2; Jeremy, Dec 4, kept Dec 10) |
+| Sturdy | I, II, III | 3 | **Full health +15%** each (1.15, 1.30, 1.45): a crawler is born with it, eats below half of it and breeds past 160% (125%) of it |
+| Speed | I, II, III | 3 | **Speed +10%** each |
+| Eating | I, II, III | 3 | **A full Berry +10 health points** each (65 to 75, 85, 95) (the sketch labels them II, III, IV; the first is Eating I) |
+| Longevity | I, II, III | 3 | **The drain −10%** each (×0.9, 0.8, 0.7) |
 
 **The graph** (the edges of the sketch). The hub touches Research, Power, Tend and Breed, so the first purchase is one of those four jobs. Four rings give a second route to the others:
 - Research to Ponder, Wisdom+; Ponder to Ponder II (then III), Idle to Ponder and Sturdy I; Sturdy I to Sturdy II (then III) and Dance; Dance to Dance II (then III).
@@ -665,7 +665,7 @@ Jobs and upgrades are not bought with genes (Jeremy, Dec 4: a method unlike the 
 
 So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Shaman needs Longevity I or Wisdom+. Job nodes are drawn in the command colours (purple Research and Ponder, gold Power and Dance, brown Tend, blue Breed, grey Shaman and Chieftain), the boosts in lighter tints of their branch. About 40 nodes fit a Hub-sized panel; legibility at widget size is the risk to test first.
 
-**Prototype** (Dec 4, branch `claude/skillmap-proto-2bf0c9`, for Jeremy's review; not merged). The graph, the cost curve (`Tuning.SkillBaseCost` 120, a draft) and the buy rule are in `SkillMap.cs`, with tests; no effects. `SkillMapPanel.cs` draws the map from the sketch's coordinates (a few nudged so names don't collide) in a window about the Hub panel's width (about 680 × 920 px at 100%; at 130% its spacing shrinks to fit the screen, the nodes and words keep their size). Owned nodes are filled in the branch's colour, buyable ones ringed in it, locked ones dark; tapping or hovering one shows its name, effect and cost under the map. Three label styles to compare: names under the jobs and each chain's first node with II and III inside (the default), every name under its node, or short codes inside (Res, Pon, I→P). Opened only by the dev flag `--skillmap[=none|early|mid|late|all]` (with `--skillsel`, `--skillhover`, `--skilllabels`, `--wisdom`, `--wisdomrate`).
+**Prototype** (Dec 4, branch `claude/skillmap-proto-2bf0c9`, for Jeremy's review; not merged). The graph, the cost curve (`Tuning.SkillBaseCost` 120, a draft) and the buy rule are in `SkillMap.cs`, with tests; no effects. `SkillMapPanel.cs` draws the map from the sketch's coordinates (a few nudged so names don't collide) in a window about the Hub panel's width (about 680 × 920 px at 100%; at 130% its spacing shrinks to fit the screen, the nodes and words keep their size). Owned nodes are filled in the branch's colour, buyable ones ringed in it, locked ones dark; tapping or hovering one shows its name, effect and cost under the map. Three label styles to compare: names under the jobs and each chain's first node with II and III inside (the default), every name under its node, or short codes inside (Res, Pon, I→P). Opened only by the dev flag `--skillmap[=none|early|mid|late|all]` (with `--skillsel`, `--skillhover`, `--skilllabels`, `--wisdom`, `--wisdomrate`). Superseded Dec 10: the map is in play (see Built in 7d (the skill map)).
 
 **Display.** The Crawlers list header reads "Wisdom: 134 (+4/min)"; the map opens from there or from a Home's card. An affordable node alerts as other things do (see Alerts). Journal line per node bought; away note "The crawlers gained 240 wisdom."; export: wisdom earned and spent.
 
@@ -772,6 +772,31 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
   - **One grove** mostly can't afford a second crawler (two need 2 × 40 × 1.25 = 99 Berries an hour of supply, and one grove gives 43 to 92), but a strong grove breeds now and then and the pair can starve together: 4 of 8 one-grove gardens lost every crawler, against 3 of 8 with no jobs.
   - **With all six jobs, one grove loses its crawler** almost always (8 of 8 at 1.25), with or without breeding (5 bred in all). Not traced; one guess is Power carrying the only grove's Watts away, which slows its growth blobs.
 
+### Built in 7d (the skill map)
+
+*Dec 10, branch `claude/crawlers-7d-skillmap-e42751`.* The skill map in play: opened, bought, saved, alerted and journalled. What the nodes do is in Built in 7d (the skill effects), below.
+- **Owned and bought.** The colony holds the purchases (`Colony.Skills`, a `SkillState`: the rules only, the wisdom is `Colony.Wisdom`). `Garden.BuySkill(node)` buys a node next to one owned if the wisdom covers the next node's cost, takes that from the balance (not from `WisdomEarned`, a lifetime total), and logs it. **The read path** for the jobs and stats is `Colony.Owns(Skill)` (the hub always owned).
+- **Save.** `GardenSave.Skills`, the nodes bought in order (the hub left out), an optional field on version 9 (null when none). A loaded colony owns them and pays the next node's price.
+- **Opening it.** A Home's toolbar has a skill-map button (a small graph: a hub ring with nodes off it), lit while the map is open, as the Hub's upgrades button is. The Crawlers window's header has the same glyph as a control before its ✕ ("Skill map: spend wisdom"). Either opens and closes it; it opens in the middle of the screen the first time, then where it was left. Its header reads the colony's "Wisdom: 134 (+5/min)".
+- **Buying in the panel.** Tapping a node selects it (its name, effect and cost under the map); a buyable node shows **Buy**, dimmed while the wisdom falls short ("Cost 120 wisdom · 40 more"); a second tap on a selected node also buys it. With nothing selected the strip reads "3 / 41 learned" and the next node's cost, or "Every node learned".
+- **The alert** (see Alerts): while `Colony.SkillAffordable`, a ring in the Home's ink on the oldest Home (where the map opens). One Home, not every Home, so a colony of many Homes doesn't flicker; the Crawlers window's button has no dot.
+- **Journal.** "Skill learned: Research" (`JournalKind.Learned`, in the Home's ink in the Almanac), and a playtest-log event with the cost and the wisdom left. The away note shows nothing new (nodes are bought only by the player).
+- **Dev aid:** `--skillmap[=PRESET]` now opens the real map, first granting the colony PRESET's nodes unpaid (none, the default, early, mid, late or all; saved on a `--profile` save); `--wisdom=N` sets the colony's wisdom; `--skillsel`, `--skillhover` and `--skilllabels` as before; `--wisdomrate` is gone.
+- **Not yet:** the export's wisdom spent (`SkillState.Spent` has it), and the away note's "The crawlers gained 240 wisdom.".
+
+### Built in 7d (the skill effects)
+
+*Dec 10, same branch.* Jeremy's numbers for every node (the table under Wisdom and the skill map), built for all but the 7e nodes. They are in `Tuning` (`Skill…`) and read through `Colony` (its SKILLS section), each a chain's levels added on the base (II and III: twice the step, not compounded). A node granted without paying (a loaded save, `--skillmap=PRESET`) has its effects too (`Colony.Grant`).
+- **Jobs.** Research, Ponder, Power, Dance, Tend and Breed each teach their job (`Colony.JobOf`, then `Colony.Learn`, as `--jobs` does).
+- **Job boosts.** Research II, III: `Colony.NoteRatio` (0.1 × 1.15, × 1.30). Ponder II, III: `PonderWisdomPerMinute` (0.5, 0.7, 0.9). Power II, III: `ChargeBonusNow`, set on the part as it's charged. Dance II, III: `DanceShareNow`. Tend II, III: `TendBoost`, set on the grove as it's tended (`PlantNode.TendBoost`). Wisdom+: `BaseWisdomPerMinute` (1.2). Idle to Ponder: `WanderWeight`, `IdleWeight`, `PonderWeight`.
+- **Full health** (Jeremy, Dec 10). A crawler's full health is its type's (1) × Sturdy (`Colony.MaxHealth`; 1.15, 1.30, 1.45). A crawler born at a Home starts with it; it eats below half of it (`EatBelow`) and breeds past 160% of it, 125% with Breed II (`BreedAbove`). The drain stays a fixed amount a second (Longevity slows it), so a sturdier crawler lives longer between meals. The list and card still show health against 1 ("115%").
+- **Breeding: 1.6, and only by the Breed job** (Jeremy, Dec 10: Breed at 160%, Breed II at 125%; was 1.25). Before, nothing but Breed could take a crawler past 1.25, since one Berry from under 0.5 peaks about 1.15. With Eat eating on (below), a crawler can now pass 1.6 by eating (0.35 + 0.65 = 1.0, then a second Berry: 1.65). So only a Breed breeds (Jeremy, Dec 10: "only on Breed"): a Breed that ends past the line marks the crawler (`Crawler.BreedDue`, not saved), and the colony's rule halves it and a child is born the next step, as before, once. A crawler past the line by eating doesn't breed, so every birth goes through Breed's food rule. A Chieftain never gets the Breed job (7e).
+- **Eat eats on** (Jeremy, Dec 10). At the part it reached, after each Berry, it eats another while it is at or under full health and an unclaimed ripe Berry is left there. Breed already ate on, from part to part, to its line.
+- **Speed** (`Crawler.SpeedScale`, set by the colony on every crawler as a node is gained, and on each one born or loaded). **Eating** (`Colony.EatRatio`: a full Berry 0.65 + 0.10 each). **Longevity** (`LongevityScale` on the drain). Breed's food rule follows both: `BerriesNeeded` is the drain ÷ a Berry's worth, so Longevity and Eating raise the colony the supply feeds by themselves.
+- **Inert until 7e:** the Shaman, Bless II, Buff, Execute, Extra Shaman, the Chieftain, Chief Speed, Chief Health, Extra Chief and Tend Refresh. Bought and saved; their text says "(step 7e)". Jeremy's numbers for them are in the table.
+- **Tests:** `SkillEffectsTests` (each effect, the chains adding, the thresholds with Sturdy, only the Breed job breeds, speed on alive, born and loaded crawlers), and `CrawlerTests` for eating on.
+- **Not measured:** none of this has been run in the sims (`FOODGATE`, the node-worth aid). Breeding at 1.6 should make colonies smaller than in the tables above, which were run at 1.25.
+
 ### Balance goals (Jeremy, Dec 9-10)
 
 - **A crawler is worth about one node.** Measured against a node with every Hub path at its top level, and a crawler with no skill-map upgrades. Crawlers unlock after the Hub, so they only meet mature gardens. They should let more labs exist and make the whole garden more efficient, not replace its standard parts.
@@ -783,7 +808,7 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
   - **Tend** is meant to be weaker than the rest. It doubles a grove's growth blobs for 7 s, weighed by the fruit missing. Alone it has no work, since nothing empties the fruit slots. It earns its keep beside the jobs that take fruit.
 - **The garden's own noise is large.** One run's worth swings by about ±0.5 node per crawler, because any change sends the garden's own dice down another path. Judge from the mean over seeds and dice (`NODEREPEATS`), never one run. The aid's controls show that crawlers don't touch the garden except through their jobs: Dance with no power matches no job exactly.
 - **Not saved, on purpose** (Jeremy, Dec 10): a Wattkeeper's charge and a tend under way are lost on reload.
-- **Left failing** (Jeremy, Dec 10): `ACatchUpAgreesWithLivingThroughItWithEveryJob` (`sink: False`). Alive, eaten and every job's count agree. Starved and bred differ, about 19 / 9, since Dance spreads its power through the garden.
+- **Left failing** (Jeremy, Dec 10): `ACatchUpAgreesWithLivingThroughItWithEveryJob` (`sink: False`). Alive, eaten and every job's count agree. Starved and bred differ, about 19 / 9, since Dance spreads its power through the garden. **Wider since the skill effects** (breeding at 1.6, Eat eating on; same branch): fine against coarse, alive 9 / 12, starved 27 / 19, bred 24 / 19, eaten 38,342 / 44,341, Notes 14,761 / 17,264, Watts 14,054 / 16,707, dances 30,576 / 38,890, tends 81,976 / 92,777, wisdom 47,390 / 55,086. The sink case still agrees (alive 36 / 36, bred 24 / 24). Not traced.
 
 ### Open
 
@@ -903,6 +928,7 @@ While seedlings grow, a "Seedling: 234 / 1,000" line sits right under Power (Oct
 - **An upgrade affordable in Expansions** (`Garden.UpgradeAffordable`: the balance covers the cheapest next upgrade): on the core, in the genes' purple (the purchase ripple's tint). Tapping the core then shows a **small red dot** on the Expansions slot's rim, top right, until the panel is opened or the upgrade bought. This is the one red dot: on a slot, only once the menu is open, never on the garden itself.
 - **Hub points to spend** (`Garden.HubLevelAffordable`: the points cover some kind's next level): on the Hub, in its green.
 - **A seedling's choice** (full, its offers waiting): on the seedling, in its hue.
+- **Wisdom for a skill-map node** (step 7d, `Colony.SkillAffordable`: the wisdom covers the next node, and some node is next to one owned): on the oldest Home, in its ink.
 
 Moments (a bloom, a discovery) get no alert: they have their burst and the journal. A power shortage gets none either; the garden card's Gen colour shows it. Dev aids: `--alerts=off` turns the alerts off, `--alertgap=SECONDS` sets the pause.
 

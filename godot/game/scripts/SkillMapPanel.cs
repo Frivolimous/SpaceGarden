@@ -2,35 +2,40 @@ using Godot;
 
 namespace SpaceGarden;
 
-// PROTOTYPE (step 7d, Dec 4): the crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map) in a window of
-// its own, to judge whether 41 nodes read at widget size. Only the dev flag --skillmap opens it, with a fake state
-// (see Widget.DevFlags); nothing saves, and buying only marks a node owned. The graph is laid out as Jeremy's sketch
-// (docs/crawler-skill-map.png), its coordinates scaled down. A node shows one of three states: owned (filled in its
-// branch's colour), buyable (next to an owned one: ringed in it) or locked (sunken and faint). Hovering or tapping a
-// node shows its name, effect and cost under the graph; tapping a buyable one buys it.
+// The crawlers' skill map (step 7d; DESIGN.md, Crawlers > Wisdom and the skill map) in a window of its own, opened from
+// a Home's toolbar or the Crawlers window's header. It shows the garden's colony: its wisdom in the header, its nodes
+// owned, buyable or locked. The graph is laid out as Jeremy's sketch (docs/crawler-skill-map.png), its coordinates
+// scaled down. A node shows one of three states: owned (filled in its branch's colour), buyable (next to an owned one:
+// ringed in it) or locked (sunken and faint). Hovering or tapping a node shows its name, effect and cost under the
+// graph; Buy (or a second tap on a selected node) buys it, if the wisdom covers it (Garden.BuySkill, through BuyPressed).
 public partial class SkillMapPanel : FloatingWindow
 {
     // How node names show (--skilllabels): under every node, short labels inside the circles only, or a mix (names
     // under the jobs and each chain's first node, II and III inside the rest).
     public enum Labels { Mixed, Names, Short }
 
-    public SkillState State { get; private set; } = new();
-    public double WisdomPerMinute = 4;
+    // Buy pressed on a node the wisdom covers.
+    public event Action<Skill>? BuyPressed;
+
+    Garden? garden;
+    static readonly SkillState None = new(); // (before a garden is shown)
+    public SkillState State => garden?.Colony.Skills ?? None;
+    double Wisdom => garden?.Colony.Wisdom ?? 0;
     public Labels LabelMode { get; set; } = Labels.Mixed;
 
     SkillGraph graph = null!;
     Label name = null!, effect = null!, status = null!;
     Button buy = null!;
     Skill? shown; // what the strip shows now
+    (Garden?, int) drawn; // the garden and purchases the graph was drawn for
 
     public SkillMapPanel() : base("Skill map", "Close the skill map") { }
 
-    public void SetState(SkillState state, double perMinute)
+    // Shows this garden's colony (before opening, so it's measured with its numbers).
+    public void ShowGarden(Garden garden)
     {
-        State = state;
-        WisdomPerMinute = perMinute;
-        graph?.QueueRedraw();
-        shown = null;
+        this.garden = garden;
+        RefreshNow();
     }
 
     public void Select(Skill? id)
@@ -91,13 +96,12 @@ public partial class SkillMapPanel : FloatingWindow
         Column.AddChild(strip);
     }
 
-    // The prototype's buy: a node next to an owned one is marked owned, paid for if the wisdom covers it.
+    // A node bought if the wisdom covers it (the garden buys it, through BuyPressed; see Widget).
     public void Buy(Skill id)
     {
-        if (!State.CanReach(id)) return;
-        if (!State.Buy(id)) State.Grant(id);
-        graph.QueueRedraw();
-        shown = null;
+        if (!State.CanBuy(id, Wisdom)) return;
+        BuyPressed?.Invoke(id);
+        RefreshNow();
     }
 
     double tick;
@@ -109,30 +113,34 @@ public partial class SkillMapPanel : FloatingWindow
         graph.FitHeight(MaxHeight(screen) - others);
     }
 
-    public void Update(Vector2 pointer, Vector2 screen, double delta)
+    public void Update(Garden garden, Vector2 pointer, Vector2 screen, double delta)
     {
+        this.garden = garden;
         Fit(screen);
         Place(pointer, screen, GetCombinedMinimumSize());
         if (!IsOpen) return;
-        State.Wisdom += WisdomPerMinute / 60 * delta;
-        if ((tick -= delta) <= 0 || shown != (graph.Hovered ?? graph.Selected))
-        {
-            tick = 0.25;
-            Refresh();
-        }
+        if ((tick -= delta) <= 0 || shown != (graph.Hovered ?? graph.Selected) || drawn != (garden, State.Bought)) RefreshNow();
     }
 
-    void Refresh()
+    // The header and strip brought up to date now, and the graph redrawn if what's owned changed.
+    public void RefreshNow()
     {
-        Note.Text = $"Wisdom: {UiStyle.Num(Math.Floor(State.Wisdom))} (+{(WisdomPerMinute % 1 == 0 ? UiStyle.Num(WisdomPerMinute) : UiStyle.Rate(WisdomPerMinute))}/min)";
+        tick = 0.25;
+        if (drawn != (garden, State.Bought))
+        {
+            drawn = (garden, State.Bought);
+            graph.QueueRedraw();
+        }
+        double rate = garden?.Colony.WisdomPerMinute ?? 0;
+        Note.Text = $"Wisdom: {UiStyle.Num(Math.Floor(Wisdom))} (+{(rate % 1 == 0 ? UiStyle.Num(rate) : UiStyle.Rate(rate))}/min)";
         var id = shown = graph.Hovered ?? graph.Selected;
         double cost = State.NextCost;
         if (id is not { } at)
         {
-            name.Text = $"{State.Bought} / 41 learned";
+            name.Text = $"{State.Bought} / {SkillMap.Nodes.Count - 1} learned";
             name.LabelSettings.FontColor = UiStyle.Text;
             effect.Text = "Tap a node to see what it gives";
-            status.Text = $"The next node costs {UiStyle.Num(Math.Ceiling(cost))} wisdom";
+            status.Text = State.AnyAffordable(double.MaxValue) ? $"The next node costs {UiStyle.Num(Math.Ceiling(cost))} wisdom" : "Every node learned";
             status.LabelSettings.FontColor = UiStyle.TextDim;
             buy.Visible = false;
             return;
@@ -149,11 +157,12 @@ public partial class SkillMapPanel : FloatingWindow
         }
         else if (State.CanReach(at))
         {
-            bool afford = State.Wisdom >= cost;
+            bool afford = Wisdom >= cost;
             status.Text = $"Cost {UiStyle.Num(Math.Ceiling(cost))} wisdom"
-                + (afford ? "" : $" · {UiStyle.Num(Math.Ceiling(cost - State.Wisdom))} more");
+                + (afford ? "" : $" · {UiStyle.Num(Math.Ceiling(cost - Wisdom))} more");
             status.LabelSettings.FontColor = afford ? UiStyle.Text : UiStyle.TextDim;
             buy.Visible = at == graph.Selected;
+            buy.Disabled = !afford;
             UiStyle.Style(buy, UiStyle.ButtonKind.PrimarySmall, SkillGraph.Ink(node));
         }
         else

@@ -86,6 +86,9 @@ public sealed class Crawler
     public double Health;
     // "Loves to X": that command's weight is CrawlerLoveFactor times as much (Command.Love).
     public CommandKind Preference;
+    // A Breed ended past its breeding health: the colony's rule halves it and a child is born, next step (only a Breed
+    // breeds; Jeremy, Dec 10). Not saved.
+    public bool BreedDue;
     // Reserved for Execute (7e): flagged by the player, final. Saved.
     public bool Flagged;
 
@@ -120,7 +123,9 @@ public sealed class Crawler
         Preference = preference;
     }
 
-    public double Speed => Type.Speed;
+    // Its speed in links a second: its type's, × the colony's Speed skills (Colony.SpeedScale, kept up to date by the colony).
+    public double SpeedScale = 1;
+    public double Speed => Type.Speed * SpeedScale;
 
     // The card's Move: the old speed a tick × 1000 (the base crawler's 10).
     public int Move => (int)Math.Round(Speed / Tuning.TicksPerSecond * 1000);
@@ -190,7 +195,7 @@ public abstract class Command
 sealed class WanderCommand : Command
 {
     public override CommandKind Kind => CommandKind.Wander;
-    public override double Weight(Crawler crawler, Colony colony) => Tuning.CrawlerWanderWeight * Love(crawler, Kind);
+    public override double Weight(Crawler crawler, Colony colony) => colony.WanderWeight * Love(crawler, Kind);
 
     public override void Start(Crawler crawler, Colony colony)
     {
@@ -218,7 +223,7 @@ sealed class WanderCommand : Command
 sealed class IdleCommand : Command
 {
     public override CommandKind Kind => CommandKind.Idle;
-    public override double Weight(Crawler crawler, Colony colony) => Tuning.CrawlerIdleWeight * Love(crawler, Kind);
+    public override double Weight(Crawler crawler, Colony colony) => colony.IdleWeight * Love(crawler, Kind);
 
     public override void Start(Crawler crawler, Colony colony)
     {
@@ -252,7 +257,8 @@ sealed class FrustratedCommand : Command
 
 // Eat (blue): never rolled; a crawler below EatBelow health always eats (Colony.SelectNext; Jeremy, Dec 5). Walks to the nearest part bearing a ripe Berry (any part, not
 // only Homes: DESIGN.md, Decided Dec 4), claiming one there as it sets off; grabs it (GrabSeconds: it leaves the plant,
-// freeing its slot), eats it (EatSeconds) and gains the fruit's power × EatRatio. No path: Starving.
+// freeing its slot), eats it (EatSeconds) and gains the fruit's power × EatRatio; then eats on there while it can (Jeremy,
+// Dec 10: until no unclaimed Berry is left or it is past full health). No path: Starving. Below EatBelow: half full health.
 sealed class EatCommand : Command
 {
     public override CommandKind Kind => CommandKind.Eat;
@@ -284,8 +290,13 @@ sealed class EatCommand : Command
         }
         colony.Claim(crawler, fruit);
         colony.Grab(crawler, fruit);
-        colony.Stand(crawler, Tuning.CrawlerGrabSeconds,
-            () => colony.Stand(crawler, Tuning.CrawlerEatSeconds, () => colony.Eat(crawler), usesUp: true));
+        colony.Stand(crawler, Tuning.CrawlerGrabSeconds, () => colony.Stand(crawler, Tuning.CrawlerEatSeconds, () =>
+        {
+            colony.Eat(crawler);
+            // (Jeremy, Dec 10) It eats on at this part, Berry after Berry, until none unclaimed is left here or it is
+            // past its full health.
+            if (crawler.Health <= colony.MaxHealth(crawler.Type) && Colony.HasFood(crawler.At)) EatHere(crawler, colony);
+        }, usesUp: true));
     }
 }
 
@@ -380,7 +391,7 @@ sealed class ResearchCommand : CarryCommand
 
     protected override void Deliver(Crawler crawler, Colony colony, PlantNode fruit)
     {
-        double genes = fruit.Power * colony.ResearchRatio;
+        double genes = fruit.Power * colony.NoteRatio;
         colony.Garden.Deliver(genes);
         colony.GenesCarried += genes;
         colony.Researched++;
@@ -424,7 +435,7 @@ sealed class PowerCommand : CarryCommand
         if (Chargeable(crawler.At))
         {
             crawler.At.Charge = colony.ChargeSeconds;
-            crawler.At.ChargeBonus = colony.ChargeBonus;
+            crawler.At.ChargeBonus = colony.ChargeBonusNow;
         }
         colony.PowerCarried += power;
         colony.Powered++;
@@ -483,7 +494,8 @@ sealed class BreedCommand : Command
         colony.Stand(crawler, Tuning.CrawlerGrabSeconds, () => colony.Stand(crawler, Tuning.CrawlerEatSeconds, () =>
         {
             colony.Eat(crawler);
-            if (crawler.Health <= crawler.Type.BreedAbove) Start(crawler, colony);
+            if (crawler.Health <= colony.BreedAbove(crawler)) Start(crawler, colony);
+            else crawler.BreedDue = true; // (the colony's rule breeds it, next step)
         }, usesUp: true));
     }
 }
@@ -532,7 +544,7 @@ sealed class DanceCommand : Command
     internal static void Give(Colony colony, double seconds)
     {
         var garden = colony.Garden;
-        double power = Garden.FullProductionPerSecond(garden.Core) * colony.DanceShare * seconds;
+        double power = Garden.FullProductionPerSecond(garden.Core) * colony.DanceShareNow * seconds;
         var parts = garden.Nodes.Where(n => !n.Spec.IsFruit
             && (!colony.DanceToStems || n.Spec.Kind is NodeKind.Core or NodeKind.Stem or NodeKind.BigStem or NodeKind.Tendril)).ToList();
         foreach (var n in parts) n.Power += (float)(power / parts.Count);
@@ -584,6 +596,7 @@ sealed class TendCommand : Command
             var grove = crawler.At;
             if (!Grove(grove)) return;
             grove.Tending = Tuning.CrawlerTendSeconds;
+            grove.TendBoost = colony.TendBoost;
             colony.Tended++;
             Bob(crawler, colony, grove);
         });
@@ -601,7 +614,7 @@ sealed class TendCommand : Command
 sealed class PonderCommand : Command
 {
     public override CommandKind Kind => CommandKind.Ponder;
-    public override double Weight(Crawler crawler, Colony colony) => Tuning.CrawlerPonderWeight * Love(crawler, Kind);
+    public override double Weight(Crawler crawler, Colony colony) => colony.PonderWeight * Love(crawler, Kind);
     public override void Start(Crawler crawler, Colony colony) => colony.Stand(crawler, Tuning.CrawlerPonderSeconds, null);
 }
 
@@ -704,7 +717,7 @@ public sealed class Colony
 
     // What one base crawler eats over that time: its drain ÷ a full Berry's worth (about 40 an hour).
     public double BerriesNeeded =>
-        DrainPerSecond * Tuning.CrawlerSupplyMinutes * 60 / (NodeBase.FruitStore * Tuning.CrawlerEatRatio);
+        DrainPerSecond * LongevityScale * Tuning.CrawlerSupplyMinutes * 60 / (NodeBase.FruitStore * EatRatio);
 
     // A crawler went Starving or starved within CrawlerStarvingBrakeSeconds: the colony is short of food now.
     public bool Hungry => Clock - lastHungry < Tuning.CrawlerStarvingBrakeSeconds;
@@ -750,8 +763,8 @@ public sealed class Colony
     public double Wisdom, WisdomEarned;
 
     // Wisdom a minute now (the Crawlers window's "+x/min").
-    public double WisdomPerMinute => Crawlers.Sum(c => Tuning.CrawlerWisdomPerMinute
-        + (Pondering(c) ? Tuning.CrawlerPonderWisdomPerMinute : 0));
+    public double WisdomPerMinute => Crawlers.Sum(c => BaseWisdomPerMinute
+        + (Pondering(c) ? PonderWisdomPerMinute : 0));
 
     static bool Pondering(Crawler c) => c.Command == CommandKind.Ponder;
 
@@ -762,6 +775,93 @@ public sealed class Colony
     }
 
     internal Garden Garden => garden;
+
+    // The skill map's purchases (7d; DESIGN.md, Wisdom and the skill map), paid from Wisdom through Garden.BuySkill.
+    // Saved. Owns is how the jobs and stats ask (see SKILLS below).
+    public SkillState Skills { get; } = new();
+
+    // Whether the colony owns a node of the skill map (the hub always).
+    public bool Owns(Skill id) => Skills.Owns(id);
+
+    // Whether the wisdom covers some node next to one owned (the skill map's alert).
+    public bool SkillAffordable => Skills.AnyAffordable(Wisdom);
+
+    // Buys a node if it's next to one owned and the wisdom covers it (see Garden.BuySkill, which logs it).
+    internal bool BuySkill(Skill id)
+    {
+        if (Skills.CanBuy(id, Wisdom) is false) return false;
+        Wisdom = Skills.Buy(id, Wisdom)!.Value;
+        Gained(id);
+        return true;
+    }
+
+    // A node owned without paying (a loaded save, dev presets): as bought, its effects too.
+    public void Grant(Skill id)
+    {
+        if (Skills.Owns(id)) return;
+        Skills.Grant(id);
+        Gained(id);
+    }
+
+    // ==== SKILLS (7d; Jeremy, Dec 10; the numbers in Tuning, Skill…) ==== \\
+    // A job node teaches its job (Colony.Learn). The 7e nodes (the Shaman's and the Chieftain's, Tend Refresh) are
+    // owned and saved but do nothing yet.
+
+    // The job a node teaches, if it's one of the colony's six.
+    public static CommandKind? JobOf(Skill id) => id switch
+    {
+        Skill.Research => CommandKind.Research,
+        Skill.Ponder => CommandKind.Ponder,
+        Skill.Power => CommandKind.Power,
+        Skill.Dance => CommandKind.Dance,
+        Skill.Tend => CommandKind.Tend,
+        Skill.Breed => CommandKind.Breed,
+        _ => null,
+    };
+
+    void Gained(Skill id)
+    {
+        if (JobOf(id) is { } job) Learn(job);
+        foreach (var c in Crawlers) c.SpeedScale = SpeedScale;
+    }
+
+    // How many of these the colony owns (a chain's levels).
+    int Levels(Skill a, Skill b) => (Owns(a) ? 1 : 0) + (Owns(b) ? 1 : 0);
+    int Levels(Skill a, Skill b, Skill c) => Levels(a, b) + (Owns(c) ? 1 : 0);
+
+    // A Note's genes as a share of its power: ResearchRatio, +15% for each of Research II and III.
+    public double NoteRatio => ResearchRatio * (1 + Tuning.SkillResearchStep * Levels(Skill.Research2, Skill.Research3));
+    // Ponder's bonus wisdom a minute: +40% for each of Ponder II and III.
+    public double PonderWisdomPerMinute =>
+        Tuning.CrawlerPonderWisdomPerMinute * (1 + Tuning.SkillPonderStep * Levels(Skill.Ponder2, Skill.Ponder3));
+    // Every living crawler's wisdom a minute: +20% with Wisdom+.
+    public double BaseWisdomPerMinute => Tuning.CrawlerWisdomPerMinute * (Owns(Skill.Wisdom) ? 1 + Tuning.SkillWisdomBonus : 1);
+    // A charge's bonus: ChargeBonus, +5 points for each of Power II and III.
+    public float ChargeBonusNow => ChargeBonus + Tuning.SkillChargeStep * Levels(Skill.Power2, Skill.Power3);
+    // A dance's share of the core's gen: DanceShare, +25 points for each of Dance II and III.
+    public double DanceShareNow => DanceShare + Tuning.SkillDanceStep * Levels(Skill.Dance2, Skill.Dance3);
+    // A tend's boost to its grove's growth blobs: ×2, +0.25 for each of Tend II and III.
+    public float TendBoost => Tuning.CrawlerTendBoost + Tuning.SkillTendStep * Levels(Skill.Tend2, Skill.Tend3);
+    // Wander's, Idle's and Ponder's weights (Idle to Ponder: 5 less, 5 less, 10 more).
+    public double WanderWeight => Tuning.CrawlerWanderWeight - (Owns(Skill.IdleToPonder) ? Tuning.SkillIdleToPonderLess : 0);
+    public double IdleWeight => Tuning.CrawlerIdleWeight - (Owns(Skill.IdleToPonder) ? Tuning.SkillIdleToPonderLess : 0);
+    public double PonderWeight => Tuning.CrawlerPonderWeight + (Owns(Skill.IdleToPonder) ? Tuning.SkillIdleToPonderMore : 0);
+
+    // Full health, a share of the type's (Sturdy: +15% each): what a crawler is born with at a Home, and what eating
+    // and breeding are measured against.
+    public double SturdyScale => 1 + Tuning.SkillSturdyStep * Levels(Skill.Sturdy1, Skill.Sturdy2, Skill.Sturdy3);
+    public double MaxHealth(CrawlerType type) => type.Health * SturdyScale;
+    // It eats below half its full health (Tuning.CrawlerEatBelow of it).
+    public double EatBelow(Crawler c) => Tuning.CrawlerEatBelow * MaxHealth(c.Type);
+    // It breeds past its type's share of full health (1.6; 1.25 with Breed II), if it knows Breed (a Chieftain won't, 7e).
+    public double BreedAbove(Crawler c) => (Owns(Skill.Breed2) ? Tuning.SkillBreed2Above : c.Type.BreedAbove) * MaxHealth(c.Type);
+    // Speed: +10% each.
+    public double SpeedScale => 1 + Tuning.SkillSpeedStep * Levels(Skill.Speed1, Skill.Speed2, Skill.Speed3);
+    // Health from a fruit, a share of its power (Eating: +0.10 a full Berry each).
+    public double EatRatio => Tuning.CrawlerEatRatio
+        + Tuning.SkillEatingHealth / NodeBase.FruitStore * Levels(Skill.Eating1, Skill.Eating2, Skill.Eating3);
+    // The drain, a share of DrainPerSecond (Longevity: −10% each).
+    public double LongevityScale => 1 - Tuning.SkillLongevityStep * Levels(Skill.Longevity1, Skill.Longevity2, Skill.Longevity3);
 
     // The jobs learned (7d; DESIGN.md, Wisdom and the skill map), in the order learned. Saved.
     readonly List<CommandKind> learned = new();
@@ -800,12 +900,16 @@ public sealed class Colony
 
     // ==== LIFE ==== \\
 
-    // A new crawler at a part (born at a Home), starting on Idle; its preference rolled from its type's pool.
+    // A new crawler at a part (born at a Home, at full health: MaxHealth), starting on Idle; its preference rolled from
+    // its type's pool.
     public Crawler Spawn(PlantNode at, CrawlerType? type = null, double? health = null, CommandKind? preference = null)
     {
         type ??= CrawlerTypes.Crawler;
         var pool = PreferencesOf(type);
-        var crawler = new Crawler(nextId++, type, at, health ?? type.Health, preference ?? pool[Dice.Next(pool.Length)]);
+        var crawler = new Crawler(nextId++, type, at, health ?? MaxHealth(type), preference ?? pool[Dice.Next(pool.Length)])
+        {
+            SpeedScale = SpeedScale,
+        };
         Crawlers.Add(crawler);
         Born++;
         SetCommand(crawler, CommandKind.Idle);
@@ -845,8 +949,9 @@ public sealed class Colony
     }
 
     // One step of the crawlers' lives, as the old updateCrawler: a crawler at 0 health or less dies; one past its
-    // breeding health halves it and a child is born beside it (never without Breed: see Tuning.CrawlerBreedAbove); then
-    // it drains and carries on with its command, picking the next as one ends.
+    // breeding health (BreedAbove) by a Breed (BreedDue: only the Breed job breeds, Jeremy, Dec 10, since Eat can now
+    // eat past that line too) halves it and a child is born beside it; then it drains and carries on with its command,
+    // picking the next as one ends.
     public void Update(double seconds)
     {
         Time += seconds;
@@ -859,14 +964,18 @@ public sealed class Colony
                 i--;
                 continue;
             }
-            if (c.Health > c.Type.BreedAbove)
+            if (c.BreedDue)
             {
-                c.Health /= 2;
-                Spawn(c.At, health: c.Health);
-                Bred++;
+                c.BreedDue = false; // (one child a Breed)
+                if (c.Health > BreedAbove(c))
+                {
+                    c.Health /= 2;
+                    Spawn(c.At, health: c.Health);
+                    Bred++;
+                }
             }
-            Earn(Tuning.CrawlerWisdomPerMinute * seconds / 60);
-            c.Health -= DrainPerSecond * c.Type.DrainScale * seconds;
+            Earn(BaseWisdomPerMinute * seconds / 60);
+            c.Health -= DrainPerSecond * LongevityScale * c.Type.DrainScale * seconds;
             Advance(c, seconds);
         }
     }
@@ -901,7 +1010,7 @@ public sealed class Colony
     internal CommandKind Pick(Crawler c)
     {
         var kinds = CommandsOf(c.Type).ToList();
-        if (c.Health < Tuning.CrawlerEatBelow && kinds.Contains(CommandKind.Eat)) return CommandKind.Eat;
+        if (c.Health < EatBelow(c) && kinds.Contains(CommandKind.Eat)) return CommandKind.Eat;
         var weights = kinds.Select(k => Math.Max(0, Command.All[k].Weight(c, this))).ToList();
         double total = weights.Sum();
         if (total <= 0) return CommandKind.Idle;
@@ -919,7 +1028,7 @@ public sealed class Colony
     public Dictionary<CommandKind, double> Chances(Crawler c)
     {
         var kinds = CommandsOf(c.Type).ToList();
-        if (c.Health < Tuning.CrawlerEatBelow && kinds.Contains(CommandKind.Eat)) return new() { [CommandKind.Eat] = 1 };
+        if (c.Health < EatBelow(c) && kinds.Contains(CommandKind.Eat)) return new() { [CommandKind.Eat] = 1 };
         var weights = kinds.ToDictionary(k => k, k => Math.Max(0, Command.All[k].Weight(c, this)));
         double total = weights.Values.Sum();
         return total <= 0
@@ -1021,7 +1130,7 @@ public sealed class Colony
         }
         // Pondering: wisdom for the time it stands thinking (exact within a step, so a catch-up agrees).
         if (c.Command == CommandKind.Ponder && phase.Kind == PhaseKind.Stand)
-            Earn(Tuning.CrawlerPonderWisdomPerMinute * Math.Min(dt, phase.Left) / 60);
+            Earn(PonderWisdomPerMinute * Math.Min(dt, phase.Left) / 60);
         // Dancing on the core: power for the time it dances (the same).
         if (c.Command == CommandKind.Dance && phase.Kind == PhaseKind.Stand) DanceCommand.Give(this, Math.Min(dt, phase.Left));
         if (dt < phase.Left)
@@ -1148,7 +1257,7 @@ public sealed class Colony
     internal void Eat(Crawler c)
     {
         if (UseUp(c) is not { } fruit) return;
-        c.Health += fruit.Power * Tuning.CrawlerEatRatio;
+        c.Health += fruit.Power * EatRatio;
         Eaten++;
     }
 
@@ -1232,7 +1341,7 @@ public sealed class Colony
     internal void Load(CrawlerSave save, PlantNode at)
     {
         var type = CrawlerTypes.All.GetValueOrDefault(save.Type, CrawlerTypes.Crawler);
-        var crawler = new Crawler(nextId++, type, at, save.Health, save.Preference) { Flagged = save.Flagged };
+        var crawler = new Crawler(nextId++, type, at, save.Health, save.Preference) { Flagged = save.Flagged, SpeedScale = SpeedScale };
         Crawlers.Add(crawler);
         SetCommand(crawler, CommandKind.Idle);
     }
