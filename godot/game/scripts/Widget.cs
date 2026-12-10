@@ -1221,7 +1221,7 @@ public partial class Widget : Node
                 break;
             case "core": Select(Garden.Core); break;
             // Step 7c: a Home's card, or a crawler's (the first, its card in the part card's place).
-            case "home": Select(Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Home) ?? Garden.Core); break;
+            case "home": Select(Garden.Nodes.FirstOrDefault(n => n.Spec.IsHome) ?? Garden.Core); break;
             case "crawler":
                 if (Garden.Colony.Crawlers.FirstOrDefault() is { } crawler) SelectCrawler(crawler);
                 break;
@@ -1233,7 +1233,7 @@ public partial class Widget : Node
         {
             "full" => Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem && n.Links >= n.MaxLinks && !n.FormingBud),
             "seedling" => Garden.Nodes.FirstOrDefault(n => n.Choosing) ?? Garden.Nodes.FirstOrDefault(n => n.IsSeedling),
-            "home" => Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Home), // (its toolbar's skill-map button, 7d)
+            "home" => Garden.Nodes.FirstOrDefault(n => n.Spec.IsHome), // (its toolbar's skill-map button, 7d)
             "spot" => (Garden.Tutorial is { } t && Tutorial.Kind(t) is { } k ? Tutorial.Spot(Garden, k) : null)
                 ?? Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem), // the step's part (a stem still growing in: the first)
 

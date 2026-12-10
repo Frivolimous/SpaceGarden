@@ -320,7 +320,7 @@ public partial class Card : PanelContainer
         // A Home (step 7c): the crawlers at it now (standing on it, looping round it, or on its stem coming or going), and
         // its Berries, the ripe ones
         // (more than 60% full: what a crawler can take) in brackets.
-        if (spec.Kind == NodeKind.Home)
+        if (spec.IsHome) // (a Shrine or Wild Home too: 7g)
         {
             Row(ref used, "Crawlers here", UiStyle.Num(garden.Colony.Crawlers.Count(c => c.At == node || c.Next == node)));
             int berries = node.Fruits.Count(f => f.Spec.Kind == NodeKind.Berries);
@@ -389,7 +389,7 @@ public partial class Card : PanelContainer
         Row(ref used, "Groves, labs", $"{UiStyle.Num(stats.Groves)}, {UiStyle.Num(stats.Labs)}");
         // The crawlers alive (step 7c), once there are any or a Home stands.
         int crawlers = garden.Colony.Crawlers.Count;
-        if (crawlers > 0 || garden.Nodes.Any(n => n.Spec.Kind == NodeKind.Home)) Row(ref used, "Crawlers", UiStyle.Num(crawlers));
+        if (crawlers > 0 || garden.Nodes.Any(n => n.Spec.IsHome)) Row(ref used, "Crawlers", UiStyle.Num(crawlers));
         // The Crawlers view's switch shows once a crawler lives (and while it's on, to switch it off).
         views?.Offer(HeatView.Crawlers, crawlers > 0 || View == HeatView.Crawlers);
     }
@@ -421,6 +421,9 @@ public partial class Card : PanelContainer
         // A Shaman's blessing while it lasts (7e), and the flag (in Danger: it will die).
         if (crawler.Blessed > 0)
             Row(ref used, "Blessed", ($"+{crawler.BlessBonus:0%} speed, {UiStyle.Num(Math.Ceiling(crawler.Blessed))}s", CommandInk(CommandKind.Bless)));
+        // In a Shrine's reach (7g): all its wisdom, the bonus more.
+        if (garden.Colony.InShrineReach(crawler))
+            Row(ref used, "Shrine in range", ($"+{garden.ShrineBonus:0%} wisdom", UiStyle.KindInk(NodeKind.Shrine)));
         if (crawler.Flagged) Row(ref used, "Flagged", ("for Execute", UiStyle.Danger));
     }
 

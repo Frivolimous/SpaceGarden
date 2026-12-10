@@ -316,7 +316,7 @@ public partial class Main : Node2D
             var parent = Garden.Nodes.Where(n => n.CanBranch && !n.Spec.IsFruit).MaxBy(n => n.Depth);
             if (parent == null || Garden.GrowBranch(parent, NodeKind.Stem) == null) break;
         }
-        var homes = Garden.Nodes.Where(n => n.Spec.Kind == NodeKind.Home).ToList();
+        var homes = Garden.Nodes.Where(n => n.Spec.IsHome).ToList();
         for (int i = 0; Garden.Colony.Crawlers.Count < count && homes.Count > 0; i++) Garden.Colony.Spawn(homes[i % homes.Count]);
         if (health is { } h)
             foreach (var crawler in Garden.Colony.Crawlers) crawler.Health = h;
@@ -327,7 +327,7 @@ public partial class Main : Node2D
     void SpawnSpecial(CrawlerType type, params Skill[] skills)
     {
         foreach (var skill in skills) Garden.Colony.Grant(skill);
-        Garden.Colony.Spawn(Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Home) ?? Garden.Core, type);
+        Garden.Colony.Spawn(Garden.Nodes.FirstOrDefault(n => n.Spec.IsHome) ?? Garden.Core, type);
     }
 
     // Dev aid, --jobs=research,power (or --jobs=all; step 7d): the colony learns those jobs at once, as the skill map
@@ -351,7 +351,7 @@ public partial class Main : Node2D
     // Dev aid, --wild=KIND[,KIND...] (or --wild=all, one of each, for a sheet of their looks): grows those wild flowers
     // at once, each on a stem of its own from the core (a new core link and stem past the caps), whatever their lock,
     // the wild flower limit raised to fit (see Garden.GrowWild); an inline kind gets a stem beyond it, to show it
-    // carries on. Every part starts full, so they show at full size. Kinds by their NodeKind name (Ember, LumberGrove).
+    // carries on. Every part starts full, so they show at full size. Kinds by their NodeKind name (Ember, Orchard).
     void GrowWild(string which)
     {
         var kinds = which is "" or "all"

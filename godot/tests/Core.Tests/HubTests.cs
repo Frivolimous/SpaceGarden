@@ -113,10 +113,10 @@ public class HubTests
     }
 
     [Fact]
-    public void ThePathsCost92PointsAndTheHubsOwnAddsLinks()
+    public void ThePathsCost108PointsAndTheHubsOwnAddsLinks()
     {
-        Assert.Equal(92, Hubs.TotalPoints); // (96 with the retired Nebula Bloom's path)
-        Assert.Equal(19, Hubs.Paths.Count);
+        Assert.Equal(108, Hubs.TotalPoints); // (92 before the Home's three paths, 7g; 96 with the retired Nebula Bloom's)
+        Assert.Equal(22, Hubs.Paths.Count);
         var (garden, _, _, hub) = Make();
         garden.HubPoints = 4;
         Assert.Equal(3, hub.MaxLinks);

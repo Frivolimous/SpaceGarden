@@ -523,7 +523,7 @@ The genes reaching the core are limited by delivery (gene motes wandering to two
 - Each upgrade raises the Hub's own power upkeep, by 2 a second (Jeremy, Nov 8: was 0.5, about 4% of a big garden's power at 29 levels). And the gene paths (Lab, Wild Lab, Lichen) raise those labs' drain by as much as their genes, as Rapid Evolution does, so a garden built on gene levels needs the power to match (Jeremy, Nov 8, after playtest 2: a power surplus had nowhere to go but Wild Labs).
 
 **Step 5 addendum: Hub paths** (Jeremy, Oct 31; every number a placeholder for playtesting).
-- **Structure.** The Hub is meant to be finished. Basic kinds have 5 levels (milestones at 3 and 5, costing 1, 1, 2, 1, 3 points); wildflowers and the Hub's own path 3 levels (a milestone at 3, costing 1, 1, 2). Milestone levels include the normal per-level boost. 96 points in all. (**Flag, Dec 10:** the paths as listed add up to 92, which the point curve below uses; the 7g design adds three Home paths, 16 points, so 108. See Crawlers, Decided in the 7g design.)
+- **Structure.** The Hub is meant to be finished. Basic kinds have 5 levels (milestones at 3 and 5, costing 1, 1, 2, 1, 3 points); wildflowers and the Hub's own path 3 levels (a milestone at 3, costing 1, 1, 2). Milestone levels include the normal per-level boost. 96 points in all. (**Flag, Dec 10:** the paths as listed added up to 92, which the point curve below uses; the 7g design added three Home paths, 16 points, so **108** since Built in 7g. See Crawlers, Decided in the 7g design.)
 - **Point curve** (Jeremy, Nov 9, after playtest 2): the Lth point costs 3,000 × 1.025^(L−1) × L^0.77 genes, rounded to the nearest thousand: 3,000, 5,000, 7,000, 9,000, 11,000 … the 10th 22,000, the 20th 48,000, the 34th 102,000, the 46th 174,000, the 92nd 923,000; the first 34 take 1.53 million genes, about 1.9 times Nov 4's 801,000 (34 points are what Jeremy's build wanted, bought out by day 3.5 in playtest 2; his 1.35 million caught would now buy about 32), the first 46 3.2 million, all 92 24.8 million. Not yet run in the pacing sim. Was (Nov 4): the Lth point costs 3,000 × 1.033^(L−1) × √L genes, rounded to the nearest thousand: 3,000, 4,000, 6,000, 7,000, 8,000 … the 10th 13,000, the 23rd 29,000, the 46th 88,000, the 92nd 552,000; the first 46 take 1.6 million genes, all 92 13.7 million. The first points come at once; about half the 92 by day 14 in the pacing run (×1.03 gave a median of 46–52, ×1.035 42–44; after the Nov 4 balance changes, 48 for the best and medium players, 43 for the bad one; the dearer day-1 costs after that slow the garden, about 10–20% fewer genes through day 7, so expect fewer: not yet re-run over 14 days); after that steep, as crawlers bring another economy past day 14. (Was linear, 3,000 then 400 more each; ×1.10 a point was also tried, with a far steeper end.)
 - **Family boosts:** wild paths also boost their family. Stem, generator, grove and lab kinds boost their base type; the Amplifier, Resistor and passive-only kinds boost core power (+20% a level).
 - **The Hub's own path:** it starts with 3 links and gains +1 a level, up to 6. Level 3 also cuts the upkeep each Hub upgrade adds by 20%.
@@ -847,7 +847,7 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
 
 ### Decided in the 7g design (Jeremy, Dec 10)
 
-The Home's Hub path, its two wildflower variants and the Orchard, designed in a chat before the build. Every number is a placeholder for the sim tuning pass and the playtest. Not built yet.
+The Home's Hub path, its two wildflower variants and the Orchard, designed in a chat before the build. Every number is a placeholder for the sim tuning pass and the playtest. Built Dec 10 (see Built in 7g, below).
 
 **The Home's Hub path** (basic: 5 levels, milestones at 3 and 5, costing 1, 1, 2, 1, 3 points).
 - **Upkeep.** The Home's base upkeep rises from the 7a draft's 4 a second to **10** (a draft; Jeremy, Dec 10, after 8 gave a floor of 1.6, too cheap); each level takes **8% of the base** (0.8 a second) off, so a Home with its own path maxed costs 6. The point: with the base at 4 a level saved nothing worth buying.
@@ -887,6 +887,43 @@ The Home's Hub path, its two wildflower variants and the Orchard, designed in a 
 
 **After the design:** a sim tuning pass (crawler ratios, the skill map's cost c, the food gate again with the Orchard and the Home's upkeep, a Shrine's worth, the catch-up check for range) and a personal playtest.
 
+### Built in 7g
+
+*Dec 10, branch `claude/crawlers-7g-build-36e838`.* The design above, built. Numbers in `Tuning` (THE HOME AND ITS WILDFLOWERS, and the Orchard's under WILD FLOWERS); the paths are data in `Hubs.Paths`. Jeremy's answers in the build (Dec 10):
+- **The Home's upkeep is 10**, as designed, although the balance goal keeps the base unlock's requirements (the first flagged conflict). The food gate waits for the tuning pass (the second).
+- **The three assumptions hold:** a crawler gets the best Shrine in reach, not the sum; the bonus raises all its wisdom, the base and Ponder's; a Shrine or a Wild Home counts as a Home for births.
+- **The variants copy the Home's numbers** but their upkeep and Berries: store 200, transfer 15, 1 link, radius 15, weight 1.
+- **Looks:** the Shrine is a four-pointed sparkle in a paler blue (`0x6CC4FF`), the Wild Home the Home's circle ringed by five round lobes, a berry cluster, in a deeper blue (`0x1F64E0`). Drafts.
+
+What was built:
+- **The Orchard.** `NodeKind.Orchard`, named "Orchard" everywhere: the code, the Codex, the Hub panel, the journal, the away note and the export's columns (`hub_level_orchard`, `grown_orchard`, `wild_now_orchard`). It bears 2 Berries and sends a blob every 2.8 s (`OrchardBerries`, `OrchardBlobSeconds`); its upkeep stays the code's 7 (the design says "unchanged (6)": the Nov 3 table's −7 is what was built). An older save loads `LumberGrove` as the Orchard, as a part, a Hub level or a discovery (`SaveJson`), and its old journal lines read the new name.
+- **The Home's path** (5 levels, 1, 1, 2, 1, 3 points). Each level takes 8% of the base off its drain (`HomeUpkeepCut`, a Hub upkeep share as the others are); levels 3 and 5 add a Berry each. With its path maxed a Home drains 6.
+- **The Shrine** (`NodeKind.Shrine`, 1 Berry, upkeep 8). Each economy step, the colony works out the parts within reach of any Shrine (`Garden.ShrineLit`: 3 links, 4 at its path's level 3). A crawler standing on one of them earns `Garden.ShrineBonus` more of its base wisdom and of Ponder's (50%, +10 points a path level). A walking crawler counts at the part it last stood on. In a catch-up that is the part it set off from, until it arrives. Its path is +10% wisdom a level and Homes −2.5% drain, with level 3 giving a link more of reach. The crawler card has a "Shrine in range: +50% wisdom" row in the Shrine's ink, and the Crawlers window's "+x/min" counts the bonus. The reach isn't drawn: the Moonflower's isn't either, so neither has a precedent to follow.
+- **The Wild Home** (`NodeKind.WildHome`, 5 Berries, upkeep 16 at every level). Its path gives +1 Berry a level and +1 more at level 3 (6, 7, 9), and takes 2.5% off basic Homes' drain a level.
+- **Family cuts.** The Shrine's and the Wild Home's paths each take 2.5% of the base off basic Homes a level (`HomeFamilyCut`). Shares add on the base, so with all three paths maxed a Home drains 10 × 0.45 = 4.5. The variants' own drain isn't cut.
+- **The wild pool.** A planted Home bud may grow wild at the planted chance while a wildflower slot is free, into a Shrine or a Wild Home, evenly. **Passive buds are never Homes** (a passive branch is a stem, generator, lab or grove), so the variants come only from planting: that answers "needs checking" above. `NodeSpec.IsHome` (a Home or either variant) is what births, the Home card, its skill-map button, the skill alert's Home and the export's `homes` read.
+- **Points:** 22 paths, **108 points** (`Hubs.TotalPoints`). A Hub that was complete before 7g has three paths to fill again, so it catches genes again.
+- **The panel's complete lines:** "−40% drain", "+3 Berries" (a Berry's plural is handled as the link's is).
+- **Save:** still version 9. The new kinds and their levels save by name.
+- **Tests:** `HomePathTests` covers:
+  - the Orchard and an older save's Lumber Grove;
+  - the Home's upkeep and path by level;
+  - every path maxed giving 4.5;
+  - 108 points and the complete lines;
+  - the Wild Home's Berries by level;
+  - the Shrine's spec, reach, bonus, path, no stacking, Ponder, and a dormant Hub;
+  - a planted Home bud growing into either variant, and births counting them;
+  - the save.
+
+  `ACatchUpEarnsAShrinesWisdomAsLivingThroughItDoes` has crawlers that never tire wander a line with a Shrine at one end, seeds 1-3, for 4 hours. The test holds the Shrine's gain, lived through, between 5% and 50%, and the catch-up within 5% of living through it. `HomeTests.APlantedHomeGrowsWildOnlyIntoItsOwnKinds` replaces "never grows wild", and `HubTests` counts 108.
+- **The food-gate fixtures** (Jeremy, Dec 10: "power the fixtures, flag the balance"). At upkeep 10, the small garden's three Homes drained more than its branch could carry, so no Berry ripened and every crawler starved. So `FoodGateTests.Small` now stands its last two Homes on side stems, each beside a generator. The catch-up tests check agreement, not balance.
+- **Left failing:**
+  - **`OneGroveFeedsOneCrawler`**, the balance item for the tuning pass: the one-grove garden's crawler starves once in 3 days away at upkeep 10.
+  - **The known case `ACatchUpAgreesWithLivingThroughItWithEveryJob` (`sink: False`)** has moved with the new fixture and upkeep: alive 18 / 19, starved 20 / 9, bred 26 / 16, fine against coarse. It was 9 / 12, 27 / 19 and 24 / 19.
+  - **Its sink case and the other catch-up tests pass on the new fixture:** with every job, alive 36 / 36, bred 24 / 24; carrying, alive 12 / 12; the Shaman's, executed 4 / 4.
+- **Seen on screen** (`--screenshot`, a throwaway profile): the sparkle and the cluster in the garden, the crawler card's Shrine row, and the Hub panel's Home, Shrine, Wild Home and Orchard rows. The Shrine's and the Orchard's next-level lines clip in their rows, as long lines do; the row's tooltip has them whole.
+- **Not built** (parked above): the Den, the Brood Home, a Shrine paying for eating, faster or cheaper Berries on the Home, a newborn health bonus.
+
 ### Open
 
 - **Breed's margin:** 1.25 (`Tuning.CrawlerBreedMargin`; Jeremy, Dec 5: kept over 1.5, which made colonies about a fifth smaller).
@@ -894,7 +931,7 @@ The Home's Hub path, its two wildflower variants and the Orchard, designed in a 
 - Save version: settled in 7f, optional fields on 9 (see Built in 7f).
 - **Food supply** (the main balance question): Berries come only from growth blobs landing on Homes and Lumber Groves (about 7 blobs a fruit). The sim must show a stable garden feeding its crawlers indefinitely, away time included, with the retuned lifespan.
 - **Performance:** decided in 7c (see Performance budget, Crawlers): they move and draw in Active and Ambient, and nothing runs while hidden (caught up on return). The CPU runs against the idle targets are still to do.
-- **The Home's Hub path and wildflower variants:** designed Dec 10 (see Decided in the 7g design); the sim tuning pass and the playtest remain.
+- **The Home's Hub path and wildflower variants:** designed and built Dec 10 (see Decided in the 7g design and Built in 7g); the sim tuning pass and the playtest remain.
 - Numbers to scale in the sim: the crawlers' lifespan (health drain against `eatRatio`), the research ratio (50 genes a fruit is small against costs in the hundreds of thousands), the power ratio, the Home's upkeep, dance power, the map's base cost c, Wisdom+ (+20%), Ponder's bonus, and Tend's growth per visit; and whether unlimited Homes make wisdom run away.
 - Tend Refresh: settled in 7e (Jeremy, Dec 10: the whole life clock, the Comet's active spell included). Whether a crawler can hold one forever is left to play: a tend lasts 7 s and Tend's weight is still the missing fruit.
 - Parked: the old achievements (Overpopulation, 15 crawlers: eating gives +10% health; Genocide, 100 deaths: +10% speed) wait for the achievements step after a go. **Later layer, not in the current design:** a crawler society with buildings, ownership, automatic pruning and consuming, and rebellions to quell; today's crawlers should leave room for it without building it.

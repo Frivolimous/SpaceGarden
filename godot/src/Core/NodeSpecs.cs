@@ -4,12 +4,13 @@ namespace SpaceGarden.Core;
 public enum NodeKind
 {
     Core, Stem, Leaf, Generator, Burr, Lab, Research, Grove, Watts,
-    Amplifier, Resistor, Tendril, BigStem, Pulsar, TwinStar, Ember, LumberGrove, SeedPod, WildLab, Lichen,
+    Amplifier, Resistor, Tendril, BigStem, Pulsar, TwinStar, Ember, Orchard, SeedPod, WildLab, Lichen,
     Buffer, CometBloom, Moonflower, NebulaBloom,
-    Berries, Glow, // more fruit: Berries (once wood, Dec 4; the Lumber Grove's and the Home's), and the wild flowers' glow
+    Berries, Glow, // more fruit: Berries (once wood, Dec 4; the Orchard's and the Home's), and the wild flowers' glow
     Seedling, // planted by hand, it blooms into its evolution's wild flower (step 5c)
     Hub, // planted by hand once bought, one at a time: catches genes for points of its own (see Hubs.cs)
     Home, // step 7a: a basic flower once the core track's Home Node is bought; it bears Berries, the crawlers' food
+    Shrine, WildHome, // the 7g design (Jeremy, Dec 10): the Home's wild kinds, after it so older saves keep their numbers
 }
 
 // The basic shapes, then the wild flowers' more complex ones, each radially symmetric (drawn from one atlas: see
@@ -20,6 +21,7 @@ public enum Shape
     Plus, Minus, Trefoil, Quatrefoil, Star5, Star10, Flame, Star8, Oval, Star6, Lobes6, Burst8, Gear, Rose, Swirl,
     Sprout, // the seedling's (step 5c)
     Wheel, // the Hub's
+    Sparkle, Cluster, // the Shrine's and the Wild Home's (7g)
 }
 
 // What blobs a flower sends: growth blobs (groves), gene blobs (labs), buff blobs (a Buffer, a glow fruit), or gene
@@ -68,6 +70,8 @@ public sealed record NodeSpec(NodeKind Kind)
     // Set on a wild flower (null on the basic kinds).
     public WildSpec? Wild { get; init; }
     public bool IsWild => Wild != null;
+    // A Home or one of its wild kinds (the Shrine, the Wild Home: 7g): each counts as a Home for crawlers being born.
+    public bool IsHome => Kind == NodeKind.Home || Wild?.Base == NodeKind.Home;
 
     // Power (DESIGN.md, Economy), as the original's powerMax, powerGen, powerWeight and powerClump: how much it holds;
     // what it makes (above 0) or costs (below 0) a second when full; how much emptier than it is it counts as when
@@ -103,8 +107,8 @@ public sealed record NodeSpec(NodeKind Kind)
     // core, generators, labs and groves, and their wild kinds, which take it from their base's spec). Others let it
     // pass untouched.
     public bool TakesBuffs { get; init; }
-    // A blob it sends is worth this many basic ones (a growth blob's BlobGrowth, a gene blob's BlobGenes): a Lumber
-    // Grove's 0.2 growth, a Wild Lab's 2 genes (Jeremy, Nov 3).
+    // A blob it sends is worth this many basic ones (a growth blob's BlobGrowth, a gene blob's BlobGenes): an
+    // Orchard's 0.2 growth, a Wild Lab's 2 genes (Jeremy, Nov 3).
     public float BlobValue { get; init; } = 1;
     // How many times a step it sends power, a share of its clump each, picking where afresh each time (a Tendril's 2:
     // a steadier flow).
@@ -237,7 +241,7 @@ public static class NodeSpecs
                 PowerStore = NodeBase.FruitStore, FlowerBonus = 0.1f,
             },
             // Berries (DESIGN.md, Crawlers: the old wood, Dec 4), the crawlers' food: the old game's food fruit, an orange
-            // pentagon. They keep wood's tenth to their flower's main effect (a Lumber Grove's growth; a Home has none).
+            // pentagon. They keep wood's tenth to their flower's main effect (an Orchard's growth; a Home has none).
             [NodeKind.Berries] = new(NodeKind.Berries)
             {
                 Name = "Berry", Description = NodeBase.FruitText,
@@ -246,14 +250,15 @@ public static class NodeSpecs
             },
             // The Home (DESIGN.md, Crawlers > Homes; the old game's home, data/NodeData.ts): a blue circle with 1 link and
             // 3 Berries, planted from a bud button like a grove or lab once the core track's Home Node is bought. No cap
-            // of its own, only the node budget, and it never grows wild (its wildflowers are to design). Upkeep, a draft:
-            // the old home drained as the old grove did (NodeBase.powerDrain, the "6 a second"), so here the grove's.
+            // of its own, only the node budget. Since the 7g design (Dec 10) a planted Home bud may grow wild, into a Shrine
+            // or a Wild Home (see WildFlowers), and it has a Hub path. Upkeep: Tuning.HomeUpkeep, 10 (Jeremy, Dec 10; the
+            // 7a draft was the grove's 4), which its Hub path brings down.
             [NodeKind.Home] = new(NodeKind.Home)
             {
                 Name = "Home", Description = "Where crawlers live: one is born as it grows, while crawlers are fewer than Homes. Grows Berries, the food that crawlers eat.\nFruit: 3 Berries, that feed crawlers.",
                 Radius = 15, Mass = 2, Force = 1.5f, MaxLinks = 1, Shape = Shape.Circle, Rgb = 0x0093FC,
                 Fruit = NodeKind.Berries, MaxFruits = 3, PowerToFruitPerSecond = NodeBase.PowerToFruit,
-                PowerStore = NodeBase.PowerStore, PowerPerSecond = NodeBase.PowerDrain,
+                PowerStore = NodeBase.PowerStore, PowerPerSecond = -Tuning.HomeUpkeep,
                 PowerTransferPerSecond = NodeBase.PowerTransferSub,
             },
         };

@@ -118,9 +118,9 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
   starts: `PassiveWildChance` (5%) or `PlantedWildChance` (4%) per free slot. If it grows wild it forms as one of the
   kinds that can stand in for its basic kind (and, for a passive bud, the white passive-only kinds) and takes a wild
   slot; a stem or generator kind takes its base's slot too (a Tendril a stem's, a Pulsar a generator's), but the
-  Amplifier and the Resistor don't. Pruning frees the slots. Fifteen kinds, each with its own shape: Amplifier,
-  Resistor, Tendril, Big Stem, Pulsar, Twin Star, Ember, Lumber Grove, Seed Pod, Wild Lab, Lichen, Buffer, Comet
-  Bloom, Moonflower, Nebula Bloom. Every kind can grow from the first slot (since Nov 3; Big Stem, Pulsar and Twin
+  Amplifier and the Resistor don't. Pruning frees the slots. Seventeen kinds, each with its own shape: Amplifier,
+  Resistor, Tendril, Big Stem, Pulsar, Twin Star, Ember, Orchard, Seed Pod, Wild Lab, Lichen, Buffer, Comet
+  Bloom, Moonflower, Nebula Bloom, and (7g) the Home's Shrine and Wild Home, from a planted Home bud. Every kind can grow from the first slot (since Nov 3; Big Stem, Pulsar and Twin
   Star used to wait for their evolutions); a passive bud that grows wild leans two to one to its base's own kinds. An Amplifier doubles half the blobs passing it; blobs never step onto a Resistor. An
   Ember fades from twice a generator to nothing over 3 days and a Comet Bloom withers after one: the only parts the
   garden ever loses on its own, drifting off like a prune; the journal and the away note say so. Their fruit

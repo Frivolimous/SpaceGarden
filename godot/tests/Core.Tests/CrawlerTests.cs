@@ -181,13 +181,13 @@ public class CrawlerTests
     public void CrawlersEatBerriesOnAnyPartNotOnlyHomes()
     {
         var (garden, a, b, c) = Line();
-        var lumber = garden.GrowWild(NodeKind.LumberGrove, c)!;
-        lumber.Power = lumber.Store;
-        for (int i = 0; i < 2; i++) Add(garden, lumber, NodeKind.Berries).Power = 100;
+        var orchard = garden.GrowWild(NodeKind.Orchard, c)!;
+        orchard.Power = orchard.Store;
+        for (int i = 0; i < 2; i++) Add(garden, orchard, NodeKind.Berries).Power = 100;
         var crawler = garden.Colony.Spawn(a, health: 0.45); // (one Berry takes it past full: it stops there)
         Run(garden, 15);
         Assert.Equal(1, garden.Colony.Eaten);
-        Assert.Single(lumber.Fruits);
+        Assert.Single(orchard.Fruits);
     }
 
     // Eat (Jeremy, Dec 10): at the part it reached it eats on, Berry after Berry, until it is past full health or no

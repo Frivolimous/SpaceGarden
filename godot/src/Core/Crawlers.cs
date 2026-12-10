@@ -943,9 +943,23 @@ public sealed class Colony
     // total. Saved. Earned step by step in Update, so a catch-up counts it as living through it would.
     public double Wisdom, WisdomEarned;
 
-    // Wisdom a minute now (the Crawlers window's "+x/min").
-    public double WisdomPerMinute => Crawlers.Sum(c => BaseWisdomPerMinute
-        + (Pondering(c) ? PonderWisdomPerMinute : 0));
+    // Wisdom a minute now (the Crawlers window's "+x/min"), a Shrine's bonus included.
+    public double WisdomPerMinute
+    {
+        get
+        {
+            var lit = garden.ShrineLit();
+            return Crawlers.Sum(c => (BaseWisdomPerMinute + (Pondering(c) ? PonderWisdomPerMinute : 0)) * WisdomScale(c, lit));
+        }
+    }
+
+    // A Shrine (7g): a crawler on a part within its reach earns ShrineBonus more of all its wisdom. Lit is the parts in
+    // a Shrine's reach (Garden.ShrineLit), worked out once a step.
+    double WisdomScale(Crawler c, HashSet<PlantNode>? lit) => lit != null && lit.Contains(c.At) ? 1 + garden.ShrineBonus : 1;
+    HashSet<PlantNode>? shrineLit;
+
+    // Whether a crawler stands in a Shrine's reach now (its card's line).
+    public bool InShrineReach(Crawler c) => garden.ShrineLit()?.Contains(c.At) == true;
 
     static bool Pondering(Crawler c) => c.Command == CommandKind.Ponder;
 
@@ -1198,7 +1212,7 @@ public sealed class Colony
     // replaced the old rule, a Home's new fruit). A dead one is not replaced otherwise.
     internal void HomeBuilt(PlantNode home)
     {
-        if (Crawlers.Count < garden.Nodes.Count(n => n.Spec.Kind == NodeKind.Home)) Spawn(home);
+        if (Crawlers.Count < garden.Nodes.Count(n => n.Spec.IsHome)) Spawn(home); // (a Shrine and a Wild Home count: 7g)
     }
 
     public void Kill(Crawler crawler, DeathCause cause)
@@ -1235,6 +1249,7 @@ public sealed class Colony
     public void Update(double seconds)
     {
         Time += seconds;
+        shrineLit = garden.ShrineLit();
         for (int i = 0; i < Crawlers.Count; i++)
         {
             var c = Crawlers[i];
@@ -1254,7 +1269,7 @@ public sealed class Colony
                     Bred++;
                 }
             }
-            Earn(BaseWisdomPerMinute * seconds / 60);
+            Earn(BaseWisdomPerMinute * WisdomScale(c, shrineLit) * seconds / 60);
             c.Health -= DrainPerSecond * LongevityScale * c.Type.DrainScale * seconds;
             c.Blessed = Math.Max(0, c.Blessed - seconds);
             Advance(c, seconds);
@@ -1412,7 +1427,7 @@ public sealed class Colony
         }
         // Pondering: wisdom for the time it stands thinking (exact within a step, so a catch-up agrees).
         if (c.Command == CommandKind.Ponder && phase.Kind == PhaseKind.Stand)
-            Earn(PonderWisdomPerMinute * Math.Min(dt, phase.Left) / 60);
+            Earn(PonderWisdomPerMinute * WisdomScale(c, shrineLit) * Math.Min(dt, phase.Left) / 60);
         // Dancing on the core: power for the time it dances (the same).
         if (c.Command == CommandKind.Dance && phase.Kind == PhaseKind.Stand) DanceCommand.Give(this, Math.Min(dt, phase.Left));
         if (dt < phase.Left)
@@ -1490,7 +1505,7 @@ public sealed class Colony
     public static bool Ripe(PlantNode fruit, NodeKind kind) =>
         fruit.Spec.Kind == kind && fruit.Fill > (float)Tuning.CrawlerRipeFill && fruit.ClaimedBy == null && !fruit.Removed;
 
-    // A part bearing Berries (a Home, a Lumber Grove), and one with a ripe Berry now.
+    // A part bearing Berries (a Home or its wild kinds, an Orchard), and one with a ripe Berry now.
     public static bool BearsFood(PlantNode node) => node.Spec.Fruit == NodeKind.Berries;
     public static bool HasFood(PlantNode node) => BearsFood(node) && node.Fruits.Any(Ripe);
 

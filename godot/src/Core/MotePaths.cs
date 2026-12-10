@@ -11,7 +11,7 @@ public readonly record struct MoteFlow(double Made, double Used, double Amplifie
 }
 
 // What the Mote paths card shows (DESIGN.md, Information display): genes and growth in their own units (genes; basic
-// growth motes, a Lumber Grove's worth less), buffs in motes. Each sender's mote walked as odds (as GardenStats' gene
+// growth motes, an Orchard's worth less), buffs in motes. Each sender's mote walked as odds (as GardenStats' gene
 // rate is), so it's an estimate of the garden as it stands now. (A Comet Bloom's mixed burst is left out, as in the
 // gene rate; while one is active, the others' motes carry its extra value.)
 public sealed record MotePaths(MoteFlow Genes, MoteFlow Growth, MoteFlow Buffs)

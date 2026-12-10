@@ -4,8 +4,8 @@ namespace SpaceGarden.Core;
 // or buffs), how fast it sends power on, its upkeep (a negative share: less), its fruit slots or links (whole ones), or
 // an Amplifier's chance to double a blob.
 // (Jeremy, Nov 3: BuffStrength, every buff's bonus; Active, a Comet Bloom's active seconds; Moonlit, the Moonflower's
-// bonus to wild flowers near it.)
-public enum HubAxis { Gen, Blobs, Transfer, Upkeep, Fruits, Links, Chance, BuffStrength, Active, Moonlit }
+// bonus to wild flowers near it. 7g: Wisdom, the Shrine's bonus to crawlers near it.)
+public enum HubAxis { Gen, Blobs, Transfer, Upkeep, Fruits, Links, Chance, BuffStrength, Active, Moonlit, Wisdom }
 
 // One thing every level of a path gives: Share more of an axis on a kind (the path's own, or its family's).
 public sealed record HubEffect(NodeKind Kind, HubAxis Axis, float Share);
@@ -51,7 +51,7 @@ public sealed record HubPath(NodeKind Kind, int[] Costs, string PerLevel, HubEff
             var total = System.Text.RegularExpressions.Regex.Replace(part, @"\d+(\.\d+)?",
                 m => (double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture) * MaxLevel)
                     .ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
-            return total.EndsWith(" link") ? total + "s" : total;
+            return total.EndsWith(" link") ? total + "s" : total.EndsWith(" Berry") ? total[..^1] + "ies" : total;
         }).ToList();
         lines.AddRange(Milestones.Select(m => m.Text));
         return lines;
@@ -60,7 +60,7 @@ public sealed record HubPath(NodeKind Kind, int[] Costs, string PerLevel, HubEff
 
 // The Hub's paths (DESIGN.md, The Hub; Jeremy's step 5 addendum, every number a placeholder): one for every main kind
 // the garden can grow, the basic ones, the wild flowers in the table's order, then the Hub's own. Basic kinds have 5
-// levels (milestones at 3 and 5), the wild flowers and the Hub 3 (a milestone at 3), 96 points in all: the Hub is meant
+// levels (milestones at 3 and 5), the wild flowers and the Hub 3 (a milestone at 3), 108 points in all (7g; 92 before the Home's three): the Hub is meant
 // to be finished. A wild flower's levels also boost its family: a stem, generator, grove or lab kind its base, the
 // Amplifier, Resistor and passive-only kinds the core's power.
 public static class Hubs
@@ -106,6 +106,11 @@ public static class Hubs
             Path(lab, Basic, "+20% genes and drain", [new(lab, HubAxis.Blobs, 0.2f), new(lab, HubAxis.Upkeep, 0.2f)],
                 new HubMilestone(3, $"Faded motes give the core {Tuning.HubFadedGenes3:0%}"),
                 new HubMilestone(5, $"Faded motes give the core {Tuning.HubFadedGenes5:0%}")),
+            // The Home's (the 7g design, Jeremy, Dec 10): its drain down a share of its base a level, and a Berry at
+            // each milestone (3, 4, 5). No growth, and nothing of the skill map's crawler stats.
+            Path(NodeKind.Home, Basic, $"−{Tuning.HomeUpkeepCut * 100:0.#}% drain", [new(NodeKind.Home, HubAxis.Upkeep, -Tuning.HomeUpkeepCut)],
+                new HubMilestone(3, "+1 Berry") { Fruits = 1 },
+                new HubMilestone(5, "+1 Berry") { Fruits = 1 }),
 
             Path(NodeKind.Amplifier, Short, "+10% chance to double a mote's value; core +20% power gen",
                 CorePower(NodeKind.Amplifier, HubAxis.Chance, 0.1f),
@@ -127,8 +132,8 @@ public static class Hubs
             Path(NodeKind.Ember, Short, "+30% power gen; generators +10% power gen",
                 Own(NodeKind.Ember, HubAxis.Gen, 0.3f, generator, HubAxis.Gen, 0.1f),
                 new HubMilestone(3, "Burns 50% longer (fades over 1.5 days)") { Life = 1.5f }),
-            Path(NodeKind.LumberGrove, Short, "+30% growth; groves +10% growth",
-                Own(NodeKind.LumberGrove, HubAxis.Blobs, 0.3f, grove, HubAxis.Blobs, 0.1f),
+            Path(NodeKind.Orchard, Short, "+30% growth; groves +10% growth",
+                Own(NodeKind.Orchard, HubAxis.Blobs, 0.3f, grove, HubAxis.Blobs, 0.1f),
                 new HubMilestone(3, "Drain −50%") { Upkeep = 0.5f }),
             Path(NodeKind.SeedPod, Short, "+30% growth; groves +10% growth",
                 Own(NodeKind.SeedPod, HubAxis.Blobs, 0.3f, grove, HubAxis.Blobs, 0.1f),
@@ -149,6 +154,14 @@ public static class Hubs
                 CorePower(NodeKind.Moonflower, HubAxis.Moonlit, 0.05f),
                 new HubMilestone(3, $"Range from {Tuning.MoonflowerReach} links to {Tuning.HubMoonflowerReach}")),
             // (No Nebula Bloom path: it's retired, Nov 3. Levels bought on it before stay in the save, unused.)
+            // The Home's wild kinds (7g): their family is the basic Home, whose drain each level brings down a little
+            // more (the variants' own drain stays).
+            Path(NodeKind.Shrine, Short, $"+{Tuning.HubShrineBonus * 100:0}% wisdom near it; Homes −{Tuning.HomeFamilyCut * 100:0.#}% drain",
+                Own(NodeKind.Shrine, HubAxis.Wisdom, Tuning.HubShrineBonus, NodeKind.Home, HubAxis.Upkeep, -Tuning.HomeFamilyCut),
+                new HubMilestone(3, $"Reach from {Tuning.ShrineReach} links to {Tuning.HubShrineReach}")),
+            Path(NodeKind.WildHome, Short, $"+1 Berry; Homes −{Tuning.HomeFamilyCut * 100:0.#}% drain",
+                Own(NodeKind.WildHome, HubAxis.Fruits, 1, NodeKind.Home, HubAxis.Upkeep, -Tuning.HomeFamilyCut),
+                new HubMilestone(3, "+1 Berry") { Fruits = 1 }),
 
             // The Hub's own (Jeremy, Oct 31): 3 links to start, +1 a level up to 6.
             Path(NodeKind.Hub, Short, "+1 link", [new(NodeKind.Hub, HubAxis.Links, 1)],
