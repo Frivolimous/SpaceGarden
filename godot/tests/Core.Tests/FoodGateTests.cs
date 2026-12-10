@@ -1028,6 +1028,8 @@ public class FoodGateTests
             foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
             g.Grow(Hour);
             double sent0 = g.GenesSent;
+            int tended0 = g.Colony.Tended;
+            double missing = 0;
             double genes0 = g.Genes + g.HubGenes, carried0 = g.Colony.GenesCarried, net = 0, fill = 0, made = 0, upkeep = 0, danced0 = g.Colony.DancePower, free = 0;
             int samples = 0;
             var time = new Dictionary<CommandKind, int>();
@@ -1044,6 +1046,7 @@ public class FoodGateTests
                     }
                 else g.Grow(60);
                 foreach (var cr in g.Colony.Crawlers) time[cr.Command] = time.GetValueOrDefault(cr.Command) + 1;
+                missing += TendCommand.Missing(g) ?? 0;
                 made += g.Nodes.Sum(n => Garden.ProductionPerSecond(n)) * 60;
                 upkeep += g.Nodes.Sum(n => Garden.UpkeepPerSecond(n)) * 60;
                 net += g.Nodes.Sum(n => Garden.ProductionPerSecond(n) - Garden.UpkeepPerSecond(n)) * 60;
@@ -1053,7 +1056,7 @@ public class FoodGateTests
             return (c.Seed, c.Case, c.Rep, Sent: (g.GenesSent - sent0) / hours, Genes: (g.Genes + g.HubGenes - genes0) / hours, Carried: (g.Colony.GenesCarried - carried0) / hours,
                 Labs: Count(g, NodeKind.Lab), Gens: Count(g, NodeKind.Generator), Working: working0, Net: net / hours, LabFill: fill / samples,
                 Alive: g.Colony.Crawlers.Count, HubComplete: g.HubComplete, Levels: g.HubLevelsBought,
-                Diag: $"produced {(g.GenesSent - sent0) / hours:0} genes/h, made {made / hours:0}/h, upkeep {upkeep / hours:0}/h, danced {(g.Colony.DancePower - danced0 + free) / hours:0}/h, parts at the end {g.Nodes.Count(n => !n.Spec.IsFruit)}, fruit {g.Nodes.Count(n => n.Spec.IsFruit)}, time: "
+                Diag: $"produced {(g.GenesSent - sent0) / hours:0} genes/h, tends {(g.Colony.Tended - tended0) / hours:0}/h ({tended0} in the warm-up), fruit missing {missing / samples:0%}, made {made / hours:0}/h, upkeep {upkeep / hours:0}/h, danced {(g.Colony.DancePower - danced0 + free) / hours:0}/h, parts at the end {g.Nodes.Count(n => !n.Spec.IsFruit)}, fruit {g.Nodes.Count(n => n.Spec.IsFruit)}, time: "
                     + string.Join(" ", time.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value / (double)Math.Max(1, time.Values.Sum()):0%}")));
         }).ToArray();
         var text = new StringBuilder($"Hub maxed, {hours} h, {crawlers} crawlers (no drain). Genes/h (core + Hub); change against base, a node's or a crawler's\n");
