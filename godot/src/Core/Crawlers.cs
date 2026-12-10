@@ -532,7 +532,7 @@ sealed class DanceCommand : Command
     internal static void Give(Colony colony, double seconds)
     {
         var garden = colony.Garden;
-        double power = Garden.FullProductionPerSecond(garden.Core) * Tuning.CrawlerDanceGenShare * seconds;
+        double power = Garden.FullProductionPerSecond(garden.Core) * colony.DanceShare * seconds;
         var parts = garden.Nodes.Where(n => !n.Spec.IsFruit
             && (!colony.DanceToStems || n.Spec.Kind is NodeKind.Core or NodeKind.Stem or NodeKind.BigStem or NodeKind.Tendril)).ToList();
         foreach (var n in parts) n.Power += (float)(power / parts.Count);
@@ -653,6 +653,8 @@ public sealed class Colony
     // Whether a dance's power goes only to the core and the stems (the Big Stems and Tendrils too), not every part: a
     // tuning aid's (FoodGateTests.NodeWorthAid, DANCESPLIT=stems; Jeremy, Dec 9).
     public bool DanceToStems;
+    // A dance's share of the core's gen a second (Tuning.CrawlerDanceGenShare; the node aid tries 0, a control).
+    public double DanceShare = Tuning.CrawlerDanceGenShare;
 
     // ==== FOOD SUPPLY (Breed, 7d) ==== \\
     // The growth blobs that reached a Berry-bearer powered enough to ripen fruit (its first on the blob's walk, full or

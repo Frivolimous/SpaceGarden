@@ -1546,6 +1546,7 @@ public sealed class Garden
         var route = RouteIfShown();
         var catcher = Walk(lab, genes: true, ref counts, route, null, hops);
         float genes = Tuning.BlobGenes * BlobValue(lab) * Amplified;
+        GenesSent += Tuning.BlobGenes * BlobValue(lab);
         if (catcher == Core) Deliver(genes);
         else if (catcher != null) CatchAtHub(genes);
         else if (FadedGenes > 0) Deliver(genes * FadedGenes); // (the lab's Hub milestones)
@@ -2094,6 +2095,9 @@ public sealed class Garden
     public double HubPool;
     public int HubPoints, HubPointsEarned;
     public double HubGenes;
+    // Genes the labs have sent out, their blobs' value as they leave (before any Amplifier, or the loss of one that
+    // fades): what they produced, not what arrived. Not saved: a tuning aid's (FoodGateTests.NodeWorthAid; Jeremy, Dec 10).
+    public double GenesSent;
     // The levels bought on each kind's path.
     public readonly Dictionary<NodeKind, int> HubLevels = new();
 

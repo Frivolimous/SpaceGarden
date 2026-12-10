@@ -1019,23 +1019,42 @@ public class FoodGateTests
                 var home = g.GrowBranch(parent, NodeKind.Home) ?? throw new InvalidOperationException("no room for a Home");
                 home.Power = home.Store;
                 while (g.Colony.Crawlers.Count < crawlers) g.Colony.Spawn(home);
-                if (c.Case != "home") g.Colony.Learn(Enum.Parse<CommandKind>(c.Case));
+                // (Controls, Dec 10: "Dance0", dancers giving nothing; "free", no job but the power of every crawler dancing
+                // all the time, a quarter of the core's gen a second each, split evenly over every part.)
+                if (c.Case == "Dance0") g.Colony.DanceShare = 0;
+                if (c.Case is not ("home" or "free")) g.Colony.Learn(c.Case == "Dance0" ? CommandKind.Dance : Enum.Parse<CommandKind>(c.Case));
                 g.Colony.DanceToStems = Environment.GetEnvironmentVariable("DANCESPLIT") == "stems";
             }
             foreach (var n in g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab && n.Power == 0)) n.Power = n.Store / 2;
             g.Grow(Hour);
-            double genes0 = g.Genes + g.HubGenes, carried0 = g.Colony.GenesCarried, net = 0, fill = 0;
+            double sent0 = g.GenesSent;
+            double genes0 = g.Genes + g.HubGenes, carried0 = g.Colony.GenesCarried, net = 0, fill = 0, made = 0, upkeep = 0, danced0 = g.Colony.DancePower, free = 0;
             int samples = 0;
+            var time = new Dictionary<CommandKind, int>();
             for (double t = 0; t < hours * Hour; t += 60)
             {
-                g.Grow(60);
+                if (c.Case == "free")
+                    for (int s = 0; s < 60; s++)
+                    {
+                        g.Grow(1);
+                        var parts = g.Nodes.Where(n => !n.Spec.IsFruit).ToList();
+                        double power = Garden.FullProductionPerSecond(g.Core) * Tuning.CrawlerDanceGenShare * crawlers;
+                        foreach (var n in parts) n.Power += (float)(power / parts.Count);
+                        free += power;
+                    }
+                else g.Grow(60);
+                foreach (var cr in g.Colony.Crawlers) time[cr.Command] = time.GetValueOrDefault(cr.Command) + 1;
+                made += g.Nodes.Sum(n => Garden.ProductionPerSecond(n)) * 60;
+                upkeep += g.Nodes.Sum(n => Garden.UpkeepPerSecond(n)) * 60;
                 net += g.Nodes.Sum(n => Garden.ProductionPerSecond(n) - Garden.UpkeepPerSecond(n)) * 60;
                 fill += g.Nodes.Where(n => n.Spec.Kind == NodeKind.Lab).Select(n => Math.Min(1.3, n.Fill)).DefaultIfEmpty(0).Average();
                 samples++;
             }
-            return (c.Seed, c.Case, c.Rep, Genes: (g.Genes + g.HubGenes - genes0) / hours, Carried: (g.Colony.GenesCarried - carried0) / hours,
+            return (c.Seed, c.Case, c.Rep, Sent: (g.GenesSent - sent0) / hours, Genes: (g.Genes + g.HubGenes - genes0) / hours, Carried: (g.Colony.GenesCarried - carried0) / hours,
                 Labs: Count(g, NodeKind.Lab), Gens: Count(g, NodeKind.Generator), Working: working0, Net: net / hours, LabFill: fill / samples,
-                Alive: g.Colony.Crawlers.Count, HubComplete: g.HubComplete, Levels: g.HubLevelsBought);
+                Alive: g.Colony.Crawlers.Count, HubComplete: g.HubComplete, Levels: g.HubLevelsBought,
+                Diag: $"produced {(g.GenesSent - sent0) / hours:0} genes/h, made {made / hours:0}/h, upkeep {upkeep / hours:0}/h, danced {(g.Colony.DancePower - danced0 + free) / hours:0}/h, parts at the end {g.Nodes.Count(n => !n.Spec.IsFruit)}, fruit {g.Nodes.Count(n => n.Spec.IsFruit)}, time: "
+                    + string.Join(" ", time.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value / (double)Math.Max(1, time.Values.Sum()):0%}")));
         }).ToArray();
         var text = new StringBuilder($"Hub maxed, {hours} h, {crawlers} crawlers (no drain). Genes/h (core + Hub); change against base, a node's or a crawler's\n");
         foreach (int seed in seeds)
@@ -1050,8 +1069,27 @@ public class FoodGateTests
                 string worth = job ? $"a crawler {(r.Genes - home.Genes) / crawlers:+0;-0} genes/h ({(r.Genes - home.Genes) / crawlers / (b.Genes / b.Working):0.00} of an average part)"
                     : r.Case == "home" ? "" : $"a node worth {(b.Genes - r.Genes) / (r.Case.EndsWith("s") ? 3 : 1):0} genes/h";
                 text.AppendLine($"   {r.Case}: {r.Genes:0} ({r.Genes - b.Genes:+0;-0}) {worth} | carried {r.Carried:0}, net power {r.Net:0}/h, lab fill {r.LabFill:0%}, alive {r.Alive}");
+                if (!r.Case.StartsWith("lab") && !r.Case.StartsWith("generator")) text.AppendLine($"      {r.Diag}");
             }
         }
+        // A crawler's worth by the genes the labs produced (sent), not those that reached the core or Hub (Jeremy, Dec 10).
+        text.AppendLine("By genes produced: a crawler's worth in average parts (job − no-job Home of the same dice), each run, and the mean");
+        var byJob = new Dictionary<string, List<double>>();
+        foreach (int seed in seeds)
+        {
+            var b = results.First(r => r.Seed == seed && r.Case == "base" && r.Rep == 0);
+            double part = b.Sent / b.Working;
+            text.AppendLine($"   seed {seed}: base produced {b.Sent:0} genes/h ({part:0} a part), arrived {b.Genes:0}");
+            foreach (var job in jobs)
+            {
+                var worths = Enumerable.Range(0, repeats).Select(rep =>
+                    (results.First(r => r.Seed == seed && r.Case == job && r.Rep == rep).Sent
+                        - results.First(r => r.Seed == seed && r.Case == "home" && r.Rep == rep).Sent) / crawlers / part).ToList();
+                (byJob.TryGetValue(job, out var list) ? list : byJob[job] = new()).AddRange(worths);
+                text.AppendLine($"   seed {seed} {job}: {string.Join(" ", worths.Select(w => w.ToString("+0.00;-0.00")))} | mean {worths.Average():+0.00;-0.00}");
+            }
+        }
+        foreach (var (job, worths) in byJob) text.AppendLine($"   {job} by genes produced, every seed and dice: mean {worths.Average():+0.00;-0.00}");
         if (repeats > 1)
         {
             text.AppendLine($"Over {repeats} dice: a crawler's worth in average parts, each run (job − no-job Home of the same dice), and the mean");
