@@ -2445,7 +2445,10 @@ public sealed class Garden
         return new Snapshot(Tracking.Age, Genes, GeneBalance, HubGenes, HubPoints, Nodes.Count, Nodes.Count(n => !n.Spec.IsFruit),
             Grown(NodeKind.Stem), StemCap, Grown(NodeKind.Generator), Capacity.Generators, labs.Count,
             Nodes.Count(n => n.Spec.Sends == BlobKind.Growth && !n.Spec.IsFruit), Core.Links, Capacity.CoreLinks, WildCount,
-            Capacity.WildFlowers, labs.Count == 0 ? 0 : labs.Average(n => n.Fill), StoredPower(), gen, drain);
+            Capacity.WildFlowers, labs.Count == 0 ? 0 : labs.Average(n => n.Fill), StoredPower(), gen, drain,
+            // (The crawlers, step 7f.)
+            Nodes.Count(n => n.Spec.Kind == NodeKind.Home), Colony.Crawlers.Count, Colony.Born, Colony.Died, Colony.Eaten,
+            Colony.GenesCarried, Colony.PowerCarried, Colony.Wisdom, Colony.WisdomEarned, Colony.Skills.Bought);
     }
 
     // The shaping tools come from the garden's size (DESIGN.md, Upgrade tracks): raises their caps to what its size
@@ -2964,7 +2967,7 @@ public sealed class Garden
         Colony.Crawlers.Count > 0 ? Colony.ToSave() : null, Colony.Learned.Count > 0 ? Colony.Learned.ToList() : null,
         Colony.WisdomEarned > 0 ? Colony.Wisdom : null, Colony.WisdomEarned > 0 ? Colony.WisdomEarned : null,
         Colony.FoodBlobs > 0 || Colony.Hungry ? Colony.FoodToSave() : null,
-        Colony.Skills.Bought > 0 ? Colony.Skills.Order.ToList() : null);
+        Colony.Skills.Bought > 0 ? Colony.Skills.Order.ToList() : null, Colony.TotalsToSave());
 
     // Parts are saved in the order they grew, so a parent always comes before its children.
     public static Garden FromSave(GardenSave save, int? seed = null)
@@ -3039,8 +3042,13 @@ public sealed class Garden
         garden.Colony.WisdomEarned = save.WisdomEarned ?? 0;
         foreach (var skill in save.Skills ?? []) garden.Colony.Grant(skill); // (in the order bought, with their effects; 7d)
         if (save.Food != null) garden.Colony.LoadFood(save.Food);
+        if (save.CrawlerTotals != null) garden.Colony.LoadTotals(save.CrawlerTotals);
         foreach (var c in save.Crawlers ?? [])
             garden.Colony.Load(c, byId.TryGetValue(c.Node, out var at) && !at.Spec.IsFruit ? at : garden.Core);
+        // A save from before step 7f found no crawler type: those it holds count as found as it loads (no journal moment:
+        // the "First ... born" moments are for births).
+        if (save.Tracking?.CrawlersFound == null)
+            foreach (var c in garden.Colony.Crawlers) garden.Tracking.CrawlersFound.TryAdd(c.Type.Kind, garden.Tracking.Age);
         garden.loading = false;
         if (garden.HubPlanted) garden.UpdateBoosts(); // its levels work: they needed the Hub in the garden
         garden.SettleLooks();
@@ -3153,17 +3161,21 @@ public sealed record NodeSave(int Id, NodeKind Kind, int ParentId, float X, floa
 // (WildUnlocked and WildCaps since step 5d: the Evolution kinds unlocked, and any per-kind caps; see Garden.WildUnlocked.
 // Evolutions since 5c: those chosen, in order; see Garden.Evolved. Hub since the Hub's step: its pool, points and
 // levels. Tutorial since Nov 3: the opening tutorial's step, null when there's none. Crawlers since step 7b, an
-// optional field on version 9 for now (7f settles the version): null when there are none. Jobs since step 7d, the
+// optional field on version 9: null when there are none. Jobs since step 7d, the
 // jobs the colony learned (see Colony.Learn), also optional on 9: null when none. Wisdom and WisdomEarned since 7d
 // (jobs), the colony's wisdom balance and lifetime total, optional on 9: null before any is earned; Food, Breed's food
 // record (Colony.FoodToSave), also optional: null with no food blob in the last hour and no hunger. Skills since 7d (the
-// skill map), the nodes the colony bought in order (the hub left out), optional on 9: null when none.)
+// skill map), the nodes the colony bought in order (the hub left out), optional on 9: null when none. CrawlerTotals
+// since 7f, the colony's lifetime totals (Colony.TotalsToSave), optional: null before any crawler was born or died.
+// Step 7f settled the version: every crawler field stays optional on 9, so older saves load as they are, and a
+// bump to 10 would set them all aside, SaveFile.Version being exact.)
 public sealed record GardenSave(Layout Layout, double EconomyClock, Capacity Capacity, List<NodeSave> Nodes,
     double Genes = 0, List<ShapingSave>? Shaping = null, TrackingSave? Tracking = null, double GeneBalance = 0,
     ResearchSave? Research = null, List<NodeKind>? WildUnlocked = null, Dictionary<NodeKind, int>? WildCaps = null,
     List<EvolutionSave>? Evolutions = null, HubSave? Hub = null, TutorialStep? Tutorial = null,
     ChecklistSave? Checklist = null, List<CrawlerSave>? Crawlers = null, List<CommandKind>? Jobs = null,
-    double? Wisdom = null, double? WisdomEarned = null, FoodSave? Food = null, List<Skill>? Skills = null);
+    double? Wisdom = null, double? WisdomEarned = null, FoodSave? Food = null, List<Skill>? Skills = null,
+    ColonyTotalsSave? CrawlerTotals = null);
 
 // The tutorial's checklists (Dec 1): the items ticked (in order), the player's acts, the popups waiting, and whether Next
 // steps is minimized.

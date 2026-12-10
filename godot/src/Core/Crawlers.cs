@@ -43,6 +43,9 @@ public sealed record CrawlerType(CrawlerKind Kind)
     public bool LearnsJobs { get; init; } = true;
     // Jobs it never learns (the Elite's Breed, 7e).
     public CommandKind[] NeverLearns { get; init; } = [];
+    // Its name in running text ("a crawler", "the Shaman"), and its Codex entry's words (step 7f).
+    public string Name => Kind == CrawlerKind.Crawler ? "crawler" : Kind.ToString();
+    public string Description { get; init; } = "";
 }
 
 public static class CrawlerTypes
@@ -54,6 +57,8 @@ public static class CrawlerTypes
     {
         Commands = [CommandKind.Wander, CommandKind.Idle, CommandKind.Eat, CommandKind.Frustrated, CommandKind.Starving],
         Preferences = [CommandKind.Wander],
+        Description = "Born at a Home. Eats Berries, and earns wisdom for the skill map while it lives. Works the jobs "
+            + "the colony has learned, and loves one of them. Dies if it can't find food.",
     };
 
     // The Elite (7e; the old 'chieftain', a stat variant): 1.5 health, 0.75 of the drain, 1.5 the speed, one at most
@@ -63,6 +68,8 @@ public static class CrawlerTypes
         Kind = CrawlerKind.Elite,
         Health = Tuning.EliteTypeHealth, DrainScale = Tuning.EliteTypeDrain, Speed = Tuning.CrawlerSpeed * Tuning.EliteTypeSpeed,
         MaxCount = 1, NeverLearns = [CommandKind.Breed],
+        Description = "A stronger crawler: half again the health and speed, and hungry at three quarters of the rate. "
+            + "It can't learn Breed. One at a time, two with Extra Elite.",
     };
 
     // The Shaman (7e; the old 'shaman'): 0.65 of the drain, 0.7 the speed, one at most (+1 with Extra Shaman), never
@@ -75,6 +82,9 @@ public static class CrawlerTypes
         Commands = [CommandKind.Wander, CommandKind.Idle, CommandKind.Eat, CommandKind.Frustrated, CommandKind.Starving, CommandKind.Bless],
         Preferences = [CommandKind.Wander, CommandKind.Bless],
         WanderRepeat = 1, IdleRepeat = 1, LearnsJobs = false,
+        Description = "A slow, long-lived crawler that works for the others: it blesses crawlers near it with speed, and "
+            + "with its skills buffs parts and executes the crawlers you flag. It never breeds. One at a time, two with "
+            + "Extra Shaman.",
     };
 
     public static readonly Dictionary<CrawlerKind, CrawlerType> All = new()
@@ -1161,7 +1171,9 @@ public sealed class Colony
 
     // A new crawler at a part (born at a Home, at full health: MaxHealth), starting on Idle; its preference rolled from
     // its type's pool.
-    public Crawler Spawn(PlantNode at, CrawlerType? type = null, double? health = null, CommandKind? preference = null)
+    // (Bred: a Breed's child, for the playtest log.) Its type's first is a journal moment and a Codex entry (step 7f).
+    public Crawler Spawn(PlantNode at, CrawlerType? type = null, double? health = null, CommandKind? preference = null,
+        bool bred = false)
     {
         type ??= NextType();
         var pool = PreferencesOf(type);
@@ -1172,8 +1184,15 @@ public sealed class Colony
         Crawlers.Add(crawler);
         Born++;
         SetCommand(crawler, CommandKind.Idle);
+        garden.Tracking.CrawlerBorn(type);
+        garden.Tracking.Event("Crawler", $"{(bred ? "Bred" : "Born")}: {Described(crawler)} at {Tracking.Named(at.Spec)}, "
+            + $"{Crawlers.Count} alive");
         return crawler;
     }
+
+    // "an Elite that loves to Research" (the playtest log).
+    static string Described(Crawler c) =>
+        $"{Tracking.Article(c.Type.Name).ToLowerInvariant()} {c.Type.Name} that loves to {CommandLook.Name(c.Preference)}";
 
     // A Home finished growing: a crawler is born there if there are fewer crawlers than Homes (Jeremy, Dec 4: this
     // replaced the old rule, a Home's new fruit). A dead one is not replaced otherwise.
@@ -1195,6 +1214,7 @@ public sealed class Colony
         Crawlers.Remove(crawler);
         Deaths[cause] = Deaths.GetValueOrDefault(cause) + 1;
         if (cause == DeathCause.Starved) lastHungry = Clock;
+        garden.Tracking.Event("Crawler", $"{cause}: {Described(crawler)}, {Crawlers.Count} alive");
     }
 
     // Parts left the garden (a prune, or a wildflower ending): a crawler standing on one, or whose next step is one,
@@ -1230,7 +1250,7 @@ public sealed class Colony
                 if (c.Health > BreedAbove(c))
                 {
                     c.Health /= 2;
-                    Spawn(c.At, health: c.Health);
+                    Spawn(c.At, health: c.Health, bred: true);
                     Bred++;
                 }
             }
@@ -1599,6 +1619,20 @@ public sealed class Colony
     public List<CrawlerSave> ToSave() =>
         Crawlers.Select(c => new CrawlerSave(c.Type.Kind, c.Preference, c.Health, c.At.Id, c.Flagged)).ToList();
 
+    // The lifetime totals (step 7f: the records' crawlers born and lost, and what their jobs did), or null before any
+    // crawler was born or died.
+    public ColonyTotalsSave? TotalsToSave() => Born == 0 && Died == 0 ? null : new(Born, Bred, new(Deaths), Eaten,
+        Researched, GenesCarried, Powered, PowerCarried, Danced, DancePower, Tended, Blessings, ShamanBuffs, Executions);
+
+    internal void LoadTotals(ColonyTotalsSave t)
+    {
+        (Born, Bred, Eaten, Researched, GenesCarried, Powered, PowerCarried) =
+            (t.Born, t.Bred, t.Eaten, t.Researched, t.GenesCarried, t.Powered, t.PowerCarried);
+        (Danced, DancePower, Tended, Blessings, ShamanBuffs, Executions) =
+            (t.Danced, t.DancePower, t.Tended, t.Blessings, t.ShamanBuffs, t.Executions);
+        foreach (var (cause, count) in t.Deaths) Deaths[cause] = count;
+    }
+
     // A loaded crawler starts on Idle where it stood (its command and anything it carried aren't saved).
     internal void Load(CrawlerSave save, PlantNode at)
     {
@@ -1617,3 +1651,10 @@ public sealed record CrawlerSave(CrawlerKind Type, CommandKind Preference, doubl
 // last CrawlerSupplyMinutes, oldest first, the minute under way last; and how long ago a crawler last went Starving or
 // starved (null: never).
 public sealed record FoodSave(List<int> Minutes, double? SinceHungry = null);
+
+// The colony's lifetime totals (step 7f; see Colony.TotalsToSave): crawlers born (bred among them) and dead by cause,
+// Berries eaten, Notes carried and their genes, Watts carried and their power, dances and their power, tends, and the
+// Shaman's blessings, buffs and executions.
+public sealed record ColonyTotalsSave(int Born, int Bred, Dictionary<DeathCause, int> Deaths, int Eaten, int Researched,
+    double GenesCarried, int Powered, double PowerCarried, int Danced = 0, double DancePower = 0, int Tended = 0,
+    int Blessings = 0, int ShamanBuffs = 0, int Executions = 0);

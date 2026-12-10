@@ -26,7 +26,7 @@ public partial class GardenView
     // The old fruitSpeed: each tick (1/60 s) a carried fruit keeps this share of its distance from the crawler.
     const float FruitSpeed = 0.95f;
     // A newborn starts orange, as the old sprite did, and tints to its first command.
-    static readonly Color BornTint = Rgb(0xE07000);
+    public static readonly Color BornTint = Rgb(0xE07000); // (also the Codex's crawler cards)
 
     // Crawlers: the view switched on (halos). Hovered and Selected: ringed.
     public bool CrawlerHalos => Heat == HeatView.Crawlers;

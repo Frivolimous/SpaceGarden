@@ -48,6 +48,8 @@ public sealed class Tracking
     public readonly Dictionary<NodeKind, double> Discovered = new();
     // Wild flowers whose own life cycle ended them, by kind (an Ember burned out, a Comet Bloom withered).
     public readonly Dictionary<NodeKind, int> EndedCount = new();
+    // The crawler types the garden has seen born, each with the age the first was (step 7f): the Codex's Crawlers.
+    public readonly Dictionary<CrawlerKind, double> CrawlersFound = new();
 
     // A part grew (not loaded): counts it, and logs its kind's first (a wild flower's as its discovery; not fruit's:
     // Jeremy, Nov 3) and any part count reached for the first time.
@@ -75,6 +77,13 @@ public sealed class Tracking
     {
         EndedCount[spec.Kind] = EndedCount.GetValueOrDefault(spec.Kind) + 1;
         Log(JournalKind.Ended, $"{Article(spec.Name)} {spec.Name} {EndedVerb(spec)}");
+    }
+
+    // A crawler was born (step 7f): its type's first is a journal moment ("First crawler born", "First Shaman born")
+    // and its Codex entry.
+    internal void CrawlerBorn(CrawlerType type)
+    {
+        if (CrawlersFound.TryAdd(type.Kind, Age)) First($"born:{type.Kind}", $"First {type.Name} born");
     }
 
     public static string EndedVerb(NodeSpec spec) => spec.Kind == NodeKind.Ember ? "burned out" : "withered";
@@ -108,7 +117,8 @@ public sealed class Tracking
 
     public TrackingSave ToSave() => new(Age, new(Grown), Pruned, PassiveBuds, MostParts, History.ToSave(),
         Journal.ToList(), Firsts.ToList(), MostMainNodes, new(Discovered), new(EndedCount), Events.ToList(),
-        Snapshots.ToList(), BloomedIds.ToList(), new(Seedlings), StarvingSince);
+        Snapshots.ToList(), BloomedIds.ToList(), new(Seedlings), StarvingSince,
+        CrawlersFound.Count > 0 ? new(CrawlersFound) : null);
 
     public static Tracking FromSave(TrackingSave? save)
     {
@@ -133,6 +143,8 @@ public sealed class Tracking
         tracking.BloomedIds.UnionWith(save.BloomedIds ?? []);
         foreach (var (id, watch) in save.Seedlings ?? []) tracking.Seedlings[id] = watch;
         tracking.StarvingSince = save.StarvingSince;
+        // (Crawler types found since step 7f; an older save's crawlers are found as it loads: see Garden.FromSave.)
+        foreach (var (kind, age) in save.CrawlersFound ?? []) tracking.CrawlersFound[kind] = age;
         return tracking;
     }
 
@@ -189,6 +201,32 @@ public sealed class Tracking
             Row($"wild_now_{kind.Key.ToString().ToLowerInvariant()}", kind.Count());
         foreach (var kind in Enum.GetValues<NodeKind>())
             if (Grown.TryGetValue(kind, out var count)) Row($"grown_{kind.ToString().ToLowerInvariant()}", count);
+        // The crawlers (step 7f): those alive, born and lost, what their jobs did, and the wisdom.
+        var colony = garden.Colony;
+        Row("crawlers_now", colony.Crawlers.Count);
+        foreach (var kind in Enum.GetValues<CrawlerKind>())
+            Row($"crawlers_now_{kind.ToString().ToLowerInvariant()}", colony.Crawlers.Count(c => c.Type.Kind == kind));
+        Row("crawlers_born", colony.Born);
+        Row("crawlers_bred", colony.Bred);
+        Row("crawlers_died", colony.Died);
+        foreach (var cause in Enum.GetValues<DeathCause>())
+            Row($"crawlers_{cause.ToString().ToLowerInvariant()}", colony.Deaths.GetValueOrDefault(cause));
+        Row("berries_eaten", colony.Eaten);
+        Row("notes_carried", colony.Researched);
+        Row("crawler_genes", colony.GenesCarried);
+        Row("watts_carried", colony.Powered);
+        Row("crawler_power", colony.PowerCarried);
+        Row("dances", colony.Danced);
+        Row("dance_power", colony.DancePower);
+        Row("tends", colony.Tended);
+        Row("blessings", colony.Blessings);
+        Row("shaman_buffs", colony.ShamanBuffs);
+        Row("executions", colony.Executions);
+        Row("wisdom", colony.Wisdom);
+        Row("wisdom_earned", colony.WisdomEarned);
+        Row("wisdom_spent", colony.Skills.Spent);
+        Row("skills_learned", colony.Skills.Bought);
+        Row("jobs_learned", colony.Learned.Count);
         return csv.ToString();
     }
 
@@ -206,11 +244,14 @@ public sealed class Tracking
     {
         var csv = new StringBuilder("age_hours,genes,gene_balance,hub_genes,hub_points_unspent,parts,main_parts,stems,stem_cap,"
             + "generators,generator_cap,labs,groves,core_links,core_link_cap,wild,wild_limit,lab_fill,stored_power,"
-            + "full_gen_per_s,full_drain_per_s\n");
+            + "full_gen_per_s,full_drain_per_s,homes,crawlers,crawlers_born,crawlers_died,berries_eaten,crawler_genes,"
+            + "crawler_power,wisdom,wisdom_earned,skills_learned\n");
         foreach (var s in Snapshots)
             csv.Append(Invariant($"{s.Age / 3600:0.##},{s.Genes:0},{s.Balance:0},{s.HubGenes:0},{s.HubPoints},{s.Parts},{s.MainParts},")
                 + Invariant($"{s.Stems},{s.StemCap},{s.Generators},{s.GeneratorCap},{s.Labs},{s.Groves},{s.CoreLinks},{s.CoreLinkCap},")
-                + Invariant($"{s.Wild},{s.WildLimit},{s.LabFill:0.###},{s.Stored:0},{s.FullGen:0.##},{s.FullDrain:0.##}\n"));
+                + Invariant($"{s.Wild},{s.WildLimit},{s.LabFill:0.###},{s.Stored:0},{s.FullGen:0.##},{s.FullDrain:0.##},")
+                + Invariant($"{s.Homes},{s.Crawlers},{s.Born},{s.Died},{s.Eaten},{s.CrawlerGenes:0},{s.CrawlerPower:0},")
+                + Invariant($"{s.Wisdom:0},{s.WisdomEarned:0},{s.Skills}\n"));
         return csv.ToString();
     }
 
@@ -356,12 +397,19 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
     public bool Any => Lines.Count > 0;
 
     public sealed record Mark(double Age, int JournalCount, Dictionary<NodeKind, int> Grown, double Genes, float Power,
-        Dictionary<NodeKind, int> Ended, int HubPoints = 0);
+        Dictionary<NodeKind, int> Ended, int HubPoints = 0, ColonyMark? Colony = null);
+
+    // The crawlers as the player left (step 7f): born and died so far (by cause), the genes they had carried, the wisdom
+    // earned, and whether a skill was affordable then.
+    public sealed record ColonyMark(int Born, Dictionary<DeathCause, int> Deaths, double GenesCarried, double WisdomEarned,
+        bool SkillAffordable);
 
     public static Mark MarkNow(Garden garden) =>
         new(garden.Tracking.Age, garden.Tracking.Journal.Count, new(garden.Tracking.Grown), garden.Genes,
             garden.Nodes.Where(n => n.HoldsGardenPower).Sum(n => n.Power), new(garden.Tracking.EndedCount),
-            garden.HubPointsEarned);
+            garden.HubPointsEarned,
+            new(garden.Colony.Born, new(garden.Colony.Deaths), garden.Colony.GenesCarried, garden.Colony.WisdomEarned,
+                garden.Colony.SkillAffordable));
 
     public static AwayNote Since(Garden garden, Mark mark)
     {
@@ -417,6 +465,7 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
         // Hub points earned: "The Hub earned 3 points (5 to spend)."
         int points = garden.HubPointsEarned - mark.HubPoints;
         if (points > 0) lines.Add($"The Hub earned {(points == 1 ? "a point" : $"{points} points")} ({garden.HubPoints} to spend).");
+        if (mark.Colony is { } was) CrawlerLines(garden.Colony, was, lines);
 
         // (Blooms, discoveries and endings have their own lines above.)
         var moments = tracking.Journal.Skip(mark.JournalCount)
@@ -436,6 +485,27 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
             if (lowest < DipFill) lines.Add($"Power ran low: down to {lowest * 100:0}% of what it held when you left.");
         }
         return new AwayNote(tracking.Age - mark.Age, lines, highlighted);
+    }
+
+    // The crawlers' lines (step 7f; DESIGN.md, Crawlers > Display): births, deaths by cause, the genes they carried, the
+    // wisdom they gained, and a skill newly affordable.
+    static void CrawlerLines(Colony colony, ColonyMark was, List<string> lines)
+    {
+        int born = colony.Born - was.Born;
+        if (born > 0) lines.Add(born == 1 ? "A crawler was born." : $"{born} crawlers were born.");
+        int Lost(DeathCause cause) => colony.Deaths.GetValueOrDefault(cause) - was.Deaths.GetValueOrDefault(cause);
+        int starved = Lost(DeathCause.Starved), executed = Lost(DeathCause.Executed), pruned = Lost(DeathCause.Pruned);
+        if (starved > 0) lines.Add(starved == 1 ? "A crawler starved." : $"{starved} crawlers starved.");
+        if (executed > 0) lines.Add(executed == 1 ? "The Shaman executed a crawler." : $"The Shaman executed {executed} crawlers.");
+        // (Away, only a wildflower's end takes a part.)
+        if (pruned > 0) lines.Add(pruned == 1 ? "A crawler died with the part it stood on."
+            : $"{pruned} crawlers died with the parts they stood on.");
+        double genes = colony.GenesCarried - was.GenesCarried;
+        if (genes >= 1) lines.Add($"The crawlers carried {genes:#,0} genes to the core.");
+        double wisdom = colony.WisdomEarned - was.WisdomEarned;
+        if (wisdom >= 1) lines.Add($"The crawlers gained {wisdom:#,0} wisdom.");
+        if (colony.SkillAffordable && !was.SkillAffordable)
+            lines.Add("A new skill can be learned: open the skill map from a Home.");
     }
 
     static string Name(NodeKind kind) => NodeSpecs.All[kind].Name;
@@ -468,11 +538,15 @@ public sealed record SeedlingWatch(double Since, float Start, float Low);
 // (drain above gen: overloaded).
 public sealed record Snapshot(double Age, double Genes, double Balance, double HubGenes, int HubPoints, int Parts, int MainParts,
     int Stems, int StemCap, int Generators, int GeneratorCap, int Labs, int Groves, int CoreLinks, int CoreLinkCap, int Wild,
-    int WildLimit, float LabFill, float Stored, float FullGen, float FullDrain);
+    int WildLimit, float LabFill, float Stored, float FullGen, float FullDrain,
+    // (The crawlers since step 7f, absent from older snapshots: Homes and crawlers now, then the colony's lifetime
+    // totals, its wisdom balance, and the skill-map nodes bought.)
+    int Homes = 0, int Crawlers = 0, int Born = 0, int Died = 0, int Eaten = 0, double CrawlerGenes = 0,
+    double CrawlerPower = 0, double Wisdom = 0, double WisdomEarned = 0, int Skills = 0);
 
 // (Events to StarvingSince since Nov 4: the playtest log.)
 public sealed record TrackingSave(double Age, Dictionary<NodeKind, int> Grown, int Pruned, int PassiveBuds, int MostParts,
     HistorySave History, List<JournalEntry> Journal, List<string> Firsts, int MostMainNodes = 0,
     Dictionary<NodeKind, double>? Discovered = null, Dictionary<NodeKind, int>? Ended = null, List<LogEntry>? Events = null,
     List<Snapshot>? Snapshots = null, List<int>? BloomedIds = null, Dictionary<int, SeedlingWatch>? Seedlings = null,
-    double? StarvingSince = null);
+    double? StarvingSince = null, Dictionary<CrawlerKind, double>? CrawlersFound = null);
