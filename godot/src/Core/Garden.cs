@@ -1295,7 +1295,7 @@ public sealed class Garden
 
     // The same when full.
     public static float FullBlobsPerHour(PlantNode node) =>
-        node.Spec.BlobsPerHour * FruitBonus(node) * Boosted(node) * node.Boost.Blobs * (node.Tending > 0 ? Tuning.CrawlerTendBoost : 1);
+        node.Spec.BlobsPerHour * FruitBonus(node) * Boosted(node) * node.Boost.Blobs * (node.Tending > 0 ? node.TendBoost : 1);
 
     // A part a Buffer'"'"'s buff blob passed lately makes BuffBonus more.
     static float Boosted(PlantNode node) => (node.Buff > 0 ? 1 + node.BuffBonus : 1) * (node.Moonlit ? 1 + node.MoonlitBonus : 1);
@@ -2977,7 +2977,7 @@ public sealed class Garden
         foreach (var job in save.Jobs ?? []) garden.Colony.Learn(job);
         garden.Colony.Wisdom = save.Wisdom ?? 0;
         garden.Colony.WisdomEarned = save.WisdomEarned ?? 0;
-        foreach (var skill in save.Skills ?? []) garden.Colony.Skills.Grant(skill); // (in the order bought; 7d)
+        foreach (var skill in save.Skills ?? []) garden.Colony.Grant(skill); // (in the order bought, with their effects; 7d)
         if (save.Food != null) garden.Colony.LoadFood(save.Food);
         foreach (var c in save.Crawlers ?? [])
             garden.Colony.Load(c, byId.TryGetValue(c.Node, out var at) && !at.Spec.IsFruit ? at : garden.Core);

@@ -1467,7 +1467,7 @@ public partial class Widget : Node
     // --skilllabels=mixed|names|short picks how names show, and --wisdom=N sets the colony's wisdom.
     void OpenSkillMap(string preset, Func<string, string?> value)
     {
-        foreach (var id in SkillPreset(preset)) Garden.Colony.Skills.Grant(id);
+        foreach (var id in SkillPreset(preset)) Garden.Colony.Grant(id);
         if (value("wisdom") is { } w && double.TryParse(w, out var wisdom))
         {
             Garden.Colony.Wisdom = wisdom;

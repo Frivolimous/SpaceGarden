@@ -203,15 +203,6 @@ public class SkillMapTests
         Assert.Equal(lines, garden.Tracking.Journal.Count);
     }
 
-    // Buying a node changes nothing else yet (part B gives them effects): a job node doesn't teach the job.
-    [Fact]
-    public void ANodeHasNoEffectYet()
-    {
-        var garden = WithWisdom(1e6);
-        foreach (var job in new[] { Skill.Research, Skill.Power, Skill.Tend, Skill.Breed }) Assert.True(garden.BuySkill(job));
-        Assert.Empty(garden.Colony.Learned);
-    }
-
     // The alert: the wisdom covers some node next to one owned.
     [Fact]
     public void TheAlertWaitsOnEnoughWisdom()

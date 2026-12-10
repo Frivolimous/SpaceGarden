@@ -55,7 +55,9 @@ public sealed class PlantNode
     public float Charge;
     // How much more it holds and works while charged (Tuning.CrawlerChargeBonus, set as it's charged).
     public float ChargeBonus = Tuning.CrawlerChargeBonus;
-    // Seconds left of a crawler's tend: a grove sends growth blobs Tuning.CrawlerTendBoost times as fast. Not saved.
+    // Seconds left of a crawler's tend: a grove sends growth blobs TendBoost times as fast (Tuning.CrawlerTendBoost,
+    // more with Tend II and III: set as it's tended). Not saved.
+    public float TendBoost = Tuning.CrawlerTendBoost;
     public float Tending;
     // A wild flower within MoonflowerReach links of a Moonflower, which makes it a little more (worked out each
     // economy step).

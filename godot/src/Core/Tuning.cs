@@ -388,12 +388,13 @@ public static class Tuning
     // The old game's crawler numbers (data/CrawlerData.ts, at 60 ticks a second) made per second (DESIGN.md, Crawlers >
     // What is ported unchanged). A crawler walks CrawlerSpeed links a second (the old 0.01 a tick), a wander at half
     // that. It eats below CrawlerEatBelow health, gaining a Berry's power × CrawlerEatRatio (a full Berry: +0.65), so it
-    // peaks about 1.15, short of breeding (past CrawlerBreedAbove, 1.25: only with Breed, 7d).
+    // peaks about 1.15. Eat below, and breed past, are shares of its full health (Sturdy raises it; DESIGN.md, Built in
+    // 7d (the skill effects)): Breed learned, past 1.6 of it, 1.25 with Breed II (Jeremy, Dec 10; was 1.25).
     public const double CrawlerSpeed = 0.01 * TicksPerSecond;
     public const double CrawlerWanderPace = 0.5, CrawlerIdlePace = 0.5;
     public const double CrawlerEatRatio = 0.0065;
     public const double CrawlerEatBelow = 0.5;
-    public const double CrawlerBreedAbove = 1.25;
+    public const double CrawlerBreedAbove = 1.6, SkillBreed2Above = 1.25;
     // The lifespan clock: health lost a second, a full crawler emptying in CrawlerLifeSeconds (the old 0.0002 a tick was
     // 0.012 a second, 83 s). Tuned so one grove feeds one crawler with a margin (Jeremy, Dec 4): a grove grows 43 to 92
     // Berries an hour for a Home a few links away (63 on average), and a crawler living 3 minutes eats about 31 an hour
@@ -464,4 +465,17 @@ public static class Tuning
     // purchase costs c × SkillGrowth^(n−1) × n^SkillPower.
     public static double SkillBaseCost = 120;
     public const double SkillGrowth = 1.025, SkillPower = 0.77;
+
+    // What the skill map's nodes give (Jeremy, Dec 10; DESIGN.md, Built in 7d (the skill effects)). A chain's levels
+    // add on the base, as the Hub's paths do (II and III: twice the step). Research II, III: a Note's genes +15% each.
+    // Ponder II, III: Ponder's bonus wisdom +40% each. Power II, III: a charge's bonus +5 points each (30% to 35%, 40%).
+    // Dance II, III: a dance's share of the core's gen +25 points each (50% to 75%, 100%). Tend II, III: a tend's boost
+    // +0.25 each (×2 to ×2.25, ×2.5). Wisdom+: +20% base wisdom. Idle to Ponder: Wander and Idle weigh 5 less, Ponder
+    // 10 more. Sturdy: full health +15% each. Speed: +10% each. Eating: +10 health points (0.10) a full Berry each.
+    // Longevity: the drain −10% each.
+    public const double SkillResearchStep = 0.15, SkillPonderStep = 0.4, SkillWisdomBonus = 0.2;
+    public const float SkillChargeStep = 0.05f, SkillTendStep = 0.25f;
+    public const double SkillDanceStep = 0.25;
+    public const double SkillIdleToPonderLess = 5, SkillIdleToPonderMore = 10;
+    public const double SkillSturdyStep = 0.15, SkillSpeedStep = 0.1, SkillEatingHealth = 0.1, SkillLongevityStep = 0.1;
 }

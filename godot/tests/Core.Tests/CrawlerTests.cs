@@ -121,7 +121,7 @@ public class CrawlerTests
         Assert.Equal(0.6, Tuning.CrawlerSpeed, 1e-9); // 0.01 a tick
         Assert.Equal(0.012, Tuning.OldCrawlerDrainPerSecond, 1e-9); // 0.0002 a tick: 83 s from full to empty
         Assert.Equal(0.65, 100 * Tuning.CrawlerEatRatio, 1e-9); // a full Berry
-        Assert.True(Tuning.CrawlerEatBelow + 100 * Tuning.CrawlerEatRatio < Tuning.CrawlerBreedAbove); // no breeding without Breed
+        Assert.Equal(1.6, Tuning.CrawlerBreedAbove); // (Breed learned; Jeremy, Dec 10, was 1.25)
     }
 
     // ==== EATING ==== \\
@@ -184,10 +184,40 @@ public class CrawlerTests
         var lumber = garden.GrowWild(NodeKind.LumberGrove, c)!;
         lumber.Power = lumber.Store;
         for (int i = 0; i < 2; i++) Add(garden, lumber, NodeKind.Berries).Power = 100;
-        var crawler = garden.Colony.Spawn(a, health: 0.4);
+        var crawler = garden.Colony.Spawn(a, health: 0.45); // (one Berry takes it past full: it stops there)
         Run(garden, 15);
         Assert.Equal(1, garden.Colony.Eaten);
         Assert.Single(lumber.Fruits);
+    }
+
+    // Eat (Jeremy, Dec 10): at the part it reached it eats on, Berry after Berry, until it is past full health or no
+    // unclaimed Berry is left there.
+    [Fact]
+    public void AHungryCrawlerEatsOnUntilPastFullHealth()
+    {
+        var (garden, a, b, c) = Line();
+        var home = Home(garden, c, berries: 3);
+        var crawler = garden.Colony.Crawlers[0];
+        crawler.Health = 0.1;
+        garden.Colony.SetCommand(crawler, CommandKind.Eat);
+        Run(garden, 6);
+        Assert.Equal(2, garden.Colony.Eaten); // 0.1 + 0.65 is under full, so a second: past it, it stops
+        Assert.Single(home.Fruits);
+        Assert.True(crawler.Health > 1);
+    }
+
+    [Fact]
+    public void AHungryCrawlerEatsOnUntilNoBerryIsLeftThere()
+    {
+        var (garden, a, b, c) = Line();
+        var home = Home(garden, c, berries: 1);
+        var crawler = garden.Colony.Crawlers[0];
+        crawler.Health = 0.05;
+        garden.Colony.SetCommand(crawler, CommandKind.Eat);
+        Run(garden, 4);
+        Assert.Equal(1, garden.Colony.Eaten);
+        Assert.Empty(home.Fruits);
+        Assert.True(crawler.Health < 1); // under full, but none left here: it stopped
     }
 
     [Fact]
