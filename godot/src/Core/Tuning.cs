@@ -448,11 +448,12 @@ public static class Tuning
     // while it dances, not a second's worth a hop.)
     public const double CrawlerDanceBase = 5, CrawlerDancePull = 20, CrawlerDanceGenShare = 0.5; // (Jeremy, Dec 10: half, was a quarter. Dec 9: was 5 + 40 × the core missing, 1/20 of its store a hop into the core)
     public const double CrawlerDanceSeconds = 7;
-    // Tend weighs CrawlerTendWeight × (empty fruit slots + buds forming) ÷ the garden's fruit slots, at most
-    // CrawlerTendWeight, and 0 with nothing forming. It stands CrawlerTendSeconds at the nearest part forming a fruit
-    // or bud, then adds CrawlerTendGrowth (three growth blobs' worth).
-    public const double CrawlerTendWeight = 60, CrawlerTendSeconds = 3;
-    public const float CrawlerTendGrowth = 3 * BlobGrowth;
+    // Tend (Jeremy, Dec 10; meant to be weaker than the other jobs) weighs CrawlerTendWeight × the share of the garden's
+    // fruit slots without a fruit, 0 with none missing or no grove. It walks to the nearest grove not being tended (else
+    // the nearest), and for CrawlerTendSeconds bobs about it while the grove sends growth blobs CrawlerTendBoost times as
+    // fast. (Was Dec 5: 3 s at a part forming something, then three growth blobs' worth into it.)
+    public const double CrawlerTendWeight = 60;
+    public const float CrawlerTendSeconds = 7, CrawlerTendBoost = 2;
     // Ponder weighs CrawlerPonderWeight and stands CrawlerPonderSeconds. Wisdom (DESIGN.md, Wisdom and the skill map):
     // every living crawler earns CrawlerWisdomPerMinute, and one pondering CrawlerPonderWisdomPerMinute more.
     public const double CrawlerPonderWeight = 10, CrawlerPonderSeconds = 10;

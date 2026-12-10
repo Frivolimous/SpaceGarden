@@ -540,53 +540,60 @@ sealed class DanceCommand : Command
     }
 }
 
-// Tend (brown; new, DESIGN.md, Decided Dec 4: the job list; Jeremy, Dec 5): weight CrawlerTendWeight × (the empty fruit
-// slots + the buds forming) ÷ the garden's fruit slots, at most CrawlerTendWeight (×3 loved), 0 with nothing forming. It
-// walks to the nearest part forming a fruit or a bud, stands there CrawlerTendSeconds, then adds CrawlerTendGrowth (three
-// growth blobs' worth), which may complete it. Finished or gone by then: nothing (a crawler on a pruned part died with
-// it). Nothing forming in reach: Frustrated. (Tend Refresh, a skill node, comes later.)
+// Tend (brown; new, DESIGN.md, Decided Dec 4: the job list; Jeremy, Dec 10, meant to be weaker than the others): weight
+// CrawlerTendWeight × the share of the garden's fruit slots without a fruit (×3 loved), 0 with none missing or no grove.
+// It walks to the nearest grove (a part that sends growth) not being tended, else the nearest, and for CrawlerTendSeconds
+// it bobs about it (idle loops) while the grove sends growth blobs CrawlerTendBoost times as fast (PlantNode.Tending,
+// counted down with the economy). No grove in reach: Frustrated. (Tend Refresh, a skill node, comes later.)
 sealed class TendCommand : Command
 {
     public override CommandKind Kind => CommandKind.Tend;
 
-    static bool Forming(PlantNode node) => node.Forming != null;
+    static bool Grove(PlantNode node) => node.Spec.Sends == BlobKind.Growth;
+    static bool Untended(PlantNode node) => Grove(node) && node.Tending <= 0;
 
-    // The share the weight is worked from: (empty fruit slots + buds forming) ÷ fruit slots; null with nothing forming.
-    internal static double? Empty(Garden garden)
+    // The share the weight is worked from: fruit slots without a fruit ÷ the garden's fruit slots; null with none
+    // missing or no grove.
+    internal static double? Missing(Garden garden)
     {
-        int slots = 0, empty = 0;
-        bool forming = false;
+        int slots = 0, fruit = 0;
+        bool grove = false;
         foreach (var node in garden.Nodes)
         {
             if (node.Spec.IsFruit) continue;
-            if (node.Forming != null) forming = true;
-            if (node.FormingBud) empty++;
+            grove |= Grove(node);
             if (node.Spec.Fruit == null) continue;
             slots += node.MaxFruits;
-            empty += Math.Max(0, node.MaxFruits - node.Fruits.Count);
+            fruit += Math.Min(node.MaxFruits, node.Fruits.Count);
         }
-        return forming ? (double)empty / Math.Max(1, slots) : null;
+        return grove && slots - fruit >= 1 ? (double)(slots - fruit) / slots : null;
     }
 
     public override double Weight(Crawler crawler, Colony colony) =>
-        Empty(colony.Garden) is { } share
-            ? Math.Min(Tuning.CrawlerTendWeight, Tuning.CrawlerTendWeight * share) * Love(crawler, Kind)
-            : 0;
+        Missing(colony.Garden) is { } share ? Tuning.CrawlerTendWeight * share * Love(crawler, Kind) : 0;
 
     public override void Start(Crawler crawler, Colony colony)
     {
-        if (colony.FindPath(crawler.At, Forming) is not { } path)
+        if ((colony.FindPath(crawler.At, Untended) ?? colony.FindPath(crawler.At, Grove)) is not { } path)
         {
             colony.Frustrate(crawler, Kind);
             return;
         }
-        colony.Walk(crawler, path, 1, () => colony.Stand(crawler, Tuning.CrawlerTendSeconds, () =>
+        colony.Walk(crawler, path, 1, () =>
         {
-            bool forming = crawler.At.Forming != null;
-            if (colony.Garden.Tend(crawler.At, Tuning.CrawlerTendGrowth) != null) colony.Completed++;
-            if (forming) colony.Tended++;
-        }));
+            var grove = crawler.At;
+            if (!Grove(grove)) return;
+            grove.Tending = Tuning.CrawlerTendSeconds;
+            colony.Tended++;
+            Bob(crawler, colony, grove);
+        });
     }
+
+    // Idle loops about the grove while its tend lasts.
+    static void Bob(Crawler crawler, Colony colony, PlantNode grove) => colony.Loop(crawler, 1, () =>
+    {
+        if (grove.Tending > 0 && crawler.At == grove && !grove.Removed) Bob(crawler, colony, grove);
+    });
 }
 
 // Ponder (deep purple; new, Jeremy, Dec 5): weight CrawlerPonderWeight (×3 loved). It stands and thinks where it is for
@@ -734,7 +741,7 @@ public sealed class Colony
     public double GenesCarried, PowerCarried;
     // The other jobs (7d): children bred, dances finished and the power they gave, tends (and those that completed
     // what was forming).
-    public int Bred, Danced, Tended, Completed;
+    public int Bred, Danced, Tended;
     public double DancePower;
 
     // Wisdom (7d, minimal; DESIGN.md, Wisdom and the skill map): every living crawler earns CrawlerWisdomPerMinute, one

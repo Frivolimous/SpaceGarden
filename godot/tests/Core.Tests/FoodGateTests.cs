@@ -542,7 +542,7 @@ public class FoodGateTests
                 g.Grow(1800);
                 var col = g.Colony;
                 double genes0 = g.Genes, carried0 = col.GenesCarried, power0 = col.PowerCarried, dance0 = col.DancePower;
-                int tended0 = col.Tended, done0 = col.Completed, eaten0 = col.Eaten, researched0 = col.Researched, powered0 = col.Powered, danced0 = col.Danced;
+                int tended0 = col.Tended, eaten0 = col.Eaten, researched0 = col.Researched, powered0 = col.Powered, danced0 = col.Danced;
                 double wisdom0 = col.WisdomEarned, crawlerSeconds = 0, gen = 0, upkeepHomes = 0, groveGrowth = 0, production = 0, upkeep = 0;
                 var time = new Dictionary<CommandKind, double>();
                 int steps = (int)(hours * Hour / Tuning.EconomyStepSeconds);
@@ -574,7 +574,7 @@ public class FoodGateTests
                 if (!homes) continue;
                 sb.AppendLine($"   {ch:0.0} crawler-hours; a crawler-hour: Research {(col.GenesCarried - carried0) / ch:0} genes ({(col.Researched - researched0) / ch:0.0} Notes), "
                     + $"Power {(col.PowerCarried - power0) / ch:0} power ({(col.Powered - powered0) / ch:0.0} Watts), Dance {(col.DancePower - dance0) / ch:0} power ({(col.Danced - danced0) / ch:0.0} dances), "
-                    + $"Tend {(col.Tended - tended0) * Tuning.CrawlerTendGrowth / ch:0.0} growth ({(col.Tended - tended0) / ch:0.0} tends, {(col.Completed - done0) / ch:0.0} completed), "
+                    + $"Tend {(col.Tended - tended0) / ch:0.0} tends, "
                     + $"wisdom {(col.WisdomEarned - wisdom0) / ch:0.0} (Ponder's {(col.WisdomEarned - wisdom0 - ch * 60) / ch:0.00}), eats {(col.Eaten - eaten0) / ch:0.0} Berries; "
                     + $"a Home's upkeep {upkeepHomes / hours / 3:0}/h");
                 sb.AppendLine("   time: " + string.Join(", ", time.OrderByDescending(t => t.Value).Select(t => $"{t.Key} {t.Value / crawlerSeconds:0%}")));

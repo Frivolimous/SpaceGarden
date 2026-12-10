@@ -1035,6 +1035,7 @@ public sealed class Garden
             node.Blob += BlobsPerHour(node) * hours;
             node.Buff = Math.Max(0, node.Buff - dt);
             node.Charge = Math.Max(0, node.Charge - dt);
+            node.Tending = Math.Max(0, node.Tending - dt);
             if (node.Spec.LifeSeconds > 0 && node.Life >= LifeOf(node)) ending.Add(node);
         }
         if (ending.Count > 0)
@@ -1294,7 +1295,7 @@ public sealed class Garden
 
     // The same when full.
     public static float FullBlobsPerHour(PlantNode node) =>
-        node.Spec.BlobsPerHour * FruitBonus(node) * Boosted(node) * node.Boost.Blobs;
+        node.Spec.BlobsPerHour * FruitBonus(node) * Boosted(node) * node.Boost.Blobs * (node.Tending > 0 ? Tuning.CrawlerTendBoost : 1);
 
     // A part a Buffer'"'"'s buff blob passed lately makes BuffBonus more.
     static float Boosted(PlantNode node) => (node.Buff > 0 ? 1 + node.BuffBonus : 1) * (node.Moonlit ? 1 + node.MoonlitBonus : 1);
@@ -1686,17 +1687,6 @@ public sealed class Garden
         node.Forming = null;
         node.Growth = 0;
         return NodeSpecs.All[kind].IsFruit ? AddFruit(node) : AddBranch(node, kind, emerge: true);
-    }
-
-    // A crawler tends a part (Tend, step 7d): what it's forming, a fruit or a bud, grows as if growth blobs had
-    // landed, and may complete. Nothing forming there (it finished, or was cancelled): nothing. Returns the part grown.
-    internal PlantNode? Tend(PlantNode node, float growth)
-    {
-        if (node.Forming == null || node.Removed) return null;
-        var counts = CountKinds();
-        var grown = Feed(node, ref counts, growth);
-        node.FormingLook = node.Growth;
-        return grown;
     }
 
     // Every bud forming, passive or the player's, grows on its own (DESIGN.md, Growth and pruning): a whole bud in

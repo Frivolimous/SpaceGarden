@@ -211,68 +211,66 @@ public class JobsTests
         Assert.InRange(garden.Colony.DancePower - danced, second * 3, second * 4); // about 3.5 s (to the step)
     }
 
-    // ==== TEND ==== \\
+    // ==== TEND ==== \
 
+    // 60 × the share of the fruit slots without a fruit (×3 loved); 0 with none missing, or with no grove.
     [Fact]
-    public void TendWeighsByTheEmptySlotsAndBudsFormingAndNotAtAllWithNothingForming()
+    public void TendWeighsByTheMissingFruitAndNotAtAllWithNoneMissingOrNoGrove()
     {
         var (garden, a, b) = Line();
         var crawler = garden.Colony.Spawn(garden.Core, preference: CommandKind.Wander);
-        Bearing(garden, b, NodeKind.Home); // slots: 2 + 2 leaves, 3 Berries (full)
-        Assert.Equal(0, W(CommandKind.Tend, crawler, garden)); // nothing forming
-        a.Forming = NodeKind.Leaf; // a fruit forming: 4 empty of 7
-        Assert.Equal(60.0 * 4 / 7, W(CommandKind.Tend, crawler, garden), 9);
-        b.Forming = NodeKind.Lab; // and a bud: 5 of 7
-        Assert.Equal(60.0 * 5 / 7, W(CommandKind.Tend, crawler, garden), 9);
+        Assert.Equal(0, W(CommandKind.Tend, crawler, garden)); // no grove (4 leaves missing)
+        var grove = Bearing(garden, b, NodeKind.Grove, fruit: 0);
+        var bearers = garden.Nodes.Where(n => !n.Spec.IsFruit && n.Spec.Fruit != null).ToList();
+        foreach (var n in bearers)
+            while (n.Fruits.Count < n.MaxFruits) Add(garden, n, n.Spec.Fruit!.Value).Power = NodeBase.FruitStore;
+        Assert.Equal(0, W(CommandKind.Tend, crawler, garden)); // none missing
+        int slots = bearers.Sum(n => n.MaxFruits);
+        garden.Prune(grove.Fruits[0]);
+        Assert.Equal(60.0 / slots, W(CommandKind.Tend, crawler, garden), 9);
+        garden.Prune(a.Fruits[0]);
+        Assert.Equal(60.0 * 2 / slots, W(CommandKind.Tend, crawler, garden), 9);
         crawler.Preference = CommandKind.Tend;
-        Assert.Equal(60.0 * 5 / 7 * 3, W(CommandKind.Tend, crawler, garden), 9);
-
-        var (bare, c, d) = Line(); // only stems: 4 empty slots + 2 buds of 4 = 1.5, capped
-        var other = bare.Colony.Spawn(bare.Core, preference: CommandKind.Wander);
-        c.Forming = NodeKind.Lab;
-        d.Forming = NodeKind.Lab;
-        Assert.Equal(60, W(CommandKind.Tend, other, bare), 9);
+        Assert.Equal(60.0 * 2 / slots * 3, W(CommandKind.Tend, crawler, garden), 9);
     }
 
-    // It walks to the nearest part forming something and stands 3 s, then adds three growth blobs' worth: a fruit at
-    // 0.8 of its growth completes.
+    // It walks to the nearest grove, and for 7 s bobs about it while the grove sends growth blobs twice as fast.
     [Fact]
-    public void TendGrowsWhatIsFormingAndMayCompleteIt()
+    public void TendDoublesTheNearestGrovesGrowthFor7Seconds()
     {
         var (garden, a, b) = Line();
-        b.Forming = NodeKind.Leaf;
-        b.Growth = 0.8f;
+        var grove = Bearing(garden, b, NodeKind.Grove, fruit: 0);
+        float rate = Garden.FullBlobsPerHour(grove);
         var crawler = Worker(garden, garden.Core, CommandKind.Tend);
-        Live(garden, 2 / Tuning.CrawlerSpeed + Tuning.CrawlerTendSeconds + 0.1);
-        Assert.Equal(b, crawler.At);
+        Live(garden, 3 / Tuning.CrawlerSpeed + 0.1); // core, a, b, the grove
+        Assert.Equal(grove, crawler.At);
         Assert.Equal(1, garden.Colony.Tended);
-        Assert.Equal(1, garden.Colony.Completed);
-        Assert.Single(b.Fruits);
-        Assert.Null(b.Forming);
-
-        a.Forming = NodeKind.Lab; // a bud: 0.3 of its 3
-        a.Growth = 0;
-        garden.Colony.SetCommand(crawler, CommandKind.Tend);
-        Live(garden, 1 / Tuning.CrawlerSpeed + Tuning.CrawlerTendSeconds + 0.1);
-        Assert.Equal(2, garden.Colony.Tended);
-        Assert.Equal(Tuning.CrawlerTendGrowth, a.Growth, 4);
+        Assert.Equal(2 * rate, Garden.FullBlobsPerHour(grove), 4);
+        Live(garden, 2);
+        Assert.Equal(PhaseKind.Loop, crawler.Phase!.Kind); // bobbing about it
+        Assert.Equal(grove, crawler.At);
+        garden.Colony.Kill(crawler, DeathCause.Executed);
+        garden.Grow(Tuning.CrawlerTendSeconds + 0.5); // (the tend counts down with the economy)
+        Assert.Equal(0, grove.Tending);
+        Assert.Equal(rate, Garden.FullBlobsPerHour(grove), 4);
     }
 
+    // A grove already being tended is passed over for one that isn't; with no grove in reach, Frustrated.
     [Fact]
-    public void TendWithNothingFormingIsFrustratedAndAFormingThatEndsFirstGetsNothing()
+    public void TendPassesOverAGroveBeingTendedAndWithNoGroveIsFrustrated()
     {
         var (garden, a, b) = Line();
         var crawler = Worker(garden, garden.Core, CommandKind.Tend);
         Assert.Equal(CommandKind.Frustrated, crawler.Command);
         Assert.Equal(CommandKind.Tend, crawler.FrustratedBy);
 
-        b.Forming = NodeKind.Leaf;
+        var near = Bearing(garden, a, NodeKind.Grove, fruit: 0);
+        var far = Bearing(garden, b, NodeKind.Grove, fruit: 0);
+        near.Tending = 100;
         garden.Colony.SetCommand(crawler, CommandKind.Tend);
-        Live(garden, 1);
-        b.Forming = null; // it finished (or was cancelled) on the way
-        Live(garden, 2 / Tuning.CrawlerSpeed + Tuning.CrawlerTendSeconds);
-        Assert.Equal(0, garden.Colony.Tended);
-        Assert.Empty(b.Fruits);
+        Live(garden, 3 / Tuning.CrawlerSpeed + 0.1);
+        Assert.Equal(far, crawler.At);
+        Assert.Equal(Tuning.CrawlerTendSeconds, far.Tending, 4);
     }
 
     // ==== PONDER AND WISDOM ==== \\
