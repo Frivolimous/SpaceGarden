@@ -17,7 +17,7 @@ namespace SpaceGarden;
 // It's one layer of instanced batches like the rest (see Batch): halos, bodies and carried fruit, a draw call each.
 public partial class GardenView
 {
-    // The old sprite: a circle of radius 4 (5 for the Chieftain); the halo a circle of radius 10, 50% yellow. At a small
+    // The old sprite: a circle of radius 4 (5 for the Elite); the halo a circle of radius 10, 50% yellow. At a small
     // Size a body never shrinks under MinBodyPixels of radius on the screen, so it still reads at widget size.
     const float BodyRadius = 4, HaloRadius = 10, MinBodyPixels = 3.5f;
     float bodyRadius = BodyRadius; // this frame's (garden units)
@@ -182,9 +182,16 @@ public partial class GardenView
             // A meal or a delivery (the old deliverFruit: the fruit shrinks to nothing over 500 ms, Back.In).
             if (k.Kind == PhaseKind.Stand && k.UsesUp && k.Carrying != null && k.Seconds > 0)
                 eaten = (float)Math.Clamp((k.Elapsed + since) / k.Seconds, 0, 1);
+            // Execute (7e): the Shaman hops on its victim as it performs it (the old hop: up and down, twice).
+            if (k.Command == CommandKind.Execute && k.Kind == PhaseKind.Stand && k.Seconds > 0)
+            {
+                float f = (float)Math.Clamp((k.Elapsed + since) / k.Seconds, 0, 1);
+                at += new Vector2(0, -6 * Mathf.Abs(Mathf.Sin(f * Mathf.Pi * 2)));
+            }
         }
         // Frustrated: a small tremble on top of its quick loops (the old jitter), so it reads as upset, not busy.
-        if (command == CommandKind.Frustrated)
+        // A victim trembles where it waits, and a Shaman casting Bless shakes a little (7e; the old vibrate).
+        if (command is CommandKind.Frustrated or CommandKind.GetExecuted or CommandKind.Bless)
             at += new Vector2((float)GD.RandRange(-0.8, 0.8), (float)GD.RandRange(-0.8, 0.8));
         body.At = at;
         body.Placed = true;
@@ -282,7 +289,7 @@ public partial class GardenView
     // left, so it reads as a creature rather than another dot of a mote.
     void AddBody(Vector2 at, Color tint, float alpha, CrawlerKind kind)
     {
-        float r = kind == CrawlerKind.Chieftain ? bodyRadius + 1 : bodyRadius;
+        float r = kind == CrawlerKind.Elite ? bodyRadius + 1 : bodyRadius;
         crawlerBodies.AddRound(at, Textures.ShapeDiameter(r + EdgeWidth), Edge with { A = Edge.A * alpha });
         crawlerBodies.AddRound(at, Textures.ShapeDiameter(r), tint.Lightened(0.15f) with { A = alpha });
         crawlerBodies.AddRound(at + new Vector2(-0.35f, -0.35f) * r, Textures.ShapeDiameter(r * 0.35f),

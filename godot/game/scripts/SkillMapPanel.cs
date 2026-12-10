@@ -207,8 +207,8 @@ public partial class SkillGraph : Control
         [Skill.Sturdy1] = new(462, 176), [Skill.Sturdy2] = new(520, 124), [Skill.Sturdy3] = new(586, 44),
         [Skill.Dance] = new(540, 264), [Skill.Dance2] = new(628, 205), [Skill.Dance3] = new(710, 132),
         [Skill.Power] = new(562, 398), [Skill.Power2] = new(676, 338), [Skill.Power3] = new(783, 265),
-        [Skill.Chieftain] = new(749, 435), [Skill.ChiefSpeed] = new(897, 338), [Skill.ChiefHealth] = new(912, 435),
-        [Skill.ExtraChief] = new(1026, 316),
+        [Skill.Elite] = new(749, 435), [Skill.EliteSpeed] = new(897, 338), [Skill.EliteHealth] = new(912, 435),
+        [Skill.ExtraElite] = new(1026, 316),
         [Skill.Speed1] = new(726, 575), [Skill.Speed2] = new(863, 575), [Skill.Speed3] = new(1008, 560),
         [Skill.Tend] = new(655, 693), [Skill.Tend2] = new(786, 693), [Skill.Tend3] = new(932, 679), [Skill.TendRefresh] = new(780, 797),
         [Skill.Breed] = new(468, 712), [Skill.Breed2] = new(485, 827),
@@ -258,7 +258,7 @@ public partial class SkillGraph : Control
     };
 
     // Each branch's colour (the command colours; DESIGN.md): purple Research and Ponder, gold Power and Dance, brown
-    // Tend, blue Breed, grey Shaman and Chieftain. Jobs take its ink; boosts a lighter tint.
+    // Tend, blue Breed, grey Shaman and Elite. Jobs take its ink; boosts a lighter tint.
     static Color Hue(string group) => group switch
     {
         "Research" or "Ponder" or "Idle to Ponder" or "Wisdom" => new Color(0x8A4FE0FF),
@@ -266,7 +266,7 @@ public partial class SkillGraph : Control
         "Tend" or "Tend Refresh" or "Speed" => new Color(0xA0582EFF),
         "Breed" or "Eating" or "Longevity" => new Color(0x4466CCFF),
         "Crawlers" => new Color(0xB8BEC8FF),
-        _ => new Color(0x9097A3FF), // the Shaman's and the Chieftain's
+        _ => new Color(0x9097A3FF), // the Shaman's and the Elite's
     };
 
     public static Color Ink(SkillNode node) => node.Kind == SkillKind.Boost

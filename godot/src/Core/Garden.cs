@@ -1081,7 +1081,8 @@ public sealed class Garden
             if (node.HoldsGardenPower) stored += node.Power;
             production += made;
             upkeep += cost;
-            node.Life += seconds;
+            // (Tend Refresh, 7e: a tended Ember or Comet Bloom's whole life clock stops while it's tended.)
+            if (!(node.Tending > 0 && node.Spec.LifeSeconds > 0)) node.Life += seconds;
             node.Power = Math.Max(0, node.Power + (made - cost) * dt);
             node.Blob += BlobsPerHour(node) * hours;
             node.Buff = Math.Max(0, node.Buff - dt);
@@ -1686,7 +1687,7 @@ public sealed class Garden
     internal void BuffForTest(PlantNode part) => Buffs(part);
     internal bool BuffMoteForTest(PlantNode part) => TakesBuff(part);
 
-    void Buffs(PlantNode part)
+    internal void Buffs(PlantNode part)
     {
         if (!part.Spec.TakesBuffs) return; // (it passes untouched: Jeremy, Nov 3)
         part.Buff = (Tuning.BuffSeconds + (HubAt(NodeKind.Buffer, 3) ? Tuning.HubBuffSeconds : 0))
@@ -2214,6 +2215,14 @@ public sealed class Garden
         var node = SkillMap.Node(id);
         Tracking.Log(JournalKind.Learned, $"Skill learned: {node.Name}");
         Tracking.Event("Skill", $"{node.Name} (#{Colony.Skills.Bought}) for {cost:#,0} wisdom, {Colony.Wisdom:#,0} left");
+        return true;
+    }
+
+    // The player flags a crawler for Execute (7e; final): a Shaman will seek it. Logged for the playtest.
+    public bool FlagCrawler(Crawler crawler)
+    {
+        if (!Colony.Flag(crawler)) return false;
+        Tracking.Event("Flagged", $"{crawler.Type.Kind} that loves to {CommandLook.Name(crawler.Preference)}, at {crawler.Health:0%} health");
         return true;
     }
 

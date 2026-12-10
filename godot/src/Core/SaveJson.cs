@@ -11,8 +11,32 @@ public static class SaveJson
     {
         WriteIndented = false,
         PropertyNameCaseInsensitive = true,
-        Converters = { new NodeKindConverter(), new JsonStringEnumConverter() },
+        Converters =
+        {
+            new NodeKindConverter(),
+            // (The Chieftain became the Elite, Jeremy, Dec 10: its skill nodes were bought, inert, since 7d.)
+            new Legacy<Skill>(new() { ["Chieftain"] = Skill.Elite, ["ChiefSpeed"] = Skill.EliteSpeed,
+                ["ChiefHealth"] = Skill.EliteHealth, ["ExtraChief"] = Skill.ExtraElite }),
+            new Legacy<CrawlerKind>(new() { ["Chieftain"] = CrawlerKind.Elite }),
+            new JsonStringEnumConverter(),
+        },
     };
+
+    // An enum by name, as JsonStringEnumConverter writes it, reading names from before a rename too.
+    sealed class Legacy<T>(Dictionary<string, T> old) : JsonConverter<T> where T : struct, Enum
+    {
+        public override T Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.Number) return (T)Enum.ToObject(typeof(T), reader.GetInt32());
+            string name = reader.GetString()!;
+            return old.TryGetValue(name, out var value) ? value
+                : Enum.TryParse<T>(name, ignoreCase: true, out value) && Enum.IsDefined(value) ? value
+                : throw new JsonException($"Unknown {typeof(T).Name} \"{name}\"");
+        }
+
+        public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value.ToString());
+    }
 
     // Kind names a save may hold from before a rename (step 7a, Dec 4): the grove's berry became Watts, and wood became
     // the Berries. Read before the current names, so an old "Berry" is Watts, not the new Berries (which save as

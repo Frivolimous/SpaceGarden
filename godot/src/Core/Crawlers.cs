@@ -9,8 +9,8 @@ namespace SpaceGarden.Core;
 // carrying the time left over from one phase into the next, so a crawler's clock is exact whatever the step; drawing
 // (step 7c) eases between steps.
 
-// The kinds of crawler: the base crawler only, for now (7e adds the Chieftain and the Shaman).
-public enum CrawlerKind { Crawler, Chieftain, Shaman }
+// The kinds of crawler: the base crawler, and the Elite and the Shaman (7e) once their skill nodes are owned.
+public enum CrawlerKind { Crawler, Elite, Shaman }
 
 // Every command the crawlers will know, the base ones first. 7b ports Wander, Idle, Eat, Frustrated and Starving; the
 // learned jobs (7d) and the Shaman's (7e) are added as classes in Command.All and to a type's Commands.
@@ -24,7 +24,7 @@ public enum CommandKind
 public enum DeathCause { Starved, Pruned, Executed }
 
 // A kind of crawler, as the old CrawlerData: its health when born, its drain against the base crawler's
-// (Tuning.CrawlerDrainPerSecond: the old Chieftain's 0.00015 is 0.75 of it), its speed in links a second, the health
+// (Tuning.CrawlerDrainPerSecond: the old Elite's 0.00015 is 0.75 of it), its speed in links a second, the health
 // it breeds past (Breed, 7d), how many may live at once (0: any), the commands it knows and the ones it may love.
 public sealed record CrawlerType(CrawlerKind Kind)
 {
@@ -41,6 +41,8 @@ public sealed record CrawlerType(CrawlerKind Kind)
     public int FrustratedRepeat { get; init; } = 3;
     // Whether the jobs the colony learns (7d) join its commands and its preference pool (the Shaman's are its own, 7e).
     public bool LearnsJobs { get; init; } = true;
+    // Jobs it never learns (the Elite's Breed, 7e).
+    public CommandKind[] NeverLearns { get; init; } = [];
 }
 
 public static class CrawlerTypes
@@ -54,7 +56,31 @@ public static class CrawlerTypes
         Preferences = [CommandKind.Wander],
     };
 
-    public static readonly Dictionary<CrawlerKind, CrawlerType> All = new() { [CrawlerKind.Crawler] = Crawler };
+    // The Elite (7e; the old 'chieftain', a stat variant): 1.5 health, 0.75 of the drain, 1.5 the speed, one at most
+    // (+1 with Extra Elite: Colony.MaxCount). It learns every job but Breed (Jeremy, Dec 10).
+    public static readonly CrawlerType Elite = Crawler with
+    {
+        Kind = CrawlerKind.Elite,
+        Health = Tuning.EliteTypeHealth, DrainScale = Tuning.EliteTypeDrain, Speed = Tuning.CrawlerSpeed * Tuning.EliteTypeSpeed,
+        MaxCount = 1, NeverLearns = [CommandKind.Breed],
+    };
+
+    // The Shaman (7e; the old 'shaman'): 0.65 of the drain, 0.7 the speed, one at most (+1 with Extra Shaman), never
+    // breeding. Its commands are its own: the base ones and Bless, then Buff and Execute once their nodes are owned
+    // (Colony.CommandsOf); it may love Wander or Bless, or Buff once owned (the old preferenceList). The old wander and
+    // idle repeat once.
+    public static readonly CrawlerType Shaman = new(CrawlerKind.Shaman)
+    {
+        DrainScale = Tuning.ShamanDrain, Speed = Tuning.CrawlerSpeed * Tuning.ShamanSpeed, BreedAbove = 10, MaxCount = 1,
+        Commands = [CommandKind.Wander, CommandKind.Idle, CommandKind.Eat, CommandKind.Frustrated, CommandKind.Starving, CommandKind.Bless],
+        Preferences = [CommandKind.Wander, CommandKind.Bless],
+        WanderRepeat = 1, IdleRepeat = 1, LearnsJobs = false,
+    };
+
+    public static readonly Dictionary<CrawlerKind, CrawlerType> All = new()
+    {
+        [CrawlerKind.Crawler] = Crawler, [CrawlerKind.Elite] = Elite, [CrawlerKind.Shaman] = Shaman,
+    };
 }
 
 // What a crawler is doing within its command: walking a path, looping about the part it stands on (the old idle
@@ -89,8 +115,15 @@ public sealed class Crawler
     // A Breed ended past its breeding health: the colony's rule halves it and a child is born, next step (only a Breed
     // breeds; Jeremy, Dec 10). Not saved.
     public bool BreedDue;
-    // Reserved for Execute (7e): flagged by the player, final. Saved.
+    // Flagged by the player for Execute (7e): final, saved. A Shaman then seeks it (Colony.Flag).
     public bool Flagged;
+    // The Shaman coming to execute it (it trembles in place, GetExecuted, while that Shaman is on its way), and for a
+    // Shaman, the crawler it's after. Not saved: a loaded flagged crawler is sought again.
+    public Crawler? Executioner, Victim;
+    // Executed: its health is −100 and the colony's rule kills it, next step (as the old code). Not saved.
+    public bool ExecuteDue;
+    // Bless (7e): seconds of it left, and how much faster it is meanwhile (+25%, +35% with Bless II). Not saved.
+    public double Blessed, BlessBonus;
 
     // The part it stands on, and while walking the next one and how far along the link it is (0-1). In a coarse step
     // a walk jumps whole, so At stays where it started until it ends.
@@ -123,9 +156,10 @@ public sealed class Crawler
         Preference = preference;
     }
 
-    // Its speed in links a second: its type's, × the colony's Speed skills (Colony.SpeedScale, kept up to date by the colony).
+    // Its speed in links a second: its type's, × the colony's Speed skills (and Elite Speed: Colony.SpeedScaleOf, kept
+    // up to date by the colony), × a Shaman's blessing while it lasts.
     public double SpeedScale = 1;
-    public double Speed => Type.Speed * SpeedScale;
+    public double Speed => Type.Speed * SpeedScale * (Blessed > 0 ? 1 + BlessBonus : 1);
 
     // The card's Move: the old speed a tick × 1000 (the base crawler's 10).
     public int Move => (int)Math.Round(Speed / Tuning.TicksPerSecond * 1000);
@@ -186,7 +220,7 @@ public abstract class Command
     {
         new WanderCommand(), new IdleCommand(), new EatCommand(), new FrustratedCommand(), new StarvingCommand(),
         new ResearchCommand(), new PowerCommand(), new BreedCommand(), new DanceCommand(), new TendCommand(),
-        new PonderCommand(),
+        new PonderCommand(), new BlessCommand(), new BuffCommand(), new ExecuteCommand(), new GetExecutedCommand(),
     }.ToDictionary(c => c.Kind);
 }
 
@@ -556,13 +590,15 @@ sealed class DanceCommand : Command
 // CrawlerTendWeight × the share of the garden's fruit slots without a fruit (×3 loved), 0 with none missing or no grove.
 // It walks to the nearest grove (a part that sends growth) not being tended, else the nearest, and for CrawlerTendSeconds
 // it bobs about it (idle loops) while the grove sends growth blobs CrawlerTendBoost times as fast (PlantNode.Tending,
-// counted down with the economy). No grove in reach: Frustrated. (Tend Refresh, a skill node, comes later.)
+// counted down with the economy). No grove in reach: Frustrated. With Tend Refresh (7e; Jeremy, Dec 10), an Ember or a
+// Comet Bloom (a part with a life cycle) is a target too, and its whole life clock stops while it's tended (see
+// Garden's economy step); Tend's weight is unchanged.
 sealed class TendCommand : Command
 {
     public override CommandKind Kind => CommandKind.Tend;
 
     static bool Grove(PlantNode node) => node.Spec.Sends == BlobKind.Growth;
-    static bool Untended(PlantNode node) => Grove(node) && node.Tending <= 0;
+    internal static bool Fading(PlantNode node) => !node.Spec.IsFruit && node.Spec.LifeSeconds > 0;
 
     // The share the weight is worked from: fruit slots without a fruit ÷ the garden's fruit slots; null with none
     // missing or no grove.
@@ -586,7 +622,9 @@ sealed class TendCommand : Command
 
     public override void Start(Crawler crawler, Colony colony)
     {
-        if ((colony.FindPath(crawler.At, Untended) ?? colony.FindPath(crawler.At, Grove)) is not { } path)
+        bool refresh = colony.Owns(Skill.TendRefresh);
+        bool target(PlantNode n) => Grove(n) || refresh && Fading(n);
+        if ((colony.FindPath(crawler.At, n => target(n) && n.Tending <= 0) ?? colony.FindPath(crawler.At, target)) is not { } path)
         {
             colony.Frustrate(crawler, Kind);
             return;
@@ -594,7 +632,7 @@ sealed class TendCommand : Command
         colony.Walk(crawler, path, 1, () =>
         {
             var grove = crawler.At;
-            if (!Grove(grove)) return;
+            if (!target(grove)) return;
             grove.Tending = Tuning.CrawlerTendSeconds;
             grove.TendBoost = colony.TendBoost;
             colony.Tended++;
@@ -616,6 +654,137 @@ sealed class PonderCommand : Command
     public override CommandKind Kind => CommandKind.Ponder;
     public override double Weight(Crawler crawler, Colony colony) => colony.PonderWeight * Love(crawler, Kind);
     public override void Start(Crawler crawler, Colony colony) => colony.Stand(crawler, Tuning.CrawlerPonderSeconds, null);
+}
+
+// Bless (white; the Shaman's, the old BuffCommand; Jeremy, Dec 10): weight ShamanBlessWeight while another crawler not
+// blessed now stands on the Shaman's part or the next one (×3 loved), else 0. The Shaman casts where it stands for
+// ShamanCastSeconds on one of them (one on its own part first, else one next to it, at random); the crawler isn't
+// paused, and if it's alive when the cast ends it is 1 + Colony.BlessBonus as fast for ShamanBlessSeconds.
+sealed class BlessCommand : Command
+{
+    public override CommandKind Kind => CommandKind.Bless;
+
+    static bool Next(PlantNode a, PlantNode b) => a.Parent == b || b.Parent == a;
+    internal static bool Blessable(Crawler shaman, Crawler c) =>
+        c != shaman && !c.Dead && c.Blessed <= 0 && (c.At == shaman.At || Next(c.At, shaman.At));
+
+    public override double Weight(Crawler crawler, Colony colony) =>
+        colony.Crawlers.Any(c => Blessable(crawler, c)) ? Tuning.ShamanBlessWeight * Love(crawler, Kind) : 0;
+
+    public override void Start(Crawler crawler, Colony colony)
+    {
+        var near = colony.Crawlers.Where(c => Blessable(crawler, c)).ToList();
+        if (near.Count == 0)
+        {
+            colony.Frustrate(crawler, Kind);
+            return;
+        }
+        var here = near.Where(c => c.At == crawler.At).ToList();
+        if (here.Count > 0) near = here;
+        var target = near[colony.Dice.Next(near.Count)];
+        colony.Stand(crawler, Tuning.ShamanCastSeconds, () =>
+        {
+            if (target.Dead) return;
+            target.Blessed = Tuning.ShamanBlessSeconds;
+            target.BlessBonus = colony.BlessBonus;
+            colony.Blessings++;
+        });
+    }
+}
+
+// Buff (white; the Shaman's, new; Jeremy, Dec 10): weighs by the links to the nearest part that takes a buff and has
+// none (or under BuffRefreshSeconds of one): ShamanBuffWeights (60 at 1 link or less, 40 at 2, 20 at 3), else 0 (×3
+// loved). It walks there and in ShamanCastSeconds buffs it as a Buffer's mote would (Garden.Buffs). No such part in
+// reach: Frustrated.
+sealed class BuffCommand : Command
+{
+    public override CommandKind Kind => CommandKind.Buff;
+
+    internal static bool Unbuffed(PlantNode n) => !n.Spec.IsFruit && n.Spec.TakesBuffs && n.Buff < Tuning.BuffRefreshSeconds;
+
+    public override double Weight(Crawler crawler, Colony colony)
+    {
+        var weights = Tuning.ShamanBuffWeights;
+        return colony.LinksTo(crawler.At, Unbuffed, weights.Length - 1) is { } links ? weights[links] * Love(crawler, Kind) : 0;
+    }
+
+    public override void Start(Crawler crawler, Colony colony)
+    {
+        if (colony.FindPath(crawler.At, Unbuffed) is not { } path)
+        {
+            colony.Frustrate(crawler, Kind);
+            return;
+        }
+        colony.Walk(crawler, path, 1, () => colony.Stand(crawler, Tuning.ShamanCastSeconds, () =>
+        {
+            var part = crawler.At;
+            if (part.Removed || !part.Spec.TakesBuffs) return;
+            colony.Garden.Buffs(part);
+            colony.ShamanBuffs++;
+        }));
+    }
+}
+
+// Execute (grey; the Shaman's; DESIGN.md, Decided Dec 4: Execute; Jeremy, Dec 10: weight ShamanExecuteWeight while a
+// flagged crawler waits that no other Shaman is after). The Shaman seeks the nearest one: it trembles where it stands
+// (GetExecuted) while the Shaman walks to it, the Shaman takes ShamanCastSeconds to perform it, the victim dies
+// (Executed: its health −100, as the old code, and the colony's rule kills it), and the Shaman loops back and rests
+// ShamanRestSeconds. A Shaman that turns to anything else lets its victim go (Colony.SetCommand).
+sealed class ExecuteCommand : Command
+{
+    public override CommandKind Kind => CommandKind.Execute;
+
+    internal static bool Waiting(Crawler shaman, Crawler c) =>
+        c.Flagged && !c.Dead && !c.ExecuteDue && c != shaman
+        && (c.Executioner is not { } other || other == shaman || other.Dead || other.Victim != c);
+
+    public override double Weight(Crawler crawler, Colony colony) =>
+        colony.Crawlers.Any(c => Waiting(crawler, c)) ? Tuning.ShamanExecuteWeight * Love(crawler, Kind) : 0;
+
+    public override void Start(Crawler crawler, Colony colony)
+    {
+        Crawler? WaitingAt(PlantNode n) => colony.Crawlers.FirstOrDefault(c => c.At == n && Waiting(crawler, c));
+        if (colony.FindPath(crawler.At, n => WaitingAt(n) != null) is not { } path)
+        {
+            colony.Frustrate(crawler, Kind);
+            return;
+        }
+        var victim = WaitingAt(path.Count == 0 ? crawler.At : path[^1])!;
+        colony.SetCommand(victim, CommandKind.GetExecuted);
+        crawler.Victim = victim;
+        victim.Executioner = crawler;
+        colony.Walk(crawler, path, 1, () =>
+        {
+            if (victim.Dead || victim.At != crawler.At)
+            {
+                crawler.Victim = null;
+                return;
+            }
+            colony.Stand(crawler, Tuning.ShamanCastSeconds, () =>
+            {
+                crawler.Victim = null;
+                if (victim.Dead) return;
+                victim.Health = -100;
+                victim.ExecuteDue = true;
+                colony.Executions++;
+                colony.Loop(crawler, 1, () => colony.Stand(crawler, Tuning.ShamanRestSeconds, null));
+            });
+        });
+    }
+}
+
+// Get Executed (red; the old GetExecutedCommand): set only by a Shaman coming to execute it. It trembles where it stands,
+// a second at a time, while that Shaman is still after it; let go, it picks again. Never rolled.
+sealed class GetExecutedCommand : Command
+{
+    public override CommandKind Kind => CommandKind.GetExecuted;
+    public override double Weight(Crawler crawler, Colony colony) => 0;
+
+    public override void Start(Crawler crawler, Colony colony) => colony.Stand(crawler, 1, () =>
+    {
+        if (crawler.ExecuteDue || crawler.Executioner is { Dead: false } shaman && shaman.Victim == crawler) Start(crawler, colony);
+        else crawler.Executioner = null;
+    });
 }
 
 // Starving (dark blue): set only when Eat finds no food. Walks to the nearest part that bears Berries and loops there
@@ -755,6 +924,8 @@ public sealed class Colony
     // The other jobs (7d): children bred, dances finished and the power they gave, tends (and those that completed
     // what was forming).
     public int Bred, Danced, Tended;
+    // The Shaman's (7e): crawlers blessed, parts buffed, crawlers executed.
+    public int Blessings, ShamanBuffs, Executions;
     public double DancePower;
 
     // Wisdom (7d, minimal; DESIGN.md, Wisdom and the skill map): every living crawler earns CrawlerWisdomPerMinute, one
@@ -804,8 +975,8 @@ public sealed class Colony
     }
 
     // ==== SKILLS (7d; Jeremy, Dec 10; the numbers in Tuning, Skill…) ==== \\
-    // A job node teaches its job (Colony.Learn). The 7e nodes (the Shaman's and the Chieftain's, Tend Refresh) are
-    // owned and saved but do nothing yet.
+    // A job node teaches its job (Colony.Learn). The 7e nodes (the Shaman's and the Elite's, Tend Refresh) are read
+    // where they act: the types (NextType, MaxCount), the commands (CommandsOf) and Tend (TendCommand).
 
     // The job a node teaches, if it's one of the colony's six.
     public static CommandKind? JobOf(Skill id) => id switch
@@ -822,7 +993,7 @@ public sealed class Colony
     void Gained(Skill id)
     {
         if (JobOf(id) is { } job) Learn(job);
-        foreach (var c in Crawlers) c.SpeedScale = SpeedScale;
+        foreach (var c in Crawlers) c.SpeedScale = SpeedScaleOf(c.Type);
     }
 
     // How many of these the colony owns (a chain's levels).
@@ -850,10 +1021,12 @@ public sealed class Colony
     // Full health, a share of the type's (Sturdy: +15% each): what a crawler is born with at a Home, and what eating
     // and breeding are measured against.
     public double SturdyScale => 1 + Tuning.SkillSturdyStep * Levels(Skill.Sturdy1, Skill.Sturdy2, Skill.Sturdy3);
-    public double MaxHealth(CrawlerType type) => type.Health * SturdyScale;
+    // A Elite with Elite Health: its own +50% (7e).
+    public double MaxHealth(CrawlerType type) =>
+        type.Health * SturdyScale * (type.Kind == CrawlerKind.Elite && Owns(Skill.EliteHealth) ? 1 + Tuning.SkillEliteHealth : 1);
     // It eats below half its full health (Tuning.CrawlerEatBelow of it).
     public double EatBelow(Crawler c) => Tuning.CrawlerEatBelow * MaxHealth(c.Type);
-    // It breeds past its type's share of full health (1.6; 1.25 with Breed II), if it knows Breed (a Chieftain won't, 7e).
+    // It breeds past its type's share of full health (1.6; 1.25 with Breed II), if it knows Breed (a Elite won't, 7e).
     public double BreedAbove(Crawler c) => (Owns(Skill.Breed2) ? Tuning.SkillBreed2Above : c.Type.BreedAbove) * MaxHealth(c.Type);
     // Speed: +10% each.
     public double SpeedScale => 1 + Tuning.SkillSpeedStep * Levels(Skill.Speed1, Skill.Speed2, Skill.Speed3);
@@ -882,13 +1055,99 @@ public sealed class Colony
         return true;
     }
 
-    // What a crawler can do: its type's commands, then the jobs learned (ties go to the first, so the base ones).
+    // What a crawler can do: its type's commands, then the jobs learned (ties go to the first, so the base ones; a
+    // Elite never Breed), or a Shaman's own nodes: Buff, then Execute, once owned (7e).
     public IEnumerable<CommandKind> CommandsOf(CrawlerType type) =>
-        type.LearnsJobs ? type.Commands.Concat(learned) : type.Commands;
+        type.Kind == CrawlerKind.Shaman ? type.Commands.Concat(ShamanSkills(lovable: false))
+        : type.LearnsJobs ? type.Commands.Concat(learned.Except(type.NeverLearns)) : type.Commands;
 
-    // What a newborn may love: its type's pool, then the jobs learned.
-    public CommandKind[] PreferencesOf(CrawlerType type) =>
-        type.LearnsJobs && learned.Count > 0 ? [.. type.Preferences, .. learned] : type.Preferences;
+    // What a newborn may love: its type's pool, then the jobs learned (a Shaman: Buff once owned).
+    public CommandKind[] PreferencesOf(CrawlerType type)
+    {
+        if (type.Kind == CrawlerKind.Shaman) return [.. type.Preferences, .. ShamanSkills(lovable: true)];
+        if (!type.LearnsJobs || learned.Count == 0) return type.Preferences;
+        return [.. type.Preferences, .. learned.Except(type.NeverLearns)];
+    }
+
+    IEnumerable<CommandKind> ShamanSkills(bool lovable)
+    {
+        if (Owns(Skill.Buff)) yield return CommandKind.Buff;
+        if (Owns(Skill.Execute) && !lovable) yield return CommandKind.Execute;
+    }
+
+    // ==== THE SHAMAN AND THE CHIEFTAIN (7e; Jeremy, Dec 10; the numbers in Tuning) ==== \\
+
+    // How many of a type may live at once (0: any): one Elite, +1 with Extra Elite; one Shaman, +1 with Extra Shaman.
+    public int MaxCount(CrawlerType type) => type.MaxCount == 0 ? 0 : type.MaxCount + type.Kind switch
+    {
+        CrawlerKind.Elite when Owns(Skill.ExtraElite) => 1,
+        CrawlerKind.Shaman when Owns(Skill.ExtraShaman) => 1,
+        _ => 0,
+    };
+
+    // Whether a type may be born now: the base crawler always; the Elite and the Shaman once their node is owned,
+    // while fewer than their MaxCount live.
+    public bool Available(CrawlerType type) => type.Kind switch
+    {
+        CrawlerKind.Elite when !Owns(Skill.Elite) => false,
+        CrawlerKind.Shaman when !Owns(Skill.Shaman) => false,
+        _ => type.MaxCount == 0 || Crawlers.Count(c => c.Type.Kind == type.Kind) < MaxCount(type),
+    };
+
+    // The next crawler born (at a Home or by breeding): a random type of those available, as the old
+    // determineNextCrawler (the dice are rolled only with a choice to make).
+    public CrawlerType NextType()
+    {
+        var types = CrawlerTypes.All.Values.Where(Available).ToList();
+        return types.Count == 1 ? types[0] : types[Dice.Next(types.Count)];
+    }
+
+    // A crawler's speed scale: the Speed nodes', × 1.5 for a Elite with Elite Speed.
+    public double SpeedScaleOf(CrawlerType type) =>
+        SpeedScale * (type.Kind == CrawlerKind.Elite && Owns(Skill.EliteSpeed) ? 1 + Tuning.SkillEliteSpeed : 1);
+
+    // How much faster a blessed crawler is: +25%, +35% with Bless II.
+    public double BlessBonus => Tuning.ShamanBlessBonus + (Owns(Skill.Bless2) ? Tuning.SkillBless2 : 0);
+
+    // Whether the player can flag a crawler for Execute: with Execute owned, one not flagged yet, and not a Shaman (no
+    // Shaman would seek it but another).
+    public bool CanFlag(Crawler c) => Owns(Skill.Execute) && !c.Flagged && !c.Dead && c.Type.Kind != CrawlerKind.Shaman;
+
+    // Flags it (final: there is no un-flagging); a Shaman seeks it next time it picks (see ExecuteCommand).
+    public bool Flag(Crawler c)
+    {
+        if (!CanFlag(c)) return false;
+        c.Flagged = true;
+        return true;
+    }
+
+    // The links from a part to the nearest that meets the condition, if it's no more than max away (0: this one).
+    internal int? LinksTo(PlantNode from, Func<PlantNode, bool> goal, int max)
+    {
+        int d = 0;
+        foreach (var ring in Rings(from, max))
+        {
+            foreach (var n in ring)
+                if (goal(n)) return d;
+            d++;
+        }
+        return null;
+    }
+
+    IEnumerable<List<PlantNode>> Rings(PlantNode from, int links)
+    {
+        var seen = new HashSet<PlantNode> { from };
+        var ring = new List<PlantNode> { from };
+        for (int d = 0; d <= links && ring.Count > 0; d++)
+        {
+            yield return ring;
+            var next = new List<PlantNode>();
+            foreach (var n in ring)
+                foreach (var m in Walkable(n))
+                    if (seen.Add(m)) next.Add(m);
+            ring = next;
+        }
+    }
     public readonly Dictionary<DeathCause, int> Deaths = new();
     public int Died => Deaths.Values.Sum();
 
@@ -904,11 +1163,11 @@ public sealed class Colony
     // its type's pool.
     public Crawler Spawn(PlantNode at, CrawlerType? type = null, double? health = null, CommandKind? preference = null)
     {
-        type ??= CrawlerTypes.Crawler;
+        type ??= NextType();
         var pool = PreferencesOf(type);
         var crawler = new Crawler(nextId++, type, at, health ?? MaxHealth(type), preference ?? pool[Dice.Next(pool.Length)])
         {
-            SpeedScale = SpeedScale,
+            SpeedScale = SpeedScaleOf(type),
         };
         Crawlers.Add(crawler);
         Born++;
@@ -930,6 +1189,7 @@ public sealed class Colony
         crawler.Cause = cause;
         Unclaim(crawler);
         crawler.Carrying = null; // lost with it
+        crawler.Victim = null;
         crawler.Phase = null;
         crawler.Plan.Clear();
         Crawlers.Remove(crawler);
@@ -960,7 +1220,7 @@ public sealed class Colony
             var c = Crawlers[i];
             if (c.Health <= 0)
             {
-                Kill(c, DeathCause.Starved);
+                Kill(c, c.ExecuteDue ? DeathCause.Executed : DeathCause.Starved);
                 i--;
                 continue;
             }
@@ -976,6 +1236,7 @@ public sealed class Colony
             }
             Earn(BaseWisdomPerMinute * seconds / 60);
             c.Health -= DrainPerSecond * LongevityScale * c.Type.DrainScale * seconds;
+            c.Blessed = Math.Max(0, c.Blessed - seconds);
             Advance(c, seconds);
         }
     }
@@ -1045,6 +1306,7 @@ public sealed class Colony
         c.Progress = 0;
         Unclaim(c);
         if (kind != CommandKind.Frustrated) c.FrustratedBy = null;
+        c.Victim = null; // (a Shaman turning to anything else lets its victim go; Execute sets it again)
         c.Command = kind;
         if (kind == CommandKind.Starving) lastHungry = Clock;
         Command.All[kind].Start(c, this);
@@ -1341,7 +1603,7 @@ public sealed class Colony
     internal void Load(CrawlerSave save, PlantNode at)
     {
         var type = CrawlerTypes.All.GetValueOrDefault(save.Type, CrawlerTypes.Crawler);
-        var crawler = new Crawler(nextId++, type, at, save.Health, save.Preference) { Flagged = save.Flagged, SpeedScale = SpeedScale };
+        var crawler = new Crawler(nextId++, type, at, save.Health, save.Preference) { Flagged = save.Flagged, SpeedScale = SpeedScaleOf(type) };
         Crawlers.Add(crawler);
         SetCommand(crawler, CommandKind.Idle);
     }

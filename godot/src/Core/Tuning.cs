@@ -482,4 +482,25 @@ public static class Tuning
     public const double SkillDanceStep = 0.25;
     public const double SkillIdleToPonderLess = 5, SkillIdleToPonderMore = 10;
     public const double SkillSturdyStep = 0.15, SkillSpeedStep = 0.1, SkillEatingHealth = 0.1, SkillLongevityStep = 0.1;
+
+    // ==== THE SHAMAN AND THE CHIEFTAIN (step 7e; DESIGN.md, Built in 7e) ==== \\
+    // The types, from the old CrawlerData, against the base crawler: the Elite 1.5 health, 0.75 of the drain
+    // (0.00015 a tick), 1.5 the speed (0.015); the Shaman 0.65 of the drain (0.00013) and 0.7 the speed (0.007). One of
+    // each at most, +1 with Extra Elite and Extra Shaman. Elite Speed and Elite Health: the Elite's own +50% each.
+    public const double EliteTypeHealth = 1.5, EliteTypeDrain = 0.75, EliteTypeSpeed = 1.5;
+    public const double ShamanDrain = 0.65, ShamanSpeed = 0.7;
+    public const double SkillEliteSpeed = 0.5, SkillEliteHealth = 0.5;
+    // Bless (Jeremy, Dec 10): weighs ShamanBlessWeight while a crawler not blessed now stands on the Shaman's part or the
+    // next one (×3 loved), else 0. It takes the Shaman ShamanCastSeconds where it stands (the crawler isn't paused), and
+    // the crawler is then 1 + ShamanBlessBonus as fast for ShamanBlessSeconds (+SkillBless2 with Bless II). Not saved.
+    public const double ShamanBlessWeight = 60, ShamanBlessBonus = 0.25, SkillBless2 = 0.1, ShamanBlessSeconds = 30;
+    public const double ShamanCastSeconds = 2;
+    // Buff (Jeremy, Dec 10): by the links to the nearest part that takes a buff and has none (or under
+    // BuffRefreshSeconds of one): 60 at 1 link or less, 40 at 2, 20 at 3, else 0 (×3 loved). It walks there and buffs it
+    // in ShamanCastSeconds, as a Buffer's mote would.
+    public static readonly double[] ShamanBuffWeights = [60, 60, 40, 20];
+    // Execute (Jeremy, Dec 10): weighs ShamanExecuteWeight while a flagged crawler waits that no other Shaman is after.
+    // It walks to it (the victim trembles where it is), takes ShamanCastSeconds to perform it, loops back and rests
+    // ShamanRestSeconds (the old 2000/60 ticks).
+    public const double ShamanExecuteWeight = 100, ShamanRestSeconds = 0.55;
 }

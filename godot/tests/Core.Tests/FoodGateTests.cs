@@ -287,6 +287,43 @@ public class FoodGateTests
         }
     }
 
+    // Step 7e: the Shaman (Bless, Buff, Execute) and the Elite (Elite Speed) in the small garden with a lab and its
+    // two carrying jobs, crawlers that never tire, a Shaman and a Elite born at the core and one crawler flagged,
+    // seeds 1 to 4, 24 hours live and caught up: the survivors and the executions agree exactly, blessings and buffs
+    // within 5%.
+    [Fact]
+    public void ACatchUpAgreesWithLivingThroughItWithTheShaman()
+    {
+        (int Alive, int Executed, int Blessed, int Buffed, int Researched) Run(int seed, bool coarse)
+        {
+            var garden = Carrying(seed, sink: true);
+            var colony = garden.Colony;
+            foreach (var skill in new[] { Skill.Shaman, Skill.Bless2, Skill.Buff, Skill.Execute, Skill.Elite, Skill.EliteSpeed })
+                colony.Grant(skill);
+            colony.Spawn(garden.Core, CrawlerTypes.Shaman);
+            colony.Spawn(garden.Core, CrawlerTypes.Elite);
+            garden.FlagCrawler(colony.Crawlers.First(c => c.Type.Kind == CrawlerKind.Crawler));
+            Leave(garden, 24, coarse);
+            return (colony.Crawlers.Count, colony.Executions, colony.Blessings, colony.ShamanBuffs, colony.Researched);
+        }
+        var fine = Enumerable.Range(1, 4).AsParallel().AsOrdered().Select(s => Run(s, false)).ToArray();
+        var coarse = Enumerable.Range(1, 4).AsParallel().AsOrdered().Select(s => Run(s, true)).ToArray();
+        string Say((int Alive, int Executed, int Blessed, int Buffed, int Researched)[] r) =>
+            $"alive {r.Sum(x => x.Alive)}, executed {r.Sum(x => x.Executed)}, blessed {r.Sum(x => x.Blessed)}, "
+            + $"buffed {r.Sum(x => x.Buffed)}, researched {r.Sum(x => x.Researched)}";
+        string both = $"fine: {Say(fine)}; coarse: {Say(coarse)}";
+        Console.WriteLine(both);
+        Assert.Equal(fine.Sum(r => r.Alive), coarse.Sum(r => r.Alive));
+        Assert.Equal(4, fine.Sum(r => r.Executed));
+        Assert.Equal(4, coarse.Sum(r => r.Executed));
+        foreach (var count in new Func<(int, int, int Blessed, int Buffed, int Researched), double>[] { r => r.Blessed, r => r.Buffed, r => r.Researched })
+        {
+            double f = fine.Sum(count), c = coarse.Sum(count);
+            Assert.True(f > 100, both);
+            Assert.True(c >= 0.95 * f && c <= 1.05 * f, both);
+        }
+    }
+
     // FOODGATE=5: Breed against the food gate (step 7d, jobs). The one-grove sweep (every basic grove of seeds 1-3, a
     // Home near it, one crawler) and the stable gardens (seeds 1-3, 3 Homes near the groves), left alone (caught up):
     // with no jobs, with Breed alone, and with all six, at each margin of BREEDMARGIN (default 1.25,1.5; Breed's
