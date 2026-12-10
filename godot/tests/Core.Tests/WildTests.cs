@@ -242,7 +242,7 @@ public class WildTests
         var takes = new[]
         {
             NodeKind.Generator, NodeKind.Lab, NodeKind.Grove, NodeKind.Core, NodeKind.Pulsar, NodeKind.TwinStar,
-            NodeKind.Ember, NodeKind.LumberGrove, NodeKind.SeedPod, NodeKind.WildLab, NodeKind.Lichen,
+            NodeKind.Ember, NodeKind.Orchard, NodeKind.SeedPod, NodeKind.WildLab, NodeKind.Lichen,
         };
         var passes = new[]
         {

@@ -131,7 +131,9 @@ public sealed class Tracking
         tracking.MostParts = save.MostParts;
         tracking.MostMainNodes = save.MostMainNodes;
         tracking.History.Load(save.History);
-        tracking.Journal.AddRange(save.Journal);
+        // (The Lumber Grove is the Orchard since Dec 10, the 7g design: its old journal lines read the new name.)
+        tracking.Journal.AddRange(save.Journal.Select(e => e.Text.Contains("Lumber Grove")
+            ? e with { Text = e.Text.Replace("a Lumber Grove", "an Orchard").Replace("Lumber Grove", "Orchard") } : e));
         tracking.Firsts.UnionWith(save.Firsts);
         // A save from before step 5d has no discoveries: the kinds it grew count as found at its start.
         if (save.Discovered != null) foreach (var (kind, age) in save.Discovered) tracking.Discovered[kind] = age;

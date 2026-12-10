@@ -5,7 +5,7 @@ namespace SpaceGarden.Core;
 // base and are white (so are the Amplifier and the Resistor). A stem or generator kind (but the Amplifier and the Resistor) takes its base kind's slot as
 // well as a wild flower slot. Description is the table's Effect, the Codex's line alone; WildSpec.Quirk is the card's alone (Jeremy, Nov 4: each worded for its place). Their
 // numbers are Jeremy's table of Nov 3, here; their quirks' are in Tuning (Wild flowers). Their fruit: every fruit adds a
-// tenth to its flower's main effect (the Lumber Grove's Berries too, which crawlers will eat: see NodeSpecs), but leaves (a
+// tenth to its flower's main effect (the Orchard's Berries too, which crawlers will eat: see NodeSpecs), but leaves (a
 // quarter off its upkeep) and glow, a white fruit that sends buff blobs, one a minute.
 static class WildFlowers
 {
@@ -105,10 +105,12 @@ static class WildFlowers
         };
 
         // The grove kinds. A growth blob of BlobValue 2 carries 0.2 growth, twice a grove's.
-        yield return Wild(grove, NodeKind.LumberGrove, "Lumber Grove", Shape.Star8, 0xC8661E, WildUnlock.Start,
-            "A grove that produces way more growth.\nFruit: 5 Berries", "Double growth motes.") with
+        // The Orchard (the Lumber Grove until Dec 10, the 7g design): 2 Berries (was 5, too strong on a grove), so a
+        // blob every 2.8 s (was 3.5 s), the same growth as before with every fruit ripe (1.2 × 1.25 = 1.5).
+        yield return Wild(grove, NodeKind.Orchard, "Orchard", Shape.Star8, 0xC8661E, WildUnlock.Start,
+            "A grove that produces way more growth.\nFruit: 2 Berries", "Double growth motes.") with
         {
-            Fruit = NodeKind.Berries, MaxFruits = 5, BlobsPerHour = 3600 / 3.5f, BlobValue = 2,
+            Fruit = NodeKind.Berries, MaxFruits = Tuning.OrchardBerries, BlobsPerHour = 3600 / Tuning.OrchardBlobSeconds, BlobValue = 2,
             PowerStore = 300, PowerPerSecond = -7, PowerTransferPerSecond = 15,
         };
         yield return Wild(grove, NodeKind.SeedPod, "Seed Pod", Shape.Oval, 0xEA8A34, WildUnlock.Start,
@@ -130,6 +132,23 @@ static class WildFlowers
         {
             Radius = stem.Radius, Fruit = NodeKind.Leaf, MaxFruits = 4, BlobsPerHour = 600, BlobValue = 2,
             PowerStore = 150, PowerPerSecond = -6, PowerTransferPerSecond = 0,
+        };
+
+        // The Home kinds (the 7g design, Jeremy, Dec 10), grown only from a planted Home bud (passive buds are never
+        // Homes). Each counts as a Home for crawlers being born, and has the Home's numbers but its upkeep and Berries
+        // (Jeremy, Dec 10); neither takes the Home path's cuts to its upkeep.
+        var home = basic[NodeKind.Home];
+        yield return Wild(home, NodeKind.Shrine, "Shrine", Shape.Sparkle, 0x6CC4FF, WildUnlock.Start,
+            $"A Home that inspires: crawlers within {Tuning.ShrineReach} links of it earn {Tuning.ShrineBonus:0%} more wisdom (the best Shrine in reach counts, not the sum).\nFruit: {Tuning.ShrineBerries} Berry",
+            "Crawlers near it earn more wisdom.") with
+        {
+            MaxFruits = Tuning.ShrineBerries, PowerPerSecond = -Tuning.ShrineUpkeep,
+        };
+        yield return Wild(home, NodeKind.WildHome, "Wild Home", Shape.Cluster, 0x1F64E0, WildUnlock.Start,
+            $"A Home bearing many more Berries, for much more drain.\nFruit: {Tuning.WildHomeBerries} Berries",
+            "More Berries, more drain.") with
+        {
+            MaxFruits = Tuning.WildHomeBerries, PowerPerSecond = -Tuning.WildHomeUpkeep,
         };
 
         // The passive-only kinds.

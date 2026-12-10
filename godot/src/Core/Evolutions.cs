@@ -17,7 +17,7 @@ public enum EvolutionKind
 // - Labs (the lab, the Wild Lab and the Lichen): the genes each blob carries, and their upkeep (Rapid Evolution).
 // - Generators: the cap; power made by every generator kind (Pulsar Power); transfer by the generator, the Twin Star
 //   and the Ember (More Power; a Pulsar bursts instead). GeneratorTransfer for the Pulsar too: Twin Stars', retired.
-// - Wild flowers: the limit, and WildEffect on the Pulsar's, Twin Star's and Ember's power and the Lumber Grove's,
+// - Wild flowers: the limit, and WildEffect on the Pulsar's, Twin Star's and Ember's power and the Orchard's,
 //   Seed Pod's, Wild Lab's, Lichen's and Buffer's blobs (Wild Bloom).
 // - BuffBonus: added to every buff's bonus (Resonant Frequency: 200%, then 250%, then 300% of the output).
 public sealed record EvolutionLevel

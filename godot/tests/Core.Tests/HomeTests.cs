@@ -31,7 +31,7 @@ public class HomeTests
         Assert.Equal(NodeKind.Watts, NodeSpecs.All[NodeKind.Grove].Fruit);
         Assert.Equal(NodeKind.Watts, NodeSpecs.All[NodeKind.TwinStar].Fruit);
         Assert.Equal(NodeKind.Watts, NodeSpecs.All[NodeKind.SeedPod].Fruit);
-        Assert.Equal(NodeKind.Berries, NodeSpecs.All[NodeKind.LumberGrove].Fruit);
+        Assert.Equal(NodeKind.Berries, NodeSpecs.All[NodeKind.Orchard].Fruit);
         Assert.Equal("Watts", NodeSpecs.All[NodeKind.Watts].Name);
         Assert.Equal("Berry", NodeSpecs.All[NodeKind.Berries].Name);
         Assert.Equal(0xE07000u, NodeSpecs.All[NodeKind.Berries].Rgb); // orange
@@ -65,22 +65,22 @@ public class HomeTests
         Assert.True(home.PowerPerSecond < 0); // it has upkeep
         Assert.False(home.IsWild);
         Assert.Equal(CodexSection.Flowers, NodeSpecs.SectionOf(home));
-        Assert.DoesNotContain(NodeSpecs.Wild, s => s.Wild!.Base == NodeKind.Home); // no wildflower variants yet
+        Assert.Equal([NodeKind.Shrine, NodeKind.WildHome], NodeSpecs.Wild.Where(s => s.Wild!.Base == NodeKind.Home).Select(s => s.Kind)); // its wild kinds (7g)
     }
 
     [Fact]
-    public void AHomeBearsBerriesAndALumberGroveToo()
+    public void AHomeBearsBerriesAndAnOrchardToo()
     {
         var (garden, stem) = Make(unlocked: true, new Capacity(4, 1, 1, WildFlowers: 1));
         var home = Add(garden, stem, NodeKind.Home);
         for (int i = 0; i < 3; i++) Assert.Equal(NodeKind.Berries, Add(garden, home, NodeKind.Berries).Spec.Kind);
         Assert.Null(garden.GrowFruit(home)); // 3 at most
 
-        var lumber = Add(garden, stem, NodeKind.LumberGrove);
+        var orchard = Add(garden, stem, NodeKind.Orchard);
         foreach (var n in garden.Nodes) n.Power = n.Store;
-        float bare = Garden.BlobsPerHour(lumber);
-        Assert.Equal(NodeKind.Berries, Add(garden, lumber, NodeKind.Berries).Spec.Kind);
-        Assert.Equal(bare * 1.1f, Garden.BlobsPerHour(lumber), 0.01f); // still a tenth more growth
+        float bare = Garden.BlobsPerHour(orchard);
+        Assert.Equal(NodeKind.Berries, Add(garden, orchard, NodeKind.Berries).Spec.Kind);
+        Assert.Equal(bare * 1.1f, Garden.BlobsPerHour(orchard), 0.01f); // still a tenth more growth
     }
 
     [Fact]
@@ -94,16 +94,24 @@ public class HomeTests
         Assert.Equal(3, garden.Nodes.Count(n => n.Spec.Kind == NodeKind.Home));
     }
 
-    // A planted Home forms as a Home, never a wildflower in its place, however many wild slots are free.
+    // A planted Home forms as a Home, or since 7g as one of its own wild kinds (a Shrine, a Wild Home), never another
+    // kind's wildflower; with no wild slot free, always a Home.
     [Fact]
-    public void APlantedHomeNeverGrowsWild()
+    public void APlantedHomeGrowsWildOnlyIntoItsOwnKinds()
     {
         var (garden, stem) = Make(unlocked: true, new Capacity(4, 1, 1, WildFlowers: 5));
         for (int i = 0; i < 300; i++)
         {
             Assert.True(garden.SproutFrom(stem, NodeKind.Home));
-            Assert.Equal(NodeKind.Home, stem.Forming);
+            Assert.True(NodeSpecs.All[stem.Forming!.Value].IsHome);
             Assert.True(garden.CancelBud(stem));
+        }
+        var (none, on) = Make(unlocked: true, new Capacity(4, 1, 1, WildFlowers: 0));
+        for (int i = 0; i < 100; i++)
+        {
+            Assert.True(none.SproutFrom(on, NodeKind.Home));
+            Assert.Equal(NodeKind.Home, on.Forming);
+            Assert.True(none.CancelBud(on));
         }
     }
 
@@ -175,8 +183,8 @@ public class HomeTests
         var stem = Add(garden, garden.Core, NodeKind.Stem);
         var grove = Add(garden, stem, NodeKind.Grove);
         Add(garden, grove, NodeKind.Watts);
-        var lumber = Add(garden, stem, NodeKind.LumberGrove);
-        Add(garden, lumber, NodeKind.Berries);
+        var orchard = Add(garden, stem, NodeKind.Orchard);
+        Add(garden, orchard, NodeKind.Berries);
         var loaded = RoundTrip(garden, json =>
         {
             Assert.Contains("\"Watts\"", json);

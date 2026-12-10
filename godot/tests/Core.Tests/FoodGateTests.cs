@@ -828,7 +828,7 @@ public class FoodGateTests
     // ==== ONE GROVE ==== \\
 
     // The tuning target (Jeremy, Dec 4): one grove feeds one crawler, with a margin. The tended garden cut down to one
-    // grove: every other part that sends growth blobs or bears Berries (other groves, Seed Pods, Lumber Groves...) is
+    // grove: every other part that sends growth blobs or bears Berries (other groves, Seed Pods, Orchards...) is
     // replaced by a lab, so the passive growth of an untended garden can't bring a second grove; the grove kept is the
     // keep-th basic Grove. Then K Homes in labs' places, nearest the grove ("near") or farthest from it ("far").
     static Garden OneGrove(int seed, int keep, Spot spot, int homes, double drain = Tuning.CrawlerDrainPerSecond)
@@ -903,12 +903,16 @@ public class FoodGateTests
     // A small garden for the fast tests: core - stem - stem - stem - stem - stem, a generator and a grove on the first
     // two, Homes on the next three (three crawlers), a second grove at the tip; every leaf, Burr and Watts grown, nothing
     // growing passively, so growth blobs go to the Berries (or fade).
+    // (7g: with a Home's upkeep at 10, the three Homes drained more than the branch could carry, and no Berry ripened.
+    // Jeremy, Dec 10: power the fixture, as these tests check the catch-up, not the balance. So the last two Homes
+    // stand on a stem of their own beside a generator: core - s1 - s2 - s3 - s4 - s5, s4 and s5 each with a side stem
+    // bearing a Home and a generator.)
     internal static Garden Small(int seed, double drain = Tuning.CrawlerDrainPerSecond)
     {
         var garden = Garden.New(Layout.Radial, seed);
         garden.Colony.DrainPerSecond = drain;
         garden.PassiveGrowth = false;
-        garden.Capacity = new Capacity(6, 2, 1);
+        garden.Capacity = new Capacity(8, 3, 1);
         garden.CoreBought = Tuning.HomeStep + 1;
         PlantNode Grow(PlantNode on, NodeKind kind) => garden.GrowBranch(on, kind) ?? throw new InvalidOperationException();
         var s1 = Grow(garden.Core, NodeKind.Stem);
@@ -918,9 +922,13 @@ public class FoodGateTests
         var s3 = Grow(s2, NodeKind.Stem);
         Grow(s3, NodeKind.Home);
         var s4 = Grow(s3, NodeKind.Stem);
-        Grow(s4, NodeKind.Home);
+        var h4 = Grow(s4, NodeKind.Stem);
+        Grow(h4, NodeKind.Home);
+        Grow(h4, NodeKind.Generator);
         var s5 = Grow(s4, NodeKind.Stem);
-        Grow(s5, NodeKind.Home);
+        var h5 = Grow(s5, NodeKind.Stem);
+        Grow(h5, NodeKind.Home);
+        Grow(h5, NodeKind.Generator);
         Grow(s5, NodeKind.Grove);
         foreach (var n in garden.Nodes.ToList())
             if (n.Spec.Kind != NodeKind.Home)

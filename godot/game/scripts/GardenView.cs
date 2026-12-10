@@ -801,7 +801,7 @@ public partial class GardenView : Node2D
         if (garden.HubLevelAffordable && garden.Nodes.FirstOrDefault(n => n.IsHub) is { } hub)
             yield return (hub, UiStyle.KindInk(NodeKind.Hub));
         // Wisdom that covers a skill-map node (7d): on the oldest Home (the map opens from a Home's toolbar), in its ink.
-        if (garden.Colony.SkillAffordable && garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Home) is { } home)
+        if (garden.Colony.SkillAffordable && garden.Nodes.FirstOrDefault(n => n.Spec.IsHome) is { } home)
             yield return (home, UiStyle.KindInk(NodeKind.Home));
         foreach (var node in garden.Nodes)
             if (node.Choosing) yield return (node, UiStyle.KindInk(NodeKind.Seedling));
@@ -1274,6 +1274,8 @@ public static class Textures
         var (squareA, squareB) = (Star(4, 1, 1, 0), Star(4, 1, 1, Mathf.Pi / 4));
         var (triangleA, triangleB) = (Star(3, 1, 1, 0), Star(3, 1, 1, Mathf.Pi / 3));
         var burst = Star(8, 1, 0.7f);
+        var sparkle = Star(4, 1, 0.3f, -Mathf.Pi / 2);
+        var cluster = Star(5, 0.66f, 0.66f, -Mathf.Pi / 2);
         // The Hub's scallops: a circle through two neighbouring corners whose rim dips to scallopDepth mid-edge.
         const float scallopDepth = 0.9f; // (Jeremy, Nov 3: shallower, was 0.8)
         float halfEdge = Mathf.Pi / 12;
@@ -1295,7 +1297,7 @@ public static class Textures
             SpaceGarden.Core.Shape.Star10 => p => InPolygon(pentA, p) || InPolygon(pentB, p),
             // Ember: five flame-tipped petals round a pentagon's heart.
             SpaceGarden.Core.Shape.Flame => p => R(p) <= 0.42f + 0.58f * Mathf.Pow(Lobes(A(p), 5), 3) || InPolygon(heart, p),
-            // Lumber Grove: two squares, one turned on the other, a sawn eight-pointed star.
+            // Orchard: two squares, one turned on the other, a sawn eight-pointed star.
             SpaceGarden.Core.Shape.Star8 => p => InPolygon(squareA, p) || InPolygon(squareB, p),
             // Seed Pod: a plain oval pod.
             SpaceGarden.Core.Shape.Oval => p => p.X * p.X + p.Y * p.Y / (0.62f * 0.62f) <= 1,
@@ -1322,6 +1324,10 @@ public static class Textures
                 float mid = (Mathf.Floor(A(p) / edge) + 0.5f) * edge; // the middle of the edge this point faces
                 return p.DistanceTo(Vector2.FromAngle(mid) * scallopCentre) >= scallopRadius;
             },
+            // Shrine (7g, Jeremy, Dec 10): a four-pointed sparkle.
+            SpaceGarden.Core.Shape.Sparkle => p => InPolygon(sparkle, p),
+            // Wild Home (7g): the Home's circle ringed by five round lobes, a berry cluster.
+            SpaceGarden.Core.Shape.Cluster => p => R(p) <= 0.62f || cluster.Any(c => p.DistanceTo(c) <= 0.32f),
             _ => p => R(p) <= 1,
         };
     }

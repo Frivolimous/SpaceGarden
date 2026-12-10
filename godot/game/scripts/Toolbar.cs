@@ -153,7 +153,7 @@ public partial class Toolbar : PanelContainer
         buttons[Tool.HubPanel].Visible = Target.IsHub;
         buttons[Tool.HubPanel].Active = Target.IsHub && HubPanelOpen();
         // A Home's: the crawlers' skill map (7d).
-        bool home = Target.Spec.Kind == NodeKind.Home;
+        bool home = Target.Spec.IsHome;
         buttons[Tool.SkillMap].Visible = home;
         buttons[Tool.SkillMap].Active = home && SkillMapOpen();
         // A part with room for only its parent's link (a generator, lab or grove) can't grow anything: no buds.

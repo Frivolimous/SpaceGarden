@@ -52,6 +52,7 @@ public static class SaveJson
     {
         ["Berry"] = NodeKind.Watts,
         ["Wood"] = NodeKind.Berries,
+        ["LumberGrove"] = NodeKind.Orchard, // (renamed Dec 10, the 7g design)
     };
 
     public static NodeKind ParseKind(string name) =>

@@ -221,6 +221,26 @@ public static class Tuning
     // passive-only kinds the rest (alike within each), when there are both. Picked evenly (5d's first build), a grove
     // bud became a passive-only kind two times in three.
     public const double PassiveBaseShare = 2.0 / 3;
+    // The Orchard (the Lumber Grove until Dec 10, the 7g design): OrchardBerries Berries (was 5), and a growth blob
+    // every OrchardBlobSeconds (was 3.5), to keep its total with every fruit ripe.
+    public const int OrchardBerries = 2;
+    public const float OrchardBlobSeconds = 2.8f;
+
+    // ==== THE HOME AND ITS WILDFLOWERS (7g) ==== \\
+    // DESIGN.md, Crawlers > Decided in the 7g design (Jeremy, Dec 10; placeholders for the sim tuning pass). The Home's
+    // upkeep is HomeUpkeep a second (the 7a draft's 4 bought nothing worth having on its path); each level of its Hub
+    // path takes HomeUpkeepCut of that off, and each level of the Shrine's or the Wild Home's path HomeFamilyCut more (on
+    // basic Homes only): 10 × (1 − 0.4 − 0.15) = 4.5 at most. Its path's milestones add a Berry each (3, 4, 5).
+    public const float HomeUpkeep = 10, HomeUpkeepCut = 0.08f, HomeFamilyCut = 0.025f;
+    // The Shrine: a crawler within ShrineReach links of one earns ShrineBonus more wisdom (all of it, Ponder's too; the
+    // best Shrine in range, not stacking); its path adds HubShrineBonus a level, and at level 3 a link of reach
+    // (HubShrineReach). It bears ShrineBerries Berries; upkeep ShrineUpkeep.
+    public const int ShrineReach = 3, HubShrineReach = 4, ShrineBerries = 1;
+    public const float ShrineBonus = 0.5f, HubShrineBonus = 0.1f, ShrineUpkeep = 8;
+    // The Wild Home (a working name): WildHomeBerries Berries, upkeep WildHomeUpkeep at every level (Jeremy: it doesn't
+    // rise); its path adds a Berry a level, and one more at level 3 (5, 6, 7, 9).
+    public const int WildHomeBerries = 5;
+    public const float WildHomeUpkeep = 16;
 
     // ==== SEEDLINGS ==== \\
     // Placeholders (DESIGN.md, Seedlings and evolutions). A seedling's fill is its power (its own numbers are in its

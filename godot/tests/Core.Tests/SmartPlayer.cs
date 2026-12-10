@@ -333,7 +333,7 @@ public static class SmartPlayer
     {
         PruneWild(garden);
         // Groves past the one-per-GroveEvery-stems the garden needs only drain it and take slots: plain groves go before
-        // the wild ones (a Seed Pod, then a Lumber Grove last), the farthest first.
+        // the wild ones (a Seed Pod, then an Orchard last), the farthest first.
         while (garden.Nodes.Count(IsGrove) > GrovesWanted(garden)
             && garden.Nodes.Where(IsGrove).OrderBy(n => GroveRank(n.Spec.Kind)).ThenByDescending(n => n.Depth).FirstOrDefault()
                 is { } grove)
@@ -345,9 +345,9 @@ public static class SmartPlayer
     static PlantNode? FarthestLab(Garden garden, Func<PlantNode, bool> which) => garden.Nodes
         .Where(n => IsLab(n) && which(n)).MaxBy(n => n.Depth);
 
-    // Wild Labs and Lichens are labs and Lumber Groves and Seed Pods groves, to the player's rules.
+    // Wild Labs and Lichens are labs and Orchards and Seed Pods groves, to the player's rules.
     static bool IsLab(PlantNode n) => n.Spec.Kind is NodeKind.Lab or NodeKind.WildLab or NodeKind.Lichen;
-    static bool IsGrove(PlantNode n) => n.Spec.Kind is NodeKind.Grove or NodeKind.SeedPod or NodeKind.LumberGrove;
+    static bool IsGrove(PlantNode n) => n.Spec.Kind is NodeKind.Grove or NodeKind.SeedPod or NodeKind.Orchard;
     static int GroveRank(NodeKind kind) => kind switch { NodeKind.Grove => 0, NodeKind.SeedPod => 1, _ => 2 };
 
     // Wild flowers (passive, or bloomed from a seedling: pruning one takes only the flower, never its effect) that don't
@@ -356,7 +356,7 @@ public static class SmartPlayer
     //   - an Amplifier too far out for genes to pass it on their way to the core (past MaxLabDepth);
     //   - an Ember once it has faded below a generator (halfway through its life), so a generator takes its slot.
     // Only at a branch's end: an Amplifier or Resistor with parts grown past it would take them all with it.
-    // Wild Labs and Lichens follow the labs' rules, Lumber Groves and Seed Pods the groves'; Pulsars, Twin Stars,
+    // Wild Labs and Lichens follow the labs' rules, Orchards and Seed Pods the groves'; Pulsars, Twin Stars,
     // Tendrils, Big Stems and Comet Blooms (which wither on their own) stay.
     static void PruneWild(Garden garden)
     {

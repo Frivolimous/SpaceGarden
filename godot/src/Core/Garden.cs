@@ -334,8 +334,8 @@ public sealed class Garden
     {
         if (node.Spec.IsFruit && node.Parent != null) node = node.Parent;
         if (!CanSproutFrom(node, kind)) return false;
-        // (A seedling never grows wild: it blooms into one. Nor does the Hub, nor a Home: its wildflowers are to design.)
-        node.Forming = NodeSpecs.All[kind].IsWild || kind is NodeKind.Seedling or NodeKind.Hub or NodeKind.Home ? kind
+        // (A seedling never grows wild: it blooms into one. Nor does the Hub. A Home may since 7g: a Shrine or a Wild Home.)
+        node.Forming = NodeSpecs.All[kind].IsWild || kind is NodeKind.Seedling or NodeKind.Hub ? kind
             : GrowsWild(node, kind, passive: false, CountKinds());
         node.Growth = 0;
         node.FormingLook = 0;
@@ -918,7 +918,7 @@ public sealed class Garden
     }
 
     // The main parts within so many links of this one, itself included.
-    static IEnumerable<PlantNode> Within(PlantNode from, int links)
+    internal static IEnumerable<PlantNode> Within(PlantNode from, int links)
     {
         var seen = new HashSet<PlantNode> { from };
         var ring = new List<PlantNode> { from };
@@ -934,6 +934,26 @@ public sealed class Garden
             }
             ring = next;
         }
+    }
+
+    // ==== THE SHRINE (7g) ==== \\
+    // DESIGN.md, Crawlers > Decided in the 7g design: a crawler standing within ShrineReach links of a Shrine earns
+    // ShrineBonus more wisdom, all of it (the base and Ponder's alike). The best Shrine in reach counts, not the sum, and
+    // every Shrine's bonus is the same (its Hub path is the garden's), so being in reach of any is enough.
+
+    // How far a Shrine reaches: ShrineReach links, HubShrineReach with its Hub milestone.
+    public int ShrineReach => HubAt(NodeKind.Shrine, 3) ? Tuning.HubShrineReach : Tuning.ShrineReach;
+    // How much more wisdom a crawler in a Shrine's reach earns: 50%, and +10 points a level of its Hub path.
+    public float ShrineBonus => Tuning.ShrineBonus + hubShrine;
+
+    // The main parts within a Shrine's reach now (null with no Shrine standing).
+    public HashSet<PlantNode>? ShrineLit()
+    {
+        HashSet<PlantNode>? lit = null;
+        foreach (var n in Nodes)
+            if (n.Spec.Kind == NodeKind.Shrine)
+                (lit ??= new()).UnionWith(Within(n, ShrineReach));
+        return lit;
     }
 
     // How far a Moonflower reaches: MoonflowerReach links, HubMoonflowerReach with its Hub milestone.
@@ -1039,7 +1059,7 @@ public sealed class Garden
             linkToParent[node] = link;
         }
         // A Home finished growing: a crawler may be born there (DESIGN.md, Crawlers > Homes).
-        if (spec.Kind == NodeKind.Home && parent != null && !loading) Colony.HomeBuilt(node);
+        if (spec.IsHome && parent != null && !loading) Colony.HomeBuilt(node); // (a Shrine or Wild Home too: 7g)
         return node;
     }
 
@@ -1577,7 +1597,7 @@ public sealed class Garden
     public bool CatchesGenes(PlantNode part) => part == Core || (part.IsHub && !HubComplete);
 
     // What a blob leaving this flower carries, as a share of a basic one (BlobGenes, BlobGrowth): its kind's BlobValue
-    // (a Lumber Grove's 0.2 growth, a Wild Lab's 2 genes), doubled while a Comet Bloom is active (Jeremy, Nov 3).
+    // (an Orchard's 0.2 growth, a Wild Lab's 2 genes), doubled while a Comet Bloom is active (Jeremy, Nov 3).
     float BlobValue(PlantNode flower) => ValueOf(flower) * (CometActive ? Tuning.CometBlobValue : 1);
 
     // The share of a faded gene blob's genes the core still gets: the lab's Hub milestones (Nov 3), every gene blob's.
@@ -2013,7 +2033,7 @@ public sealed class Garden
                 });
             foreach (var kind in new[] { NodeKind.Pulsar, NodeKind.TwinStar, NodeKind.Ember })
                 Raise(kind, b => b with { Gen = b.Gen * x.WildEffect });
-            foreach (var kind in new[] { NodeKind.LumberGrove, NodeKind.SeedPod, NodeKind.WildLab, NodeKind.Lichen, NodeKind.Buffer })
+            foreach (var kind in new[] { NodeKind.Orchard, NodeKind.SeedPod, NodeKind.WildLab, NodeKind.Lichen, NodeKind.Buffer })
                 Raise(kind, b => b with { Blobs = b.Blobs * x.WildEffect });
             SmartChance = Math.Max(SmartChance, x.SmartChance);
             ResonantBonus += x.BuffBonus;
@@ -2023,6 +2043,7 @@ public sealed class Garden
         amplifyBonus = 0;
         hubBuffStrength = 0;
         hubMoonlit = 0;
+        hubShrine = 0;
         if (hubAwake)
         {
             var shares = new Dictionary<(NodeKind Kind, HubAxis Axis), float>();
@@ -2055,6 +2076,7 @@ public sealed class Garden
                     case HubAxis.Chance: amplifyBonus += share; break;
                     case HubAxis.BuffStrength: hubBuffStrength += share; break;
                     case HubAxis.Moonlit: hubMoonlit += share; break;
+                    case HubAxis.Wisdom: hubShrine += share; break;
                     case HubAxis.Active: Raise(kind, b => b with { Active = b.Active + share }); break;
                 }
             }
@@ -2156,7 +2178,7 @@ public sealed class Garden
     bool hubAwake;
     float amplifyBonus;
     // The Buffer's and the Moonflower's paths' shares, a level each (Nov 3): every buff's bonus, and the Moonflower's.
-    float hubBuffStrength, hubMoonlit;
+    float hubBuffStrength, hubMoonlit, hubShrine;
 
     // Whether a path's level (a milestone) works now: bought, and a Hub planted.
     public bool HubAt(NodeKind kind, int level) => hubAwake && HubLevel(kind) >= level;
@@ -2447,7 +2469,7 @@ public sealed class Garden
             Nodes.Count(n => n.Spec.Sends == BlobKind.Growth && !n.Spec.IsFruit), Core.Links, Capacity.CoreLinks, WildCount,
             Capacity.WildFlowers, labs.Count == 0 ? 0 : labs.Average(n => n.Fill), StoredPower(), gen, drain,
             // (The crawlers, step 7f.)
-            Nodes.Count(n => n.Spec.Kind == NodeKind.Home), Colony.Crawlers.Count, Colony.Born, Colony.Died, Colony.Eaten,
+            Nodes.Count(n => n.Spec.IsHome), Colony.Crawlers.Count, Colony.Born, Colony.Died, Colony.Eaten,
             Colony.GenesCarried, Colony.PowerCarried, Colony.Wisdom, Colony.WisdomEarned, Colony.Skills.Bought);
     }
 
