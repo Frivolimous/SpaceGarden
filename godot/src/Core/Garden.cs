@@ -232,26 +232,77 @@ public sealed class Garden
         return grew;
     }
 
-    // Time away: grow for it (capped), then let the physics settle so the plant isn't shown mid-tangle.
-    // A prune can't be undone after time away (the window has passed).
-    public int CatchUp(double secondsAway)
+    // Time away: grow for it (capped, at most cap growth seconds), then let the physics settle so the plant isn't shown
+    // mid-tangle. A prune can't be undone after time away (the window has passed). All at once; the game spreads it
+    // over frames instead (BeginCatchUp, ContinueCatchUp, EndCatchUp), the same steps either way.
+    public int CatchUp(double secondsAway, double cap = Tuning.CatchUpCapSeconds)
     {
-        ForgetPrune();
-        bool show = ShowBlobs;
-        ShowBlobs = false;
-        // The crawlers' walks resolve whole (DESIGN.md, Crawlers > Save and catch-up).
-        bool coarse = Colony.Coarse;
-        Colony.Coarse = true;
-        int sprouted = Grow(Math.Clamp(secondsAway, 0, Tuning.CatchUpCapSeconds));
-        Colony.Coarse = coarse;
-        ShowBlobs = show;
+        BeginCatchUp(secondsAway, cap);
+        while (!ContinueCatchUp(double.MaxValue)) { }
+        return EndCatchUp();
+    }
+
+    // A catch-up under way (Jeremy, Dec 10, after the beta: a long one froze the window for seconds with no sign of
+    // why). The game runs it a slice of real time a frame, drawing a ring on the core, and nothing else steps the
+    // garden meanwhile.
+    public bool CatchingUp { get; private set; }
+    public double CatchUpLeft { get; private set; } // growth seconds still to grow
+    public double CatchUpTotal { get; private set; }
+    public double CatchUpProgress => CatchUpTotal > 0 ? 1 - CatchUpLeft / CatchUpTotal : 1;
+    bool showBlobsBefore, coarseBefore;
+    int catchUpSprouted;
+
+    // Starts a catch-up, or adds a new spell away to the one under way (the two together still capped).
+    public void BeginCatchUp(double secondsAway, double cap = Tuning.CatchUpCapSeconds)
+    {
+        if (!CatchingUp)
+        {
+            ForgetPrune();
+            showBlobsBefore = ShowBlobs;
+            ShowBlobs = false;
+            // The crawlers' walks resolve whole (DESIGN.md, Crawlers > Save and catch-up).
+            coarseBefore = Colony.Coarse;
+            Colony.Coarse = true;
+            CatchingUp = true;
+            CatchUpLeft = CatchUpTotal = 0;
+            catchUpSprouted = 0;
+        }
+        double seconds = Math.Clamp(secondsAway, 0, Math.Max(0, cap - CatchUpLeft));
+        CatchUpLeft += seconds;
+        CatchUpTotal += seconds;
+    }
+
+    // Grows on with the catch-up for about this many real seconds (a few economy steps past it at most); returns
+    // whether it's all grown.
+    public bool ContinueCatchUp(double budgetSeconds)
+    {
+        const double Slice = 16 * Tuning.EconomyStepSeconds;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (CatchUpLeft > 0)
+        {
+            double slice = Math.Min(CatchUpLeft, Slice);
+            CatchUpLeft = CatchUpLeft - slice < 1e-9 ? 0 : CatchUpLeft - slice;
+            catchUpSprouted += Grow(slice);
+            if (clock.Elapsed.TotalSeconds >= budgetSeconds) break;
+        }
+        return CatchUpLeft <= 0;
+    }
+
+    // Ends a catch-up (any of it not yet grown is dropped): settles the plant; returns how many parts grew.
+    public int EndCatchUp()
+    {
+        if (!CatchingUp) return 0;
+        CatchingUp = false;
+        CatchUpLeft = 0;
+        Colony.Coarse = coarseBefore;
+        ShowBlobs = showBlobsBefore;
         SettleLooks();
-        if (sprouted > 0)
+        if (catchUpSprouted > 0)
         {
             for (int i = 0; i < Tuning.SettleTicks; i++) Step();
             foreach (var node in Nodes) node.Age = Math.Max(node.Age, 10);
         }
-        return sprouted;
+        return catchUpSprouted;
     }
 
     // A new part somewhere on the plant, for free (the first stem, stress tests), or null if there's no room: a

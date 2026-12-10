@@ -667,6 +667,32 @@ public partial class GardenView : Node2D
             ToolButton.DrawBeckon(markLayer, At(Beckon), Beckon.Spec.Radius * GrowIn(Beckon) + 6);
 
         DrawMoments();
+        if (garden.CatchingUp) DrawCatchingUp();
+    }
+
+    // A catch-up under way (Main.StartCatchUp): a ring round the core filling clockwise from the top with the time
+    // grown, on a faint track, and "Catching up" under it at screen size, each on a soft dark edge as the hover ring.
+    void DrawCatchingUp()
+    {
+        var core = At(garden.Core);
+        float r = garden.Core.Spec.Radius + 9;
+        float done = (float)garden.CatchUpProgress;
+        markLayer.DrawArc(core, r, 0, Mathf.Tau, 64, new Color(0, 0, 0, 0.35f), 5, true);
+        markLayer.DrawArc(core, r, 0, Mathf.Tau, 64, UiStyle.Text with { A = 0.18f }, 3, true);
+        if (done > 0.005f)
+            markLayer.DrawArc(core, r, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * done, Math.Max(3, (int)(64 * done)),
+                UiStyle.Text, 3, true);
+
+        var font = UiStyle.Medium;
+        int size = UiStyle.SizeSmall;
+        const string text = "Catching up";
+        float k = GetViewport().GetCanvasTransform().X.Length(); // screen pixels per garden unit
+        var extent = font.GetStringSize(text, HorizontalAlignment.Left, -1, size);
+        markLayer.DrawSetTransform(core + new Vector2(0, r + 6 / k), 0, new Vector2(1 / k, 1 / k));
+        var origin = new Vector2(-extent.X / 2, font.GetAscent(size) + 4);
+        markLayer.DrawStringOutline(font, origin, text, HorizontalAlignment.Left, -1, size, 4, new Color(0, 0, 0, 0.8f));
+        markLayer.DrawString(font, origin, text, HorizontalAlignment.Left, -1, size, UiStyle.TextDim);
+        markLayer.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
     }
 
     // In build mode, on each part that can have 2 or more links: its links used against the most it can have (a

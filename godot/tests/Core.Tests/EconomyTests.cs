@@ -528,13 +528,52 @@ public class EconomyTests
     }
 
     [Fact]
-    public void CatchUpIsCappedAt72Hours()
+    public void CatchUpIsCapped()
     {
+        Assert.Equal(12 * 3600, Tuning.CatchUpCapSeconds); // (Jeremy, Dec 10; was 72 h)
         var capped = Grown();
         var exact = Grown();
         capped.CatchUp(30 * 24 * 3600);
         exact.CatchUp(Tuning.CatchUpCapSeconds);
         AssertSame(exact, capped);
+    }
+
+    // The game spreads a catch-up over frames (Main.StartCatchUp): a slice at a time grows just as all at once,
+    // and only once it ends does the garden settle and take its blobs back.
+    [Fact]
+    public void ACatchUpInSlicesGrowsAsOneAtOnce()
+    {
+        var (once, _, _) = Overloaded();
+        var (sliced, _, _) = Overloaded();
+        once.CatchUp(10 * 3600);
+        sliced.BeginCatchUp(10 * 3600);
+        Assert.True(sliced.CatchingUp);
+        Assert.False(sliced.ShowBlobs);
+        int slices = 0;
+        while (!sliced.ContinueCatchUp(0)) slices++; // the least budget: one slice a call
+        Assert.True(slices > 100);
+        Assert.Equal(1, sliced.CatchUpProgress, 1e-9);
+        sliced.EndCatchUp();
+        Assert.False(sliced.CatchingUp);
+        Assert.True(sliced.ShowBlobs);
+        Assert.Equal(once.TotalPower(), sliced.TotalPower(), 1e-3f);
+        Assert.Equal(once.Tracking.Age, sliced.Tracking.Age, 1e-6);
+    }
+
+    // A second spell away while one is still being caught up joins it, the two together still capped.
+    [Fact]
+    public void SpellsJoinedInACatchUpStayCapped()
+    {
+        var garden = Grown();
+        garden.BeginCatchUp(8 * 3600);
+        garden.ContinueCatchUp(0);
+        double left = garden.CatchUpLeft;
+        garden.BeginCatchUp(30 * 24 * 3600);
+        Assert.Equal(Tuning.CatchUpCapSeconds, garden.CatchUpLeft, 1e-6);
+        Assert.Equal(8 * 3600 + (Tuning.CatchUpCapSeconds - left), garden.CatchUpTotal, 1e-6);
+        Assert.InRange(garden.CatchUpProgress, 0, 0.01);
+        garden.EndCatchUp();
+        Assert.Equal(0, garden.CatchUpLeft);
     }
 
     // ==== SAVES ==== \\

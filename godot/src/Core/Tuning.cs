@@ -82,8 +82,12 @@ public static class Tuning
     // Each part fades a little quicker or slower than the next, at most this share of the time quicker.
     public const float CutFadeSeconds = 5f, CutFadeJitter = 0.25f;
 
-    // Time away is caught up to at most this much real time.
-    public const double CatchUpCapSeconds = 72 * 3600;
+    // Time away is caught up to at most this much real time (Jeremy, Dec 10, after the beta: 12 h, was 72 h; a long
+    // catch-up froze a tester's window for seconds at a time).
+    public const double CatchUpCapSeconds = 12 * 3600;
+    // A catch-up runs at most this much real time a physics tick (half a 60 Hz tick), so the garden still draws its
+    // ring and answers while it catches up.
+    public const double CatchUpBudgetSeconds = 0.008;
     public const int SettleTicks = 900;
 
     // ==== ECONOMY ==== \\

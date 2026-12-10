@@ -95,7 +95,7 @@ public class FoodGateTests
         double wisdom0 = garden.Colony.WisdomEarned;
         double lowest = garden.Colony.Crawlers.Select(c => c.Health).DefaultIfEmpty(1).Min();
         var clock = Stopwatch.StartNew();
-        if (coarse) garden.CatchUp(hours * Hour);
+        if (coarse) garden.CatchUp(hours * Hour, cap: double.MaxValue); // (the gates run 72 h, past the game's cap)
         else
         {
             // (A minute at a time, noting the lowest health: a live session's steps are the same whatever the chunks.)
@@ -141,7 +141,7 @@ public class FoodGateTests
     
     // ==== THE GATE ==== \\
 
-    // The stable garden (seed 1, three Homes in the far labs' places, the worst spots) left alone for the catch-up cap
+    // The stable garden (seed 1, three Homes in the far labs' places, the worst spots) left alone for three days (the catch-up cap until Dec 10)
     // at the tuned lifespan: no crawler starves, none drops below the hunger line by more than a walk's worth, and the
     // Homes grow more than the crawlers eat.
     [Fact]
@@ -149,7 +149,7 @@ public class FoodGateTests
     {
         var garden = Stable(1, 3, Spot.Far);
         Assert.Equal(3, garden.Colony.Crawlers.Count);
-        var result = Leave(garden, Tuning.CatchUpCapSeconds / Hour, coarse: true);
+        var result = Leave(garden, 72, coarse: true);
         Assert.Equal(0, result.Starved);
         Assert.Equal(3, result.Alive);
         Assert.All(garden.Colony.Crawlers, c => Assert.True(c.Health > 0.3));
@@ -164,7 +164,7 @@ public class FoodGateTests
     public void OneGroveFeedsOneCrawler()
     {
         var garden = OneGrove(1, 0, Spot.Near, 1);
-        var away = Leave(garden, Tuning.CatchUpCapSeconds / Hour, coarse: true);
+        var away = Leave(garden, 72, coarse: true);
         Assert.Equal(0, away.Starved);
         Assert.Equal(1, away.Alive);
         Assert.InRange(away.EatenPerCrawlerHour, 0.9 * Demand(), 1.2 * Demand());

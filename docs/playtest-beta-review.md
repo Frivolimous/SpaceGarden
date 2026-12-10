@@ -84,8 +84,53 @@ Apart from Gabe's one message, the categories below come from the logs, so they 
 
 - None stated (the feedback is missing). From behaviour: they came back over 9 days and spent every Hub point. They kept a Tendril → Big Stem chain from 18 h and made the Hub levels varied.
 
-## Still needed from Jeremy
+## Avi (export `tracking-20261210-085723`, Dec 10; logs only)
 
-1. From Gabe: did the freezes recover or need a kill, and did they happen on returning or while away? Any other feedback (the "Next" line, transfer, resizing, wildflowers).
-2. Any other testers' feedback and logs (the `-hourly.csv` too, if exported).
-3. Decisions on the design questions: the Hub's timing against the sim, the Hub's placement and foreshadowing, the Resistor, the seedling's progress display, and whether to investigate the stalled seedling now (it's in step-6 code, not crawler work).
+Garden age 143.8 h, 818 k genes, 352 of 495 parts pruned. Hub at 66.9 h, though affordable from about 57 h (he was away). He left the widget showing through long untouched stretches, with no hidden spells; the only long catch-up was 72 h on launch after 6 d 16 h closed.
+
+- **Bug, confirmed again: a seedling sometimes never gets its offers.** The seedling planted at 39.9 h (depth 5, no generators or labs within 3 links, labs 71% full, drain above gen) had no offers 3 h later. He pruned its whole branch and planted one at depth 2, beside a generator: its offers came 10 s after it emerged. Same pattern as Gabe's stalled seedling. **Distance from power is not the cause:** his other four seedlings got offers within 10–40 s, including one at depth 6 with nothing within 3 links (28.3 h) and one at depth 8 (143.7 h). The cause is still unknown. → **Fix now** (investigate).
+- **Works: a seedling keeps its chosen evolution when pruned.** At 7.26 h he pruned the seedling a minute after choosing Resonant Frequency and replanted it closer in (depth 7 → 4). It re-emerged "taking up Resonant Frequency". Players do move seedlings to better spots. → **Leave.**
+- **Balance: the generator cap's price jumps from 2 k to 17 k.** Generator #2 was 2,000 (5.5 h), and #3 cost 17,000 (bought at 15.1 h). In between, his drain stayed above his gen (73–79 against 67), so this cliff came exactly when he was short of power. The track goes 1 k, 2 k, 17 k, 31 k, 50 k (`Tuning.GeneratorCosts`). → **Design question:** is the ×8.5 step meant to be there?
+- **Pain point: the 72 h launch catch-up.** After 6 d 16 h closed, the game caught up 72 h on launch, and his first logged action was a minimise and a restore at that moment. That is the same reaction Gabe showed after long returns, so it supports the freeze bug. He also lost 88 h of growth to the cap. The planned 12 h cap would have cost him 148 h. → Feeds the catch-up decision: measure first, as planned.
+- **Playstyle: banks Hub points, spends them in bursts.** He reached 17 unspent points while away and spent them all in one minute on his return: Stem 5, Generator 5, Amplifier 3, Hub 1. He spent 300 k genes in the same two minutes (seedling slot #10, wildflower slot #11). → **Leave.**
+- **Liked (inferred): wildflowers.** His garden sat at the wildflower limit in every hourly sample (7 of 7 at the end), and he bought each wildflower slot soon after he could afford it. The slots, not the wild chance, were his bottleneck. → **Leave.**
+- **Balance: a seedling in a hungry garden crawls.** Resonant Frequency (10 k target) took 16 h to bloom, drawing 0.2/s. The garden's drain was above gen for hours 7–15 (73 against 67). The weight rule protects the garden, but the seedling starves instead. → **Design question.**
+- **Balance: overloaded from the start.** Hours 1–3: 5 labs on 1 generator, drain 54–57 against gen 38, labs 36–59% full. He bought a wildflower slot (1,500) before Generator #1 (1,000, at 3.1 h), and pruned about 25 parts in two sprees at 1.9 h and 2.3 h. → **Clarity:** nothing tells a new player "more labs than power: buy a generator".
+- **Clarity: labs pruned when their fruit is full.** About 37 "lab, with 3 fruit" prunes, usually replanted as a lab nearby. Gabe did the same. A full lab may look finished. → **Design question:** does a lab with full fruit read as done?
+- **Clarity: very deep layout.** Labs at depth 8–13, against the advice of 4 links from the core. His genes plateaued at about 5.7 k/h, against Gabe's 8.5 k/h. → **Design question:** does the game say where labs work best?
+- **Playstyle: rerolls buds for wildflowers.** At 66.9 h he changed one bud's kind 5 times in a minute. At 143.75 h he cancelled a Seed Pod and a Lumber Grove within seconds, keeping a Lichen. That's allowed and not balanced against. → **Leave.**
+- **Second Path offered 4 times out of 4, never taken.** Uniform dice over a shrinking pool make that about a 5% chance. Not a bug. → **Leave.**
+
+## Action items (feedback closed, Dec 10)
+
+**Decided, to build:**
+
+1. **Catch-up freezes** (Gabe, supported by Avi): lower the cap from 72 h to 12 h, measure catch-up time at 12 h and 72 h, then decide on a "Catching up…" progress ring.
+2. **Tending progress bar** toward the next shaping tool (Jeremy).
+
+**To deal with (Jeremy, Dec 10):**
+
+3. **Hub foreshadowing and placement:** Gabe pruned about 60 parts to move it onto the core.
+4. **Seedling slot to build bar (to consider):** Gabe left a slot unused for 13 h.
+
+**Closed (Jeremy, Dec 10):**
+
+- **Early overload hint:** fine.
+
+- **A seedling that never gets its offers:** fine, not investigated.
+- **Hub timing:** accepted. The sim's player is not as efficient as real players, so day 2–3 is fine and the sim's day-6.6 target no longer guides costs.
+- **Seedling progress display** and **a seedling crawling in a hungry garden:** already dealt with.
+- **Full labs pruned:** fine.
+- **Where labs work best:** to consider, probably nothing.
+- **The Resistor:** fine; it becomes interesting later.
+- **Buds waiting for hours** and **wildflower randomness:** fine, already dealt with.
+- **Generator cap jump, 2 k to 17 k:** investigated; it's deliberate and didn't cause Avi's shortage. See below. Suggest **leave**.
+
+### The generator cap's jump (investigated Dec 10)
+
+- **It's deliberate.** Jeremy, Nov 8, after playtest 2: generators felt cheap ("the next one always under an hour's genes away"), so from the third purchase each eases up to about twice the stem bought beside it. The Nov 9 rescale with dearer stems made the third 17,000, against stem 9's 10,000 (`DESIGN.md`, Expansions; `Tuning.GeneratorCosts`). The stem track has the same step at the same point: stem 6 is 1,150 and stem 7 is 6,000. Both mark the end of day 1 (the Nov 4 target: about 10 stems and 3 generators by then).
+- **It cost a real player about 4 hours of genes.** Avi earned about 4.2 k genes an hour then; Gabe bought it at 21.2 h after saving past a cheaper stem.
+- **Avi's shortage came from his own spending and his absence, not the price.** At 6–7 h he was balanced (gen 67 against drain 64). He then spent on seedling slot #3 (3,500), planted 3 more labs (5 → 8) and a seedling. That pushed drain to 73–79, a mild overload (labs 75% full). He left at 7.8 h. His balance passed 17,000 at about 11 h, while he was away, and he bought the generator within a minute of returning at 15.1 h. At 2,000 it would have waited for his return just the same.
+- → **Leave.** The real lesson is item 5: nothing tells him that adding labs past his power is what made the garden hungry.
+
+**Open, no evidence:** the "Next" line's wording, transfer following the fill, and resizing (no written feedback). Gabe's freeze details (did it recover, and did it freeze on return or while away) are still unknown.
