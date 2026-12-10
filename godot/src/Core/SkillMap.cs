@@ -4,7 +4,7 @@ namespace SpaceGarden.Core;
 // 41 nodes round the Crawlers hub, bought with wisdom one at a time, each next to one already owned (the hub is owned
 // from the start), with no respec. The graph, the cost curve and the buy rule (step 7d); the colony holds what it owns
 // (Colony.Skills, bought through Garden.BuySkill); their effects are in Colony (SKILLS) and Tuning (Skill…), the 7e
-// nodes' (the Shaman's and the Chieftain's, Tend Refresh) among them.
+// nodes' (the Shaman's and the Elite's, Tend Refresh) among them.
 public enum Skill
 {
     Crawlers, // the hub
@@ -16,7 +16,7 @@ public enum Skill
     Breed, Breed2,
     Shaman, Bless2,
     Buff, Execute, ExtraShaman,
-    Chieftain, ChiefSpeed, ChiefHealth, ExtraChief,
+    Elite, EliteSpeed, EliteHealth, ExtraElite,
     TendRefresh, IdleToPonder, Wisdom,
     Sturdy1, Sturdy2, Sturdy3,
     Speed1, Speed2, Speed3,
@@ -60,10 +60,10 @@ public static class SkillMap
         Job(Skill.Buff, "Buff", "Buff", "Buf", "The Shaman learns Buff: it walks to a part without a buff and buffs it"),
         Job(Skill.Execute, "Execute", "Execute", "Ex", "The Shaman learns Execute, and crawlers get a Flag button: it seeks out a flagged crawler and executes it"),
         Boost(Skill.ExtraShaman, "Extra Shaman", "Extra Shaman", "+1", "Shamans: at most 2"),
-        Job(Skill.Chieftain, "Chieftain", "Chieftain", "Chf", "The Chieftain appears (at most 1): 50% more health and speed, hungry 25% slower; it never breeds"),
-        Boost(Skill.ChiefSpeed, "Chieftain", "Chief Speed", "Spd", "The Chieftain moves 50% faster"),
-        Boost(Skill.ChiefHealth, "Chieftain", "Chief Health", "Hp", "The Chieftain's health +50%"),
-        Boost(Skill.ExtraChief, "Extra Chief", "Extra Chief", "+1", "Chieftains: at most 2"),
+        Job(Skill.Elite, "Elite", "Elite", "Eli", "The Elite appears (at most 1): 50% more health and speed, hungry 25% slower; it never breeds"),
+        Boost(Skill.EliteSpeed, "Elite", "Elite Speed", "Spd", "The Elite moves 50% faster"),
+        Boost(Skill.EliteHealth, "Elite", "Elite Health", "Hp", "The Elite's health +50%"),
+        Boost(Skill.ExtraElite, "Extra Elite", "Extra Elite", "+1", "Elites: at most 2"),
         Boost(Skill.TendRefresh, "Tend Refresh", "Tend Refresh", "Ref", "Crawlers tend Embers and Comet Blooms too, and their clock stops while tended"),
         Boost(Skill.IdleToPonder, "Idle to Ponder", "Idle to Ponder", "I→P", "Crawlers wander and idle less and ponder more"),
         Boost(Skill.Wisdom, "Wisdom", "Wisdom+", "W+", "+20% base wisdom gain"),
@@ -93,9 +93,9 @@ public static class SkillMap
         (Skill.Ponder, Skill.IdleToPonder), (Skill.Ponder, Skill.Sturdy1),
         (Skill.Sturdy1, Skill.Sturdy2), (Skill.Sturdy2, Skill.Sturdy3), (Skill.Sturdy1, Skill.Dance),
         (Skill.Dance, Skill.Dance2), (Skill.Dance2, Skill.Dance3), (Skill.Dance, Skill.Power),
-        (Skill.Power, Skill.Power2), (Skill.Power2, Skill.Power3), (Skill.Power, Skill.Chieftain),
-        (Skill.Chieftain, Skill.ChiefSpeed), (Skill.Chieftain, Skill.ChiefHealth),
-        (Skill.ChiefSpeed, Skill.ExtraChief), (Skill.ChiefHealth, Skill.ExtraChief), (Skill.Chieftain, Skill.Speed1),
+        (Skill.Power, Skill.Power2), (Skill.Power2, Skill.Power3), (Skill.Power, Skill.Elite),
+        (Skill.Elite, Skill.EliteSpeed), (Skill.Elite, Skill.EliteHealth),
+        (Skill.EliteSpeed, Skill.ExtraElite), (Skill.EliteHealth, Skill.ExtraElite), (Skill.Elite, Skill.Speed1),
         (Skill.Speed1, Skill.Speed2), (Skill.Speed2, Skill.Speed3), (Skill.Speed1, Skill.Tend),
         (Skill.Tend, Skill.Tend2), (Skill.Tend2, Skill.Tend3), (Skill.Tend, Skill.TendRefresh), (Skill.Tend, Skill.Eating1),
         (Skill.Breed, Skill.Breed2), (Skill.Breed, Skill.Eating1), (Skill.Breed, Skill.Longevity1),

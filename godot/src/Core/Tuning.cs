@@ -480,12 +480,12 @@ public static class Tuning
     public const double SkillSturdyStep = 0.15, SkillSpeedStep = 0.1, SkillEatingHealth = 0.1, SkillLongevityStep = 0.1;
 
     // ==== THE SHAMAN AND THE CHIEFTAIN (step 7e; DESIGN.md, Built in 7e) ==== \\
-    // The types, from the old CrawlerData, against the base crawler: the Chieftain 1.5 health, 0.75 of the drain
+    // The types, from the old CrawlerData, against the base crawler: the Elite 1.5 health, 0.75 of the drain
     // (0.00015 a tick), 1.5 the speed (0.015); the Shaman 0.65 of the drain (0.00013) and 0.7 the speed (0.007). One of
-    // each at most, +1 with Extra Chief and Extra Shaman. Chief Speed and Chief Health: the Chieftain's own +50% each.
-    public const double ChieftainHealth = 1.5, ChieftainDrain = 0.75, ChieftainSpeed = 1.5;
+    // each at most, +1 with Extra Elite and Extra Shaman. Elite Speed and Elite Health: the Elite's own +50% each.
+    public const double EliteTypeHealth = 1.5, EliteTypeDrain = 0.75, EliteTypeSpeed = 1.5;
     public const double ShamanDrain = 0.65, ShamanSpeed = 0.7;
-    public const double SkillChiefSpeed = 0.5, SkillChiefHealth = 0.5;
+    public const double SkillEliteSpeed = 0.5, SkillEliteHealth = 0.5;
     // Bless (Jeremy, Dec 10): weighs ShamanBlessWeight while a crawler not blessed now stands on the Shaman's part or the
     // next one (×3 loved), else 0. It takes the Shaman ShamanCastSeconds where it stands (the crawler isn't paused), and
     // the crawler is then 1 + ShamanBlessBonus as fast for ShamanBlessSeconds (+SkillBless2 with Bless II). Not saved.

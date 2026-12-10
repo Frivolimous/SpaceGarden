@@ -17,7 +17,7 @@ namespace SpaceGarden;
 // It's one layer of instanced batches like the rest (see Batch): halos, bodies and carried fruit, a draw call each.
 public partial class GardenView
 {
-    // The old sprite: a circle of radius 4 (5 for the Chieftain); the halo a circle of radius 10, 50% yellow. At a small
+    // The old sprite: a circle of radius 4 (5 for the Elite); the halo a circle of radius 10, 50% yellow. At a small
     // Size a body never shrinks under MinBodyPixels of radius on the screen, so it still reads at widget size.
     const float BodyRadius = 4, HaloRadius = 10, MinBodyPixels = 3.5f;
     float bodyRadius = BodyRadius; // this frame's (garden units)
@@ -289,7 +289,7 @@ public partial class GardenView
     // left, so it reads as a creature rather than another dot of a mote.
     void AddBody(Vector2 at, Color tint, float alpha, CrawlerKind kind)
     {
-        float r = kind == CrawlerKind.Chieftain ? bodyRadius + 1 : bodyRadius;
+        float r = kind == CrawlerKind.Elite ? bodyRadius + 1 : bodyRadius;
         crawlerBodies.AddRound(at, Textures.ShapeDiameter(r + EdgeWidth), Edge with { A = Edge.A * alpha });
         crawlerBodies.AddRound(at, Textures.ShapeDiameter(r), tint.Lightened(0.15f) with { A = alpha });
         crawlerBodies.AddRound(at + new Vector2(-0.35f, -0.35f) * r, Textures.ShapeDiameter(r * 0.35f),

@@ -42,7 +42,7 @@ public class SkillEffectsTests
         }
         Assert.Equal(6, garden.Colony.Learned.Count);
         // The 7e nodes teach none of the colony's jobs (the Shaman's are its own).
-        foreach (var node in new[] { Skill.Shaman, Skill.Buff, Skill.Execute, Skill.Chieftain, Skill.TendRefresh })
+        foreach (var node in new[] { Skill.Shaman, Skill.Buff, Skill.Execute, Skill.Elite, Skill.TendRefresh })
             garden.Colony.Grant(node);
         Assert.Equal(6, garden.Colony.Learned.Count);
         Assert.Null(Colony.JobOf(Skill.Shaman));

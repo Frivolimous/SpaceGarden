@@ -23,7 +23,7 @@ public class SkillMapTests
         var table = new Dictionary<string, int>
         {
             ["Research"] = 3, ["Ponder"] = 3, ["Power"] = 3, ["Dance"] = 3, ["Tend"] = 3, ["Breed"] = 2, ["Shaman"] = 2,
-            ["Buff"] = 1, ["Execute"] = 1, ["Extra Shaman"] = 1, ["Chieftain"] = 3, ["Extra Chief"] = 1, ["Tend Refresh"] = 1,
+            ["Buff"] = 1, ["Execute"] = 1, ["Extra Shaman"] = 1, ["Elite"] = 3, ["Extra Elite"] = 1, ["Tend Refresh"] = 1,
             ["Idle to Ponder"] = 1, ["Wisdom"] = 1, ["Sturdy"] = 3, ["Speed"] = 3, ["Eating"] = 3, ["Longevity"] = 3,
         };
         Assert.Equal(table.OrderBy(p => p.Key), counts.OrderBy(p => p.Key));
@@ -49,14 +49,14 @@ public class SkillMapTests
             [Skill.Dance] = [Skill.Sturdy1, Skill.Dance2, Skill.Power],
             [Skill.Dance2] = [Skill.Dance, Skill.Dance3],
             [Skill.Dance3] = [Skill.Dance2],
-            [Skill.Power] = [Skill.Crawlers, Skill.Dance, Skill.Power2, Skill.Chieftain],
+            [Skill.Power] = [Skill.Crawlers, Skill.Dance, Skill.Power2, Skill.Elite],
             [Skill.Power2] = [Skill.Power, Skill.Power3],
             [Skill.Power3] = [Skill.Power2],
-            [Skill.Chieftain] = [Skill.Power, Skill.ChiefSpeed, Skill.ChiefHealth, Skill.Speed1],
-            [Skill.ChiefSpeed] = [Skill.Chieftain, Skill.ExtraChief],
-            [Skill.ChiefHealth] = [Skill.Chieftain, Skill.ExtraChief],
-            [Skill.ExtraChief] = [Skill.ChiefSpeed, Skill.ChiefHealth],
-            [Skill.Speed1] = [Skill.Chieftain, Skill.Speed2, Skill.Tend],
+            [Skill.Elite] = [Skill.Power, Skill.EliteSpeed, Skill.EliteHealth, Skill.Speed1],
+            [Skill.EliteSpeed] = [Skill.Elite, Skill.ExtraElite],
+            [Skill.EliteHealth] = [Skill.Elite, Skill.ExtraElite],
+            [Skill.ExtraElite] = [Skill.EliteSpeed, Skill.EliteHealth],
+            [Skill.Speed1] = [Skill.Elite, Skill.Speed2, Skill.Tend],
             [Skill.Speed2] = [Skill.Speed1, Skill.Speed3],
             [Skill.Speed3] = [Skill.Speed2],
             [Skill.Tend] = [Skill.Crawlers, Skill.Speed1, Skill.Tend2, Skill.TendRefresh, Skill.Eating1],

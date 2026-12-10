@@ -2,8 +2,8 @@ using System.Text.Json;
 
 namespace SpaceGarden.Core.Tests;
 
-// Step 7e, the Shaman and the Chieftain (Jeremy, Dec 10; DESIGN.md, Crawlers > Built in 7e): the types appear once
-// their nodes are owned, the Chieftain's stats and its boosts, the Shaman's Bless, Buff and Execute, and Tend Refresh.
+// Step 7e, the Shaman and the Elite (Jeremy, Dec 10; DESIGN.md, Crawlers > Built in 7e): the types appear once
+// their nodes are owned, the Elite's stats and its boosts, the Shaman's Bless, Buff and Execute, and Tend Refresh.
 public class ShamanTests
 {
     // core - a - b - lab, two stems and a lab, every cap open, nothing growing alone, full of power.
@@ -43,53 +43,53 @@ public class ShamanTests
         var colony = garden.Colony;
         Assert.Same(CrawlerTypes.Crawler, colony.NextType());
         colony.Grant(Skill.Shaman);
-        colony.Grant(Skill.Chieftain);
+        colony.Grant(Skill.Elite);
         var kinds = Enumerable.Range(0, 60).Select(_ => colony.NextType().Kind).ToHashSet();
-        Assert.Equal([CrawlerKind.Crawler, CrawlerKind.Chieftain, CrawlerKind.Shaman], kinds.OrderBy(k => k));
+        Assert.Equal([CrawlerKind.Crawler, CrawlerKind.Elite, CrawlerKind.Shaman], kinds.OrderBy(k => k));
         colony.Spawn(garden.Core, CrawlerTypes.Shaman);
-        colony.Spawn(garden.Core, CrawlerTypes.Chieftain);
+        colony.Spawn(garden.Core, CrawlerTypes.Elite);
         // One of each at most: the next is a base crawler, and no dice are rolled for it.
         var before = colony.Dice.Next();
         Assert.Same(CrawlerTypes.Crawler, colony.NextType());
         colony.Grant(Skill.ExtraShaman);
         Assert.Equal(2, colony.MaxCount(CrawlerTypes.Shaman));
         Assert.Contains(CrawlerKind.Shaman, Enumerable.Range(0, 60).Select(_ => colony.NextType().Kind));
-        Assert.DoesNotContain(CrawlerKind.Chieftain, Enumerable.Range(0, 60).Select(_ => colony.NextType().Kind));
-        colony.Grant(Skill.ExtraChief);
-        Assert.Equal(2, colony.MaxCount(CrawlerTypes.Chieftain));
+        Assert.DoesNotContain(CrawlerKind.Elite, Enumerable.Range(0, 60).Select(_ => colony.NextType().Kind));
+        colony.Grant(Skill.ExtraElite);
+        Assert.Equal(2, colony.MaxCount(CrawlerTypes.Elite));
         // Born at a Home or by breeding, a child is one of those available.
         var born = Enumerable.Range(0, 30).Select(_ => colony.Spawn(garden.Core).Type.Kind).ToList();
         Assert.Equal(2, born.Count(k => k == CrawlerKind.Shaman) + 1);
-        Assert.Equal(2, born.Count(k => k == CrawlerKind.Chieftain) + 1);
+        Assert.Equal(2, born.Count(k => k == CrawlerKind.Elite) + 1);
     }
 
     [Fact]
-    public void TheChieftainIsStrongerAndNeverBreeds()
+    public void TheEliteIsStrongerAndNeverBreeds()
     {
         var garden = Line();
         var colony = garden.Colony;
-        colony.Grant(Skill.Chieftain);
+        colony.Grant(Skill.Elite);
         foreach (var job in new[] { Skill.Breed, Skill.Research, Skill.Tend }) colony.Grant(job);
-        var chief = colony.Spawn(garden.Core, CrawlerTypes.Chieftain);
-        Assert.Equal(1.5, chief.Health, 9);
-        Assert.Equal(Tuning.CrawlerSpeed * 1.5, chief.Speed, 9);
-        Assert.DoesNotContain(CommandKind.Breed, colony.CommandsOf(chief.Type));
-        Assert.Contains(CommandKind.Research, colony.CommandsOf(chief.Type));
-        Assert.DoesNotContain(CommandKind.Breed, colony.PreferencesOf(chief.Type));
+        var elite = colony.Spawn(garden.Core, CrawlerTypes.Elite);
+        Assert.Equal(1.5, elite.Health, 9);
+        Assert.Equal(Tuning.CrawlerSpeed * 1.5, elite.Speed, 9);
+        Assert.DoesNotContain(CommandKind.Breed, colony.CommandsOf(elite.Type));
+        Assert.Contains(CommandKind.Research, colony.CommandsOf(elite.Type));
+        Assert.DoesNotContain(CommandKind.Breed, colony.PreferencesOf(elite.Type));
         Assert.Contains(CommandKind.Breed, colony.CommandsOf(CrawlerTypes.Crawler));
         // Hungry at 75% of the base rate.
-        Hold(colony, chief);
+        Hold(colony, elite);
         Live(garden, 7.5);
-        Assert.Equal(1.5 - 7.5 * Tuning.CrawlerDrainPerSecond * 0.75, chief.Health, 6);
-        // Chief Speed and Chief Health: its own +50% each, with Sturdy and Speed on top.
-        colony.Grant(Skill.ChiefSpeed);
-        Assert.Equal(Tuning.CrawlerSpeed * 2.25, chief.Speed, 9);
-        colony.Grant(Skill.ChiefHealth);
-        Assert.Equal(2.25, colony.MaxHealth(chief.Type), 9);
+        Assert.Equal(1.5 - 7.5 * Tuning.CrawlerDrainPerSecond * 0.75, elite.Health, 6);
+        // Elite Speed and Elite Health: its own +50% each, with Sturdy and Speed on top.
+        colony.Grant(Skill.EliteSpeed);
+        Assert.Equal(Tuning.CrawlerSpeed * 2.25, elite.Speed, 9);
+        colony.Grant(Skill.EliteHealth);
+        Assert.Equal(2.25, colony.MaxHealth(elite.Type), 9);
         colony.Grant(Skill.Sturdy1);
         colony.Grant(Skill.Speed1);
-        Assert.Equal(2.25 * 1.15, colony.MaxHealth(chief.Type), 9);
-        Assert.Equal(Tuning.CrawlerSpeed * 2.25 * 1.1, chief.Speed, 9);
+        Assert.Equal(2.25 * 1.15, colony.MaxHealth(elite.Type), 9);
+        Assert.Equal(Tuning.CrawlerSpeed * 2.25 * 1.1, elite.Speed, 9);
         Assert.Equal(1.15, colony.MaxHealth(CrawlerTypes.Crawler), 9);
         Assert.Equal(Tuning.CrawlerSpeed * 1.1, colony.Spawn(garden.Core, CrawlerTypes.Crawler).Speed, 9);
     }
@@ -239,20 +239,20 @@ public class ShamanTests
     }
 
     [Fact]
-    public void TheShamanAndTheChieftainAndTheFlagAreSaved()
+    public void TheShamanAndTheEliteAndTheFlagAreSaved()
     {
         var garden = Line();
         var colony = garden.Colony;
         colony.Grant(Skill.Shaman);
-        colony.Grant(Skill.Chieftain);
-        colony.Grant(Skill.ChiefSpeed);
+        colony.Grant(Skill.Elite);
+        colony.Grant(Skill.EliteSpeed);
         colony.Grant(Skill.Execute);
         colony.Spawn(garden.Core, CrawlerTypes.Shaman);
-        var chief = colony.Spawn(garden.Core, CrawlerTypes.Chieftain);
-        garden.FlagCrawler(chief);
+        var elite = colony.Spawn(garden.Core, CrawlerTypes.Elite);
+        garden.FlagCrawler(elite);
         var json = JsonSerializer.Serialize(garden.ToSave(), SaveJson.Options);
         var loaded = Garden.FromSave(JsonSerializer.Deserialize<GardenSave>(json, SaveJson.Options)!, 7).Colony;
-        Assert.Equal([CrawlerKind.Shaman, CrawlerKind.Chieftain], loaded.Crawlers.Select(c => c.Type.Kind));
+        Assert.Equal([CrawlerKind.Shaman, CrawlerKind.Elite], loaded.Crawlers.Select(c => c.Type.Kind));
         var loadedChief = loaded.Crawlers[1];
         Assert.True(loadedChief.Flagged);
         Assert.Equal(Tuning.CrawlerSpeed * 2.25, loadedChief.Speed, 9);
@@ -286,5 +286,22 @@ public class ShamanTests
         Hold(colony, tender);
         garden.Grow(Tuning.EconomyStepSeconds * 4);
         Assert.Equal(life + Tuning.EconomyStepSeconds * 4, ember.Life, 6);
+    }
+
+    // The Chieftain became the Elite (Jeremy, Dec 10): a save holding the old names loads them as the new.
+    [Fact]
+    public void ASaveWithTheChieftainsOldNamesLoads()
+    {
+        var garden = Line();
+        garden.Colony.Grant(Skill.Elite);
+        garden.Colony.Grant(Skill.EliteSpeed);
+        garden.Colony.Spawn(garden.Core, CrawlerTypes.Elite);
+        var json = JsonSerializer.Serialize(garden.ToSave(), SaveJson.Options)
+            .Replace("\"EliteSpeed\"", "\"ChiefSpeed\"").Replace("\"Elite\"", "\"Chieftain\"");
+        Assert.Contains("\"Chieftain\"", json);
+        var loaded = Garden.FromSave(JsonSerializer.Deserialize<GardenSave>(json, SaveJson.Options)!, 7).Colony;
+        Assert.True(loaded.Owns(Skill.Elite));
+        Assert.True(loaded.Owns(Skill.EliteSpeed));
+        Assert.Equal(CrawlerKind.Elite, loaded.Crawlers.Single().Type.Kind);
     }
 }

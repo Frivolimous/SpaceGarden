@@ -9,8 +9,8 @@ namespace SpaceGarden.Core;
 // carrying the time left over from one phase into the next, so a crawler's clock is exact whatever the step; drawing
 // (step 7c) eases between steps.
 
-// The kinds of crawler: the base crawler, and the Chieftain and the Shaman (7e) once their skill nodes are owned.
-public enum CrawlerKind { Crawler, Chieftain, Shaman }
+// The kinds of crawler: the base crawler, and the Elite and the Shaman (7e) once their skill nodes are owned.
+public enum CrawlerKind { Crawler, Elite, Shaman }
 
 // Every command the crawlers will know, the base ones first. 7b ports Wander, Idle, Eat, Frustrated and Starving; the
 // learned jobs (7d) and the Shaman's (7e) are added as classes in Command.All and to a type's Commands.
@@ -24,7 +24,7 @@ public enum CommandKind
 public enum DeathCause { Starved, Pruned, Executed }
 
 // A kind of crawler, as the old CrawlerData: its health when born, its drain against the base crawler's
-// (Tuning.CrawlerDrainPerSecond: the old Chieftain's 0.00015 is 0.75 of it), its speed in links a second, the health
+// (Tuning.CrawlerDrainPerSecond: the old Elite's 0.00015 is 0.75 of it), its speed in links a second, the health
 // it breeds past (Breed, 7d), how many may live at once (0: any), the commands it knows and the ones it may love.
 public sealed record CrawlerType(CrawlerKind Kind)
 {
@@ -41,7 +41,7 @@ public sealed record CrawlerType(CrawlerKind Kind)
     public int FrustratedRepeat { get; init; } = 3;
     // Whether the jobs the colony learns (7d) join its commands and its preference pool (the Shaman's are its own, 7e).
     public bool LearnsJobs { get; init; } = true;
-    // Jobs it never learns (the Chieftain's Breed, 7e).
+    // Jobs it never learns (the Elite's Breed, 7e).
     public CommandKind[] NeverLearns { get; init; } = [];
 }
 
@@ -56,12 +56,12 @@ public static class CrawlerTypes
         Preferences = [CommandKind.Wander],
     };
 
-    // The Chieftain (7e; the old 'chieftain', a stat variant): 1.5 health, 0.75 of the drain, 1.5 the speed, one at most
-    // (+1 with Extra Chief: Colony.MaxCount). It learns every job but Breed (Jeremy, Dec 10).
-    public static readonly CrawlerType Chieftain = Crawler with
+    // The Elite (7e; the old 'chieftain', a stat variant): 1.5 health, 0.75 of the drain, 1.5 the speed, one at most
+    // (+1 with Extra Elite: Colony.MaxCount). It learns every job but Breed (Jeremy, Dec 10).
+    public static readonly CrawlerType Elite = Crawler with
     {
-        Kind = CrawlerKind.Chieftain,
-        Health = Tuning.ChieftainHealth, DrainScale = Tuning.ChieftainDrain, Speed = Tuning.CrawlerSpeed * Tuning.ChieftainSpeed,
+        Kind = CrawlerKind.Elite,
+        Health = Tuning.EliteTypeHealth, DrainScale = Tuning.EliteTypeDrain, Speed = Tuning.CrawlerSpeed * Tuning.EliteTypeSpeed,
         MaxCount = 1, NeverLearns = [CommandKind.Breed],
     };
 
@@ -79,7 +79,7 @@ public static class CrawlerTypes
 
     public static readonly Dictionary<CrawlerKind, CrawlerType> All = new()
     {
-        [CrawlerKind.Crawler] = Crawler, [CrawlerKind.Chieftain] = Chieftain, [CrawlerKind.Shaman] = Shaman,
+        [CrawlerKind.Crawler] = Crawler, [CrawlerKind.Elite] = Elite, [CrawlerKind.Shaman] = Shaman,
     };
 }
 
@@ -156,7 +156,7 @@ public sealed class Crawler
         Preference = preference;
     }
 
-    // Its speed in links a second: its type's, × the colony's Speed skills (and Chief Speed: Colony.SpeedScaleOf, kept
+    // Its speed in links a second: its type's, × the colony's Speed skills (and Elite Speed: Colony.SpeedScaleOf, kept
     // up to date by the colony), × a Shaman's blessing while it lasts.
     public double SpeedScale = 1;
     public double Speed => Type.Speed * SpeedScale * (Blessed > 0 ? 1 + BlessBonus : 1);
@@ -975,7 +975,7 @@ public sealed class Colony
     }
 
     // ==== SKILLS (7d; Jeremy, Dec 10; the numbers in Tuning, Skill…) ==== \\
-    // A job node teaches its job (Colony.Learn). The 7e nodes (the Shaman's and the Chieftain's, Tend Refresh) are read
+    // A job node teaches its job (Colony.Learn). The 7e nodes (the Shaman's and the Elite's, Tend Refresh) are read
     // where they act: the types (NextType, MaxCount), the commands (CommandsOf) and Tend (TendCommand).
 
     // The job a node teaches, if it's one of the colony's six.
@@ -1021,12 +1021,12 @@ public sealed class Colony
     // Full health, a share of the type's (Sturdy: +15% each): what a crawler is born with at a Home, and what eating
     // and breeding are measured against.
     public double SturdyScale => 1 + Tuning.SkillSturdyStep * Levels(Skill.Sturdy1, Skill.Sturdy2, Skill.Sturdy3);
-    // A Chieftain with Chief Health: its own +50% (7e).
+    // A Elite with Elite Health: its own +50% (7e).
     public double MaxHealth(CrawlerType type) =>
-        type.Health * SturdyScale * (type.Kind == CrawlerKind.Chieftain && Owns(Skill.ChiefHealth) ? 1 + Tuning.SkillChiefHealth : 1);
+        type.Health * SturdyScale * (type.Kind == CrawlerKind.Elite && Owns(Skill.EliteHealth) ? 1 + Tuning.SkillEliteHealth : 1);
     // It eats below half its full health (Tuning.CrawlerEatBelow of it).
     public double EatBelow(Crawler c) => Tuning.CrawlerEatBelow * MaxHealth(c.Type);
-    // It breeds past its type's share of full health (1.6; 1.25 with Breed II), if it knows Breed (a Chieftain won't, 7e).
+    // It breeds past its type's share of full health (1.6; 1.25 with Breed II), if it knows Breed (a Elite won't, 7e).
     public double BreedAbove(Crawler c) => (Owns(Skill.Breed2) ? Tuning.SkillBreed2Above : c.Type.BreedAbove) * MaxHealth(c.Type);
     // Speed: +10% each.
     public double SpeedScale => 1 + Tuning.SkillSpeedStep * Levels(Skill.Speed1, Skill.Speed2, Skill.Speed3);
@@ -1056,7 +1056,7 @@ public sealed class Colony
     }
 
     // What a crawler can do: its type's commands, then the jobs learned (ties go to the first, so the base ones; a
-    // Chieftain never Breed), or a Shaman's own nodes: Buff, then Execute, once owned (7e).
+    // Elite never Breed), or a Shaman's own nodes: Buff, then Execute, once owned (7e).
     public IEnumerable<CommandKind> CommandsOf(CrawlerType type) =>
         type.Kind == CrawlerKind.Shaman ? type.Commands.Concat(ShamanSkills(lovable: false))
         : type.LearnsJobs ? type.Commands.Concat(learned.Except(type.NeverLearns)) : type.Commands;
@@ -1077,19 +1077,19 @@ public sealed class Colony
 
     // ==== THE SHAMAN AND THE CHIEFTAIN (7e; Jeremy, Dec 10; the numbers in Tuning) ==== \\
 
-    // How many of a type may live at once (0: any): one Chieftain, +1 with Extra Chief; one Shaman, +1 with Extra Shaman.
+    // How many of a type may live at once (0: any): one Elite, +1 with Extra Elite; one Shaman, +1 with Extra Shaman.
     public int MaxCount(CrawlerType type) => type.MaxCount == 0 ? 0 : type.MaxCount + type.Kind switch
     {
-        CrawlerKind.Chieftain when Owns(Skill.ExtraChief) => 1,
+        CrawlerKind.Elite when Owns(Skill.ExtraElite) => 1,
         CrawlerKind.Shaman when Owns(Skill.ExtraShaman) => 1,
         _ => 0,
     };
 
-    // Whether a type may be born now: the base crawler always; the Chieftain and the Shaman once their node is owned,
+    // Whether a type may be born now: the base crawler always; the Elite and the Shaman once their node is owned,
     // while fewer than their MaxCount live.
     public bool Available(CrawlerType type) => type.Kind switch
     {
-        CrawlerKind.Chieftain when !Owns(Skill.Chieftain) => false,
+        CrawlerKind.Elite when !Owns(Skill.Elite) => false,
         CrawlerKind.Shaman when !Owns(Skill.Shaman) => false,
         _ => type.MaxCount == 0 || Crawlers.Count(c => c.Type.Kind == type.Kind) < MaxCount(type),
     };
@@ -1102,9 +1102,9 @@ public sealed class Colony
         return types.Count == 1 ? types[0] : types[Dice.Next(types.Count)];
     }
 
-    // A crawler's speed scale: the Speed nodes', × 1.5 for a Chieftain with Chief Speed.
+    // A crawler's speed scale: the Speed nodes', × 1.5 for a Elite with Elite Speed.
     public double SpeedScaleOf(CrawlerType type) =>
-        SpeedScale * (type.Kind == CrawlerKind.Chieftain && Owns(Skill.ChiefSpeed) ? 1 + Tuning.SkillChiefSpeed : 1);
+        SpeedScale * (type.Kind == CrawlerKind.Elite && Owns(Skill.EliteSpeed) ? 1 + Tuning.SkillEliteSpeed : 1);
 
     // How much faster a blessed crawler is: +25%, +35% with Bless II.
     public double BlessBonus => Tuning.ShamanBlessBonus + (Owns(Skill.Bless2) ? Tuning.SkillBless2 : 0);

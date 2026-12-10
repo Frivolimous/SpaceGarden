@@ -287,8 +287,8 @@ public class FoodGateTests
         }
     }
 
-    // Step 7e: the Shaman (Bless, Buff, Execute) and the Chieftain (Chief Speed) in the small garden with a lab and its
-    // two carrying jobs, crawlers that never tire, a Shaman and a Chieftain born at the core and one crawler flagged,
+    // Step 7e: the Shaman (Bless, Buff, Execute) and the Elite (Elite Speed) in the small garden with a lab and its
+    // two carrying jobs, crawlers that never tire, a Shaman and a Elite born at the core and one crawler flagged,
     // seeds 1 to 4, 24 hours live and caught up: the survivors and the executions agree exactly, blessings and buffs
     // within 5%.
     [Fact]
@@ -298,10 +298,10 @@ public class FoodGateTests
         {
             var garden = Carrying(seed, sink: true);
             var colony = garden.Colony;
-            foreach (var skill in new[] { Skill.Shaman, Skill.Bless2, Skill.Buff, Skill.Execute, Skill.Chieftain, Skill.ChiefSpeed })
+            foreach (var skill in new[] { Skill.Shaman, Skill.Bless2, Skill.Buff, Skill.Execute, Skill.Elite, Skill.EliteSpeed })
                 colony.Grant(skill);
             colony.Spawn(garden.Core, CrawlerTypes.Shaman);
-            colony.Spawn(garden.Core, CrawlerTypes.Chieftain);
+            colony.Spawn(garden.Core, CrawlerTypes.Elite);
             garden.FlagCrawler(colony.Crawlers.First(c => c.Type.Kind == CrawlerKind.Crawler));
             Leave(garden, 24, coarse);
             return (colony.Crawlers.Count, colony.Executions, colony.Blessings, colony.ShamanBuffs, colony.Researched);
