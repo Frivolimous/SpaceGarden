@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace SpaceGarden.Core.Tests;
 
 // Step 7d, the carrying jobs (DESIGN.md, Crawlers > Carrying, and the command table): the jobs learned and saved,
-// Research (a Note to the core, as genes) and Power (a Watts to a low part or a seedling, as power), their scores, the
+// Research (a Note to the core, as genes) and Power (a Watts to the nearest part not charged, charging it), their scores, the
 // fruit used up on delivery and lost with a death or a cut path. The catch-up's agreement is in FoodGateTests.
 public class CarryTests
 {
@@ -61,7 +61,7 @@ public class CarryTests
         Assert.False(colony.Learn(CommandKind.Research)); // once
         Assert.True(colony.Learn(CommandKind.Power));
         Assert.False(colony.Learn(CommandKind.Bless)); // the Shaman's, not a job
-        Assert.False(colony.Learn(CommandKind.Breed)); // no command yet
+        Assert.False(colony.Learn(CommandKind.Execute)); // the Shaman's too
         Assert.False(colony.Learn(CommandKind.Eat));
         Assert.Equal([CommandKind.Research, CommandKind.Power], colony.Learned);
         Assert.Equal([.. type.Commands, CommandKind.Research, CommandKind.Power], colony.CommandsOf(type));
@@ -115,46 +115,59 @@ public class CarryTests
         var lab = Bearing(garden, b, NodeKind.Lab, fill: 0.5f); // unripe (60% is the line)
         Assert.Equal(0, research.Weight(crawler, colony));
         lab.Fruits[0].Power = 100;
-        Assert.Equal(30.0 / 3, research.Weight(crawler, colony), 9); // 1 of the 3 a lab holds
+        Assert.Equal(20.0 / 3, research.Weight(crawler, colony), 9); // 1 of the 3 a lab holds
         foreach (var note in lab.Fruits) note.Power = 100;
-        Assert.Equal(30, research.Weight(crawler, colony), 9);
+        Assert.Equal(20, research.Weight(crawler, colony), 9);
         Bearing(garden, a, NodeKind.Lab, fruit: 0); // a second lab, empty: 3 of 6
-        Assert.Equal(15, research.Weight(crawler, colony), 9);
+        Assert.Equal(10, research.Weight(crawler, colony), 9);
         crawler.Preference = CommandKind.Research;
-        Assert.Equal(30, research.Weight(crawler, colony), 9); // loved: ×2
+        Assert.Equal(30, research.Weight(crawler, colony), 9); // loved: ×3
         lab.Fruits[0].ClaimedBy = colony.Spawn(garden.Core); // a claimed Note isn't ripe for another
-        Assert.Equal(30 * 2.0 / 6 * 2, research.Weight(crawler, colony), 9);
+        Assert.Equal(20 * 2.0 / 6 * 3, research.Weight(crawler, colony), 9);
     }
 
     [Fact]
-    public void PowerWeighsByTheSeedlingFirstThenTheLowestPartNearby()
+    public void PowerWeighsByTheShareOfPartsNotCharged()
     {
+        // (Jeremy, Dec 6: Wattkeepers charge any part a Buffer could buff, or a Buffer.)
         var (garden, a, b) = Line();
         var colony = garden.Colony;
         var crawler = colony.Spawn(garden.Core);
         crawler.Preference = CommandKind.Wander;
         var power = Command.All[CommandKind.Power];
         var lab = Add(garden, b, NodeKind.Lab);
-        void AllFull() { foreach (var n in garden.Nodes) if (!n.Spec.IsFruit) n.Power = n.Store; }
-        AllFull();
         Assert.Equal(0, power.Weight(crawler, colony)); // no Watts
         var grove = Bearing(garden, a, NodeKind.Grove);
-        AllFull();
-        Assert.Equal(0, power.Weight(crawler, colony)); // all full: nowhere low, no seedling
-        a.Power = a.Store * 0.1f; // a stem: never a target
-        Assert.Equal(0, power.Weight(crawler, colony));
-        lab.Power = lab.Store * 0.25f;
-        grove.Power = grove.Store * 0.5f; // nearer, but not the lowest within 5 links
-        Assert.Equal(lab, PowerCommand.Target(crawler.At, colony).To);
-        Assert.Equal(60 * 0.75, power.Weight(crawler, colony), 4);
+        // The core, the lab and the grove may be charged (the stems may not): none is yet.
+        Assert.Equal(Tuning.CrawlerPowerPull, power.Weight(crawler, colony), 9);
+        lab.Charge = 10;
+        Assert.Equal(Tuning.CrawlerPowerPull * 2 / 3, power.Weight(crawler, colony), 9);
         crawler.Preference = CommandKind.Power;
-        Assert.Equal(60 * 0.75 * 2, power.Weight(crawler, colony), 4); // loved: ×2
-        crawler.Preference = CommandKind.Wander;
-        var seedling = garden.PlantSeedling()!; // a seedling still filling always comes first
-        seedling.Power = seedling.Store * 0.4f;
-        Assert.Equal((seedling, true), PowerCommand.Target(crawler.At, colony));
-        Assert.Equal(20 + 60 * 0.6, power.Weight(crawler, colony), 4);
+        Assert.Equal(Tuning.CrawlerPowerPull * 2 / 3 * 3, power.Weight(crawler, colony), 9); // loved: ×3
+        Assert.Equal(garden.Core, PowerCommand.Target(garden.Core, colony)); // the nearest not charged: where it stands
+        garden.Core.Charge = 10;
+        Assert.Equal(grove, PowerCommand.Target(garden.Core, colony)); // core - a - grove, not a stem, and the lab is charged
+        grove.Charge = 10;
+        Assert.Equal(0, power.Weight(crawler, colony)); // all charged
+        Assert.Null(PowerCommand.Target(garden.Core, colony));
     }
+
+    [Fact]
+    public void AChargedPartHoldsAndWorksUpToAQuarterMore()
+    {
+        var (garden, _, b) = Line();
+        var lab = Add(garden, b, NodeKind.Lab);
+        lab.Power = lab.Store * 1.4f;
+        Assert.Equal(1, Garden.Output(lab));
+        Assert.Equal(lab.Store, Garden.PowerCap(lab));
+        lab.Charge = Tuning.CrawlerChargeSeconds;
+        Assert.Equal(1 + Tuning.CrawlerChargeBonus, Garden.Output(lab), 6); // 130%, not 140%
+        Assert.Equal(lab.Store * (1 + Tuning.CrawlerChargeBonus), Garden.PowerCap(lab), 3); // a lab of 200: 250
+        Run(garden, Tuning.CrawlerChargeSeconds + 1); // and it wears off
+        Assert.Equal(0, lab.Charge);
+        Assert.True(Garden.Output(lab) <= 1);
+    }
+
 
     // ==== RESEARCH ==== \\
 
@@ -180,12 +193,12 @@ public class CarryTests
         Assert.Equal(1, garden.Colony.Researched);
         Assert.Equal(garden.Core, crawler.At);
         Assert.Null(crawler.Carrying); // used up
-        Assert.Equal(100 * Tuning.CrawlerResearchRatio, garden.Colony.GenesCarried, 6); // 50 genes
+        Assert.Equal(100 * Tuning.CrawlerResearchRatio, garden.Colony.GenesCarried, 6); // 10 genes
         // Counted as genes reaching the core are: the balance, the lifetime total and the tracking.
-        Assert.True(garden.GeneBalance - balance >= 50);
-        Assert.True(garden.Genes - genes >= 50);
+        Assert.True(garden.GeneBalance - balance >= 100 * Tuning.CrawlerResearchRatio);
+        Assert.True(garden.Genes - genes >= 100 * Tuning.CrawlerResearchRatio);
         var history = garden.Tracking.History.ToSave();
-        Assert.True(history.Minutes.Sum(m => m.Genes) + history.Open.Genes >= 50);
+        Assert.True(history.Minutes.Sum(m => m.Genes) + history.Open.Genes >= 100 * Tuning.CrawlerResearchRatio);
         Assert.Equal(0, garden.HubGenes);
     }
 
@@ -213,43 +226,28 @@ public class CarryTests
     // ==== POWER ==== \\
 
     [Fact]
-    public void PowerCarriesWattsToTheNearestLowPart()
+    public void PowerCarriesWattsToTheNearestUnchargedPartAndChargesIt()
     {
         var (garden, a, b) = Line();
         var grove = Bearing(garden, garden.Core, NodeKind.Grove);
         var lab = Add(garden, b, NodeKind.Lab);
-        b.Power = 0; // a stem: never a target, however low
-        lab.Power = 20; // 10% full
+        lab.Power = lab.Store; // full: a charge lets it hold a quarter more
+        garden.Core.Charge = grove.Charge = 1000; // (so the lab is the nearest not charged)
         var crawler = Worker(garden, grove, CommandKind.Power);
         Run(garden, 1.2);
         Assert.Equal(NodeKind.Watts, crawler.Carrying?.Spec.Kind);
         Assert.Equal(2, grove.Fruits.Count);
         // grove - core - a - b - lab: 4 links (6.7 s), then the hand-over.
-        float before = 0;
         for (double t = 0; t < 10 && garden.Colony.Powered == 0; t += Tuning.EconomyStepSeconds)
-        {
-            before = lab.Power;
             garden.Grow(Tuning.EconomyStepSeconds);
-        }
         Assert.Equal(1, garden.Colony.Powered);
         Assert.Equal(lab, crawler.At);
         Assert.Null(crawler.Carrying);
-        Assert.Equal(100 * Tuning.CrawlerPowerRatio, garden.Colony.PowerCarried, 6); // 200
-        Assert.True(lab.Power - before > 150, $"the lab went {before} to {lab.Power}"); // (less what it sends on and burns)
+        Assert.Equal(100 * Tuning.CrawlerPowerRatio, garden.Colony.PowerCarried, 6); // a full Watts: 100
+        Assert.True(lab.Charge > Tuning.CrawlerChargeSeconds - 1);
+        Assert.True(lab.Fill > 1.2, $"the lab is {lab.Fill:0%} full"); // past full, as charged (less what it burns)
     }
 
-    [Fact]
-    public void PowerTakesWattsToASeedlingStillFilling()
-    {
-        var (garden, a, b) = Line();
-        var grove = Bearing(garden, garden.Core, NodeKind.Grove);
-        var seedling = garden.PlantSeedling()!; // (at the tip)
-        seedling.Power = seedling.Store * 0.9f; // still filling: a seedling always comes first (Jeremy, Dec 5)
-        var crawler = Worker(garden, grove, CommandKind.Power);
-        Run(garden, 12);
-        Assert.Equal(1, garden.Colony.Powered);
-        Assert.Equal(seedling, crawler.At);
-    }
 
     [Fact]
     public void WithNowhereToTakeItPowerHandsItOverWhereItStands()
@@ -257,6 +255,7 @@ public class CarryTests
         // (The old cancelPath's intent: with no part to take it to, it delivers where it is.)
         var (garden, _, _) = Line();
         var grove = Bearing(garden, garden.Core, NodeKind.Grove);
+        garden.Core.Charge = grove.Charge = 1000; // every part it may charge is charged
         var crawler = Worker(garden, grove, CommandKind.Power);
         Run(garden, 2);
         Assert.Equal(1, garden.Colony.Powered);
@@ -291,6 +290,7 @@ public class CarryTests
         side.Power = 10;
         // A Wattkeeper on the tip, carrying to the side lab past a; the lab it's heading to is cut.
         var grove = Bearing(garden, b, NodeKind.Grove);
+        garden.Core.Charge = grove.Charge = 1000; // (so the side lab is the nearest not charged)
         var crawler = Worker(garden, grove, CommandKind.Power);
         Run(garden, 1.2);
         Assert.NotNull(crawler.Carrying);

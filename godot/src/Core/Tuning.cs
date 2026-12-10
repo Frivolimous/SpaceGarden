@@ -415,20 +415,49 @@ public static class Tuning
     // rolled in proportion (chance = weight ÷ the total; 0 is never). Wander and Idle, with Research, are the baseline;
     // a loved command's weight is CrawlerLoveFactor times as much. Hunger isn't weighed: below CrawlerEatBelow a crawler
     // always eats.
-    public const double CrawlerWanderWeight = 10, CrawlerIdleWeight = 10, CrawlerLoveFactor = 2;
+    public const double CrawlerWanderWeight = 10, CrawlerIdleWeight = 10, CrawlerLoveFactor = 3; // (×3 since Dec 5; was ×2)
     // The carrying jobs (step 7d; the old commandConfig): Research delivers a Note's power × CrawlerResearchRatio as
-    // genes to the core (a full Note: 50, a draft known to be small: DESIGN.md, Crawlers > Open), Power a Watts' power ×
-    // CrawlerPowerRatio as power (a full one: 200). Handing it over takes CrawlerDeliverSeconds (the old 500 ms tween).
-    public const double CrawlerResearchRatio = 0.5, CrawlerPowerRatio = 2;
+    // genes to the core (a full Note: 10), Power a Watts' power ×
+    // CrawlerPowerRatio as power (a full one: 100), and charges (see Power). Handing it over takes CrawlerDeliverSeconds (the old 500 ms tween).
+    public const double CrawlerResearchRatio = 0.1, CrawlerPowerRatio = 1; // (Research 0.1: Jeremy, Dec 6, back from 0.2 once 3 crawlers a Home showed its true value; was 0.5; FOODGATE=8. Power ×1: Jeremy, Dec 6, was ×2, as it charges now)
     public const double CrawlerDeliverSeconds = 0.5;
-    // Research's weight: CrawlerResearchWeight × the share of the Notes the garden can hold that are ripe.
-    public const double CrawlerResearchWeight = 30;
-    // Power's weight (needs a ripe Watts somewhere): a seedling still filling, always first, is
-    // CrawlerPowerSeedlingBase + CrawlerPowerPull × the power it's missing (1 − its fill); otherwise a part (not a stem)
-    // under CrawlerPowerLowFill is CrawlerPowerPull × what it's missing: the lowest within CrawlerPowerNear links, else
-    // the nearest. That part (or seedling) is where the Watts goes.
-    public const double CrawlerPowerSeedlingBase = 20, CrawlerPowerPull = 60, CrawlerPowerLowFill = 0.8;
-    public const int CrawlerPowerNear = 5;
+    // Research's weight: CrawlerResearchWeight × the share of the Notes the garden can hold that are ripe (Jeremy,
+    // Dec 5: 20, was 30, "too common").
+    public const double CrawlerResearchWeight = 20;
+    // Power, the Wattkeepers (Jeremy, Dec 6, replacing the Dec 5 rule of carrying to low parts): it carries a Watts to
+    // the nearest part a Buffer could buff, or a Buffer, that isn't charged, and charges it for CrawlerChargeSeconds:
+    // it then holds, takes power up to, and works at up to 1 + CrawlerChargeBonus of its store (a lab of 200, to 260 and
+    // 130%). The Watts' own power goes in with it (CrawlerPowerRatio 1). Weight: CrawlerPowerPull × the share of those
+    // parts not charged (needs a ripe Watts somewhere).
+    public const double CrawlerPowerPull = 60;
+    public const float CrawlerChargeSeconds = 240, CrawlerChargeBonus = 0.3f; // (4 min, +30%: Jeremy, Dec 6; first 30 s, 25%)
+    // The other learned jobs (step 7d; Jeremy, Dec 5). Breed is fed by the supply (Jeremy, Dec 5: groves, not Homes,
+    // feed crawlers): it weighs CrawlerBreedWeight × (1 − (C + 1) × d × CrawlerBreedMargin ÷ S), at least 0, S the
+    // Berries that the growth blobs reaching food-bearers over the last CrawlerSupplyMinutes (an hour) could grow (full
+    // or not: Colony.FoodSupply), C the crawlers alive and d what one eats in that time
+    // (its drain ÷ a full Berry's worth: about 40 an hour). So it fades to 0 as the colony nears what its food feeds.
+    // Also 0 with C >= the ripe Berries, and for CrawlerStarvingBrakeSeconds after any crawler went Starving or starved.
+    // It eats Berries until it is past its breeding health, so the next step a child is born, and ends there.
+    public const double CrawlerBreedWeight = 10, CrawlerBreedMargin = 1.25; // (Jeremy, Dec 5: kept over 1.5)
+    public const int CrawlerSupplyMinutes = 60;
+    public const double CrawlerStarvingBrakeSeconds = 600;
+    // Dance, a pure powering job (Jeremy, Dec 9): it weighs CrawlerDanceBase + CrawlerDancePull × (1 − the garden's
+    // fill), 0 once the garden is full (its parts' power over what they hold, fruit left out). A dance is CrawlerDanceSeconds
+    // on the core, all the while adding CrawlerDanceGenShare of the core's full power gen a second, split evenly over
+    // every part (the core's 24: 12 a second, a dancer; a part's neighbours take what it can't hold). (Dec 9: constant
+    // while it dances, not a second's worth a hop.)
+    public const double CrawlerDanceBase = 5, CrawlerDancePull = 20, CrawlerDanceGenShare = 0.5; // (Jeremy, Dec 10: half, was a quarter. Dec 9: was 5 + 40 × the core missing, 1/20 of its store a hop into the core)
+    public const double CrawlerDanceSeconds = 7;
+    // Tend (Jeremy, Dec 10; meant to be weaker than the other jobs) weighs CrawlerTendWeight × the share of the garden's
+    // fruit slots without a fruit, 0 with none missing or no grove. It walks to the nearest grove not being tended (else
+    // the nearest), and for CrawlerTendSeconds bobs about it while the grove sends growth blobs CrawlerTendBoost times as
+    // fast. (Was Dec 5: 3 s at a part forming something, then three growth blobs' worth into it.)
+    public const double CrawlerTendWeight = 60;
+    public const float CrawlerTendSeconds = 7, CrawlerTendBoost = 2;
+    // Ponder weighs CrawlerPonderWeight and stands CrawlerPonderSeconds. Wisdom (DESIGN.md, Wisdom and the skill map):
+    // every living crawler earns CrawlerWisdomPerMinute, and one pondering CrawlerPonderWisdomPerMinute more.
+    public const double CrawlerPonderWeight = 10, CrawlerPonderSeconds = 10;
+    public const double CrawlerWisdomPerMinute = 1, CrawlerPonderWisdomPerMinute = 0.5;
 
     // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; see SkillMap.Cost). A draft: the base
     // cost c in wisdom, 2 crawler-hours (a living crawler earns 1 wisdom a minute), to be tuned in the sim. The nth

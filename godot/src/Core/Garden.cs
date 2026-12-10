@@ -1034,6 +1034,8 @@ public sealed class Garden
             node.Power = Math.Max(0, node.Power + (made - cost) * dt);
             node.Blob += BlobsPerHour(node) * hours;
             node.Buff = Math.Max(0, node.Buff - dt);
+            node.Charge = Math.Max(0, node.Charge - dt);
+            node.Tending = Math.Max(0, node.Tending - dt);
             if (node.Spec.LifeSeconds > 0 && node.Life >= LifeOf(node)) ending.Add(node);
         }
         if (ending.Count > 0)
@@ -1192,8 +1194,12 @@ public sealed class Garden
     public static float FruitClump(PlantNode node) =>
         node.Spec.PowerToFruitPerSecond * (float)Tuning.EconomyStepSeconds;
 
-    // How hard a part works (DESIGN.md: "Everything follows its fill"): in proportion to its fill, up to full.
-    public static float Output(PlantNode node) => Math.Clamp(node.Fill, 0, 1);
+    // How hard a part works (DESIGN.md: "Everything follows its fill"): in proportion to its fill, up to full (charged,
+    // up to 1 + CrawlerChargeBonus).
+    public static float Output(PlantNode node) => Math.Clamp(node.Fill, 0, Charged(node));
+
+    // How far a part may fill and work: 1, or 1 + CrawlerChargeBonus while a Wattkeeper's charge lasts (Jeremy, Dec 6).
+    public static float Charged(PlantNode node) => node.Charge > 0 ? 1 + node.ChargeBonus : 1;
 
     // Power a part makes per second now: in proportion to its fill, nothing once full.
     public static float ProductionPerSecond(PlantNode node) =>
@@ -1203,8 +1209,9 @@ public sealed class Garden
     public static float MakeCap(PlantNode node) => PowerCap(node) * node.Spec.BurstFill;
 
     // The most power a part can hold: its store, but for one that dims (an Ember) its store times its Brightness, so
-    // as its life runs out its fill, and with it its look and what it makes, fall in proportion (Jeremy, Nov 1).
-    public static float PowerCap(PlantNode node) => node.Spec.Dims ? node.Store * Brightness(node) : node.Store;
+    // as its life runs out its fill, and with it its look and what it makes, fall in proportion (Jeremy, Nov 1). Charged,
+    // 1 + CrawlerChargeBonus of that (Jeremy, Dec 6), so power flows to it, and a generator makes, up to there.
+    public static float PowerCap(PlantNode node) => (node.Spec.Dims ? node.Store * Brightness(node) : node.Store) * Charged(node);
 
     // A part's fill against its PowerCap, for where power flows (past it counts as full).
     static float FlowFill(PlantNode node) => PowerCap(node) is var cap && cap > 0 ? node.Power / cap : node.Power > 0 ? 2 : 1;
@@ -1288,7 +1295,7 @@ public sealed class Garden
 
     // The same when full.
     public static float FullBlobsPerHour(PlantNode node) =>
-        node.Spec.BlobsPerHour * FruitBonus(node) * Boosted(node) * node.Boost.Blobs;
+        node.Spec.BlobsPerHour * FruitBonus(node) * Boosted(node) * node.Boost.Blobs * (node.Tending > 0 ? Tuning.CrawlerTendBoost : 1);
 
     // A part a Buffer'"'"'s buff blob passed lately makes BuffBonus more.
     static float Boosted(PlantNode node) => (node.Buff > 0 ? 1 + node.BuffBonus : 1) * (node.Moonlit ? 1 + node.MoonlitBonus : 1);
@@ -1306,6 +1313,8 @@ public sealed class Garden
         int hops = Tuning.BlobMaxHops)
     {
         Amplified = 1;
+        // (Breed's supply, step 7d: the first Berry-bearer powered enough to ripen fruit that a growth blob reaches, full or not.)
+        bool fed = genes;
         route?.Add(from);
         var at = from;
         for (int hop = 0; hop < hops; hop++)
@@ -1316,6 +1325,11 @@ public sealed class Garden
             at = next;
             route?.Add(at);
             if (TrackTraffic) CountTraffic(cameFrom, at, genes ? BlobKind.Genes : BlobKind.Growth);
+            if (!fed && Colony.BearsFood(at) && at.Fill >= Tuning.CrawlerRipeFill)
+            {
+                fed = true;
+                Colony.FoodBlob();
+            }
             if (genes ? CatchesGenes(at) : Absorbs(at, counts)) return at;
             if (Amplified == 1 && at.Spec.DoublesBlobs)
             {
@@ -1533,6 +1547,7 @@ public sealed class Garden
         var route = RouteIfShown();
         var catcher = Walk(lab, genes: true, ref counts, route, null, hops);
         float genes = Tuning.BlobGenes * BlobValue(lab) * Amplified;
+        GenesSent += Tuning.BlobGenes * BlobValue(lab);
         if (catcher == Core) Deliver(genes);
         else if (catcher != null) CatchAtHub(genes);
         else if (FadedGenes > 0) Deliver(genes * FadedGenes); // (the lab's Hub milestones)
@@ -2070,6 +2085,9 @@ public sealed class Garden
     public double HubPool;
     public int HubPoints, HubPointsEarned;
     public double HubGenes;
+    // Genes the labs have sent out, their blobs' value as they leave (before any Amplifier, or the loss of one that
+    // fades): what they produced, not what arrived. Not saved: a tuning aid's (FoodGateTests.NodeWorthAid; Jeremy, Dec 10).
+    public double GenesSent;
     // The levels bought on each kind's path.
     public readonly Dictionary<NodeKind, int> HubLevels = new();
 
@@ -2870,7 +2888,9 @@ public sealed class Garden
         Evolved.Select(e => new EvolutionSave(e.Kind, e.Level, e.Target, e.Bloomed, e.BloomedAt, e.ChosenAt)).ToList(),
         new HubSave(HubPool, HubPoints, HubPointsEarned, HubGenes, new(HubLevels)), Tutorial,
         new ChecklistSave(ticked.ToList(), acted.ToList(), popups.ToList(), ChecklistCollapsed),
-        Colony.Crawlers.Count > 0 ? Colony.ToSave() : null, Colony.Learned.Count > 0 ? Colony.Learned.ToList() : null);
+        Colony.Crawlers.Count > 0 ? Colony.ToSave() : null, Colony.Learned.Count > 0 ? Colony.Learned.ToList() : null,
+        Colony.WisdomEarned > 0 ? Colony.Wisdom : null, Colony.WisdomEarned > 0 ? Colony.WisdomEarned : null,
+        Colony.FoodBlobs > 0 || Colony.Hungry ? Colony.FoodToSave() : null);
 
     // Parts are saved in the order they grew, so a parent always comes before its children.
     public static Garden FromSave(GardenSave save, int? seed = null)
@@ -2941,6 +2961,9 @@ public sealed class Garden
         }
         // The crawlers (step 7b), each where it stood (the core, if that part is missing), on Idle; the jobs learned (7d).
         foreach (var job in save.Jobs ?? []) garden.Colony.Learn(job);
+        garden.Colony.Wisdom = save.Wisdom ?? 0;
+        garden.Colony.WisdomEarned = save.WisdomEarned ?? 0;
+        if (save.Food != null) garden.Colony.LoadFood(save.Food);
         foreach (var c in save.Crawlers ?? [])
             garden.Colony.Load(c, byId.TryGetValue(c.Node, out var at) && !at.Spec.IsFruit ? at : garden.Core);
         garden.loading = false;
@@ -3056,12 +3079,15 @@ public sealed record NodeSave(int Id, NodeKind Kind, int ParentId, float X, floa
 // Evolutions since 5c: those chosen, in order; see Garden.Evolved. Hub since the Hub's step: its pool, points and
 // levels. Tutorial since Nov 3: the opening tutorial's step, null when there's none. Crawlers since step 7b, an
 // optional field on version 9 for now (7f settles the version): null when there are none. Jobs since step 7d, the
-// jobs the colony learned (see Colony.Learn), also optional on 9: null when none.)
+// jobs the colony learned (see Colony.Learn), also optional on 9: null when none. Wisdom and WisdomEarned since 7d
+// (jobs), the colony's wisdom balance and lifetime total, optional on 9: null before any is earned; Food, Breed's food
+// record (Colony.FoodToSave), also optional: null with no food blob in the last hour and no hunger.)
 public sealed record GardenSave(Layout Layout, double EconomyClock, Capacity Capacity, List<NodeSave> Nodes,
     double Genes = 0, List<ShapingSave>? Shaping = null, TrackingSave? Tracking = null, double GeneBalance = 0,
     ResearchSave? Research = null, List<NodeKind>? WildUnlocked = null, Dictionary<NodeKind, int>? WildCaps = null,
     List<EvolutionSave>? Evolutions = null, HubSave? Hub = null, TutorialStep? Tutorial = null,
-    ChecklistSave? Checklist = null, List<CrawlerSave>? Crawlers = null, List<CommandKind>? Jobs = null);
+    ChecklistSave? Checklist = null, List<CrawlerSave>? Crawlers = null, List<CommandKind>? Jobs = null,
+    double? Wisdom = null, double? WisdomEarned = null, FoodSave? Food = null);
 
 // The tutorial's checklists (Dec 1): the items ticked (in order), the player's acts, the popups waiting, and whether Next
 // steps is minimized.

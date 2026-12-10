@@ -180,7 +180,8 @@ public abstract class Command
     public static readonly Dictionary<CommandKind, Command> All = new Command[]
     {
         new WanderCommand(), new IdleCommand(), new EatCommand(), new FrustratedCommand(), new StarvingCommand(),
-        new ResearchCommand(), new PowerCommand(),
+        new ResearchCommand(), new PowerCommand(), new BreedCommand(), new DanceCommand(), new TendCommand(),
+        new PonderCommand(),
     }.ToDictionary(c => c.Kind);
 }
 
@@ -379,59 +380,229 @@ sealed class ResearchCommand : CarryCommand
 
     protected override void Deliver(Crawler crawler, Colony colony, PlantNode fruit)
     {
-        double genes = fruit.Power * Tuning.CrawlerResearchRatio;
+        double genes = fruit.Power * colony.ResearchRatio;
         colony.Garden.Deliver(genes);
         colony.GenesCarried += genes;
         colony.Researched++;
     }
 }
 
-// Power (yellow; the Wattkeepers; Jeremy, Dec 5): needs a ripe Watts somewhere (else weight 0). Its target, from where
-// the crawler stands: the nearest seedling still filling, always first, weight 20 + 60 × the power it's missing; else a
-// part (not a stem) under 80% fill, the lowest within 5 links or, with none, the nearest, weight 60 × what it's missing
-// (×2 loved). The Watts goes to that target (worked out again once it's grabbed): its power × PowerRatio as power there.
-// With no target left by then, it hands it over where it stands (the old cancelPath).
+// Power (yellow; the Wattkeepers; Jeremy, Dec 6, replacing Dec 5's carrying to low parts): needs a ripe Watts somewhere
+// (else weight 0); weight 60 × the share of the parts it may charge (any a Buffer's buff could raise, or a Buffer) not
+// charged now (×3 loved). It carries the Watts to the nearest of those not charged (worked out again once grabbed) and
+// charges it: the Watts' power × PowerRatio (1) goes in, and for 4 minutes the part holds, draws and works up to 130% of
+// its store (see Garden.Charged). With no target left by then, it hands the power over where it stands (charging it
+// if it can be).
 sealed class PowerCommand : CarryCommand
 {
     public override CommandKind Kind => CommandKind.Power;
     protected override NodeKind Fruit => NodeKind.Watts;
     protected override bool DeliverWhereItStands => true;
 
-    static double Missing(PlantNode node) => Math.Max(0, 1 - node.Fill);
-    static bool Filling(PlantNode node) => node.IsSeedling && node.Fill < 1;
-    static bool Low(PlantNode node) =>
-        !node.Spec.IsFruit && !node.IsSeedling && node.Spec.Kind != NodeKind.Stem && node.Fill < Tuning.CrawlerPowerLowFill;
+    // A part a Wattkeeper may charge (Jeremy, Dec 6): any a Buffer's buff could raise, or a Buffer, not charged now.
+    static bool Chargeable(PlantNode node) => !node.Spec.IsFruit && (node.Spec.TakesBuffs || node.Spec.Kind == NodeKind.Buffer);
+    static bool Uncharged(PlantNode node) => Chargeable(node) && node.Charge <= 0;
 
-    // Where a Watts would go from here, and whether it's a seedling.
-    internal static (PlantNode? To, bool Seedling) Target(PlantNode from, Colony colony)
+    // Where a Watts would go from here: the nearest part not charged.
+    internal static PlantNode? Target(PlantNode from, Colony colony) => colony.FindNearest(from, Uncharged);
+
+    public override double Weight(Crawler crawler, Colony colony)
     {
-        if (colony.FindNearest(from, Filling) is { } seedling) return (seedling, true);
-        PlantNode? lowest = null;
-        foreach (var n in colony.Within(from, Tuning.CrawlerPowerNear))
-            if (Low(n) && (lowest == null || n.Fill < lowest.Fill)) lowest = n;
-        return (lowest ?? colony.FindNearest(from, Low), false);
+        var nodes = colony.Garden.Nodes;
+        if (!nodes.Any(n => Colony.Ripe(n, NodeKind.Watts))) return 0;
+        int all = nodes.Count(Chargeable);
+        if (all == 0) return 0;
+        return Tuning.CrawlerPowerPull * nodes.Count(Uncharged) / all * Love(crawler, Kind);
+    }
+
+    protected override PlantNode? Destination(Crawler crawler, Colony colony) => Target(crawler.At, colony);
+
+    protected override void Deliver(Crawler crawler, Colony colony, PlantNode fruit)
+    {
+        double power = fruit.Power * colony.PowerRatio;
+        crawler.At.Power += (float)power;
+        if (Chargeable(crawler.At))
+        {
+            crawler.At.Charge = colony.ChargeSeconds;
+            crawler.At.ChargeBonus = colony.ChargeBonus;
+        }
+        colony.PowerCarried += power;
+        colony.Powered++;
+    }
+}
+
+// Breed (light blue; the Handmaidens), after the old BreedCommand (Jeremy, Dec 5): weight CrawlerBreedWeight × R ÷
+// (R + 2C), R the ripe Berries in the garden and C the crawlers alive (×3 loved), 0 with C >= R (so none with no ripe
+// Berry). It eats as Eat does, again and again, until it is past its breeding health (CrawlerBreedAbove), and ends: the
+// next step the colony's rule halves its health and a child is born (one child a Breed; the old one ate on to BREED_AT
+// 1.5, but the halving at 1.25 came first, so it bred again and again while food lasted). No food in reach: Frustrated
+// (the old cancelPath).
+sealed class BreedCommand : Command
+{
+    public override CommandKind Kind => CommandKind.Breed;
+
+    public override double Weight(Crawler crawler, Colony colony)
+    {
+        int ripe = 0;
+        foreach (var node in colony.Garden.Nodes)
+            if (Colony.Ripe(node)) ripe++;
+        int crawlers = colony.Crawlers.Count;
+        if (crawlers >= ripe || colony.Hungry) return 0;
+        double supply = colony.FoodSupply;
+        if (supply <= 0) return 0;
+        double share = 1 - (crawlers + 1) * colony.BerriesNeeded * colony.BreedMargin / supply;
+        return Math.Max(0, Tuning.CrawlerBreedWeight * share) * Love(crawler, Kind);
+    }
+
+    public override void Start(Crawler crawler, Colony colony)
+    {
+        if (Colony.HasFood(crawler.At))
+        {
+            EatHere(crawler, colony);
+            return;
+        }
+        if (colony.FindPath(crawler.At, Colony.HasFood) is not { } path)
+        {
+            colony.Frustrate(crawler, Kind);
+            return;
+        }
+        colony.Claim(crawler, Colony.Harvest(path[^1], colony.Dice));
+        colony.Walk(crawler, path, 1, () => EatHere(crawler, colony));
+    }
+
+    void EatHere(Crawler crawler, Colony colony)
+    {
+        var fruit = crawler.Claimed ?? Colony.Harvest(crawler.At, colony.Dice);
+        if (fruit == null || fruit.Removed)
+        {
+            colony.Frustrate(crawler, Kind);
+            return;
+        }
+        colony.Claim(crawler, fruit);
+        colony.Grab(crawler, fruit);
+        colony.Stand(crawler, Tuning.CrawlerGrabSeconds, () => colony.Stand(crawler, Tuning.CrawlerEatSeconds, () =>
+        {
+            colony.Eat(crawler);
+            if (crawler.Health <= crawler.Type.BreedAbove) Start(crawler, colony);
+        }, usesUp: true));
+    }
+}
+
+// Dance (light yellow; the Worshippers; DESIGN.md, Decided Dec 4: Dance), a pure powering job (Jeremy, Dec 9): weight
+// CrawlerDanceBase + CrawlerDancePull × (1 − the garden's fill) (×3 loved), 0 once the garden is full. It walks to the
+// core and dances on it CrawlerDanceSeconds, all the while adding CrawlerDanceGenShare of the core's full power gen a
+// second, split evenly over every part (fruit left out; a full part's neighbours take it on: Colony.Run, as a
+// Ponderer's wisdom, exact within a step). A dancer that dies mid-dance gave only for the time it danced.
+sealed class DanceCommand : Command
+{
+    public override CommandKind Kind => CommandKind.Dance;
+
+    // The garden's fill: its parts' power over what they can hold (charged parts more), fruit left out.
+    internal static double GardenFill(Garden garden)
+    {
+        double power = 0, cap = 0;
+        foreach (var n in garden.Nodes)
+        {
+            if (n.Spec.IsFruit) continue;
+            power += n.Power;
+            cap += Garden.PowerCap(n);
+        }
+        return cap > 0 ? power / cap : 1;
     }
 
     public override double Weight(Crawler crawler, Colony colony)
     {
-        if (!colony.Garden.Nodes.Any(n => Colony.Ripe(n, NodeKind.Watts))) return 0;
-        var (to, seedling) = Target(crawler.At, colony);
-        if (to == null) return 0;
-        double weight = seedling
-            ? Tuning.CrawlerPowerSeedlingBase + Tuning.CrawlerPowerPull * Missing(to)
-            : Tuning.CrawlerPowerPull * Missing(to);
-        return weight * Love(crawler, Kind);
+        double fill = GardenFill(colony.Garden);
+        if (fill >= 1) return 0;
+        return (Tuning.CrawlerDanceBase + Tuning.CrawlerDancePull * (1 - fill)) * Love(crawler, Kind);
     }
 
-    protected override PlantNode? Destination(Crawler crawler, Colony colony) => Target(crawler.At, colony).To;
-
-    protected override void Deliver(Crawler crawler, Colony colony, PlantNode fruit)
+    public override void Start(Crawler crawler, Colony colony)
     {
-        double power = fruit.Power * Tuning.CrawlerPowerRatio;
-        crawler.At.Power += (float)power;
-        colony.PowerCarried += power;
-        colony.Powered++;
+        var core = colony.Garden.Core;
+        if (colony.FindPath(crawler.At, n => n == core) is not { } path)
+        {
+            colony.Frustrate(crawler, Kind);
+            return;
+        }
+        colony.Walk(crawler, path, 1, () => colony.Stand(crawler, Tuning.CrawlerDanceSeconds, () => colony.Danced++));
     }
+
+    // This long of dancing: CrawlerDanceGenShare of the core's full power gen a second, split evenly over every part.
+    internal static void Give(Colony colony, double seconds)
+    {
+        var garden = colony.Garden;
+        double power = Garden.FullProductionPerSecond(garden.Core) * colony.DanceShare * seconds;
+        var parts = garden.Nodes.Where(n => !n.Spec.IsFruit
+            && (!colony.DanceToStems || n.Spec.Kind is NodeKind.Core or NodeKind.Stem or NodeKind.BigStem or NodeKind.Tendril)).ToList();
+        foreach (var n in parts) n.Power += (float)(power / parts.Count);
+        colony.DancePower += power;
+    }
+}
+
+// Tend (brown; new, DESIGN.md, Decided Dec 4: the job list; Jeremy, Dec 10, meant to be weaker than the others): weight
+// CrawlerTendWeight × the share of the garden's fruit slots without a fruit (×3 loved), 0 with none missing or no grove.
+// It walks to the nearest grove (a part that sends growth) not being tended, else the nearest, and for CrawlerTendSeconds
+// it bobs about it (idle loops) while the grove sends growth blobs CrawlerTendBoost times as fast (PlantNode.Tending,
+// counted down with the economy). No grove in reach: Frustrated. (Tend Refresh, a skill node, comes later.)
+sealed class TendCommand : Command
+{
+    public override CommandKind Kind => CommandKind.Tend;
+
+    static bool Grove(PlantNode node) => node.Spec.Sends == BlobKind.Growth;
+    static bool Untended(PlantNode node) => Grove(node) && node.Tending <= 0;
+
+    // The share the weight is worked from: fruit slots without a fruit ÷ the garden's fruit slots; null with none
+    // missing or no grove.
+    internal static double? Missing(Garden garden)
+    {
+        int slots = 0, fruit = 0;
+        bool grove = false;
+        foreach (var node in garden.Nodes)
+        {
+            if (node.Spec.IsFruit) continue;
+            grove |= Grove(node);
+            if (node.Spec.Fruit == null) continue;
+            slots += node.MaxFruits;
+            fruit += Math.Min(node.MaxFruits, node.Fruits.Count);
+        }
+        return grove && slots - fruit >= 1 ? (double)(slots - fruit) / slots : null;
+    }
+
+    public override double Weight(Crawler crawler, Colony colony) =>
+        Missing(colony.Garden) is { } share ? Tuning.CrawlerTendWeight * share * Love(crawler, Kind) : 0;
+
+    public override void Start(Crawler crawler, Colony colony)
+    {
+        if ((colony.FindPath(crawler.At, Untended) ?? colony.FindPath(crawler.At, Grove)) is not { } path)
+        {
+            colony.Frustrate(crawler, Kind);
+            return;
+        }
+        colony.Walk(crawler, path, 1, () =>
+        {
+            var grove = crawler.At;
+            if (!Grove(grove)) return;
+            grove.Tending = Tuning.CrawlerTendSeconds;
+            colony.Tended++;
+            Bob(crawler, colony, grove);
+        });
+    }
+
+    // Idle loops about the grove while its tend lasts.
+    static void Bob(Crawler crawler, Colony colony, PlantNode grove) => colony.Loop(crawler, 1, () =>
+    {
+        if (grove.Tending > 0 && crawler.At == grove && !grove.Removed) Bob(crawler, colony, grove);
+    });
+}
+
+// Ponder (deep purple; new, Jeremy, Dec 5): weight CrawlerPonderWeight (×3 loved). It stands and thinks where it is for
+// CrawlerPonderSeconds, earning CrawlerPonderWisdomPerMinute more wisdom while it does (see Colony.Update).
+sealed class PonderCommand : Command
+{
+    public override CommandKind Kind => CommandKind.Ponder;
+    public override double Weight(Crawler crawler, Colony colony) => Tuning.CrawlerPonderWeight * Love(crawler, Kind);
+    public override void Start(Crawler crawler, Colony colony) => colony.Stand(crawler, Tuning.CrawlerPonderSeconds, null);
 }
 
 // Starving (dark blue): set only when Eat finds no food. Walks to the nearest part that bears Berries and loops there
@@ -477,6 +648,85 @@ public sealed class Colony
 
     // The base crawler's health drain a second (Tuning's; the food-gate sim tries others).
     public double DrainPerSecond = Tuning.CrawlerDrainPerSecond;
+    // Breed's margin (Tuning.CrawlerBreedMargin; the food-gate sim tries others).
+    public double BreedMargin = Tuning.CrawlerBreedMargin;
+    // A Note's worth in genes, as a share of its power (Tuning.CrawlerResearchRatio; the parity aid tries others).
+    public double ResearchRatio = Tuning.CrawlerResearchRatio;
+    // A Watts' worth in power, as a multiple of its own (Tuning.CrawlerPowerRatio; the parity aid tries others).
+    public double PowerRatio = Tuning.CrawlerPowerRatio;
+    // How long a Wattkeeper's charge lasts and how much more it lets a part hold and work (Tuning's; the parity aid
+    // tries others).
+    public float ChargeSeconds = Tuning.CrawlerChargeSeconds, ChargeBonus = Tuning.CrawlerChargeBonus;
+    // Whether a dance's power goes only to the core and the stems (the Big Stems and Tendrils too), not every part: a
+    // tuning aid's (FoodGateTests.NodeWorthAid, DANCESPLIT=stems; Jeremy, Dec 9).
+    public bool DanceToStems;
+    // A dance's share of the core's gen a second (Tuning.CrawlerDanceGenShare; the node aid tries 0, a control).
+    public double DanceShare = Tuning.CrawlerDanceGenShare;
+
+    // ==== FOOD SUPPLY (Breed, 7d) ==== \\
+    // The growth blobs that reached a Berry-bearer powered enough to ripen fruit (its first on the blob's walk, full or
+    // not: Garden.Walk), minute by minute over the last CrawlerSupplyMinutes on the garden's clock (Tracking.Age, so it
+    // runs with or without crawlers), and when a crawler last went Starving or starved. Saved (FoodSave).
+    readonly int[] foodMinutes = new int[Tuning.CrawlerSupplyMinutes];
+    long foodMinute;
+    double lastHungry = double.NegativeInfinity;
+
+    double Clock => garden.Tracking.Age;
+
+    // Moves the minutes on to now, clearing those that passed.
+    void RollMinutes()
+    {
+        long now = (long)Math.Floor(Clock / 60);
+        if (now - foodMinute >= foodMinutes.Length) Array.Clear(foodMinutes);
+        else for (long m = foodMinute + 1; m <= now; m++) foodMinutes[m % foodMinutes.Length] = 0;
+        foodMinute = Math.Max(foodMinute, now);
+    }
+
+    internal void FoodBlob()
+    {
+        RollMinutes();
+        foodMinutes[foodMinute % foodMinutes.Length]++;
+    }
+
+    // Those blobs over the last CrawlerSupplyMinutes (the minute under way counts as one of them), and the Berries they
+    // could grow (a blob's BlobGrowth of a Berry's FruitGrowth): what the food-bearers could feed with room to grow,
+    // which Berries grown can't show, as a fed colony keeps its Homes full. (A Big Grove's bigger blobs count as one.)
+    public int FoodBlobs
+    {
+        get
+        {
+            RollMinutes();
+            return foodMinutes.Sum();
+        }
+    }
+
+    public double FoodSupply => FoodBlobs * (double)Tuning.BlobGrowth / Tuning.FruitGrowth;
+
+    // What one base crawler eats over that time: its drain ÷ a full Berry's worth (about 40 an hour).
+    public double BerriesNeeded =>
+        DrainPerSecond * Tuning.CrawlerSupplyMinutes * 60 / (NodeBase.FruitStore * Tuning.CrawlerEatRatio);
+
+    // A crawler went Starving or starved within CrawlerStarvingBrakeSeconds: the colony is short of food now.
+    public bool Hungry => Clock - lastHungry < Tuning.CrawlerStarvingBrakeSeconds;
+
+    public FoodSave FoodToSave()
+    {
+        RollMinutes();
+        int n = foodMinutes.Length;
+        // Oldest minute first, the minute under way last.
+        var minutes = Enumerable.Range(1, n).Select(i => foodMinutes[(foodMinute + i) % n]).ToList();
+        return new FoodSave(minutes, double.IsNegativeInfinity(lastHungry) ? null : Clock - lastHungry);
+    }
+
+    internal void LoadFood(FoodSave save)
+    {
+        foodMinute = (long)Math.Floor(Clock / 60);
+        int n = foodMinutes.Length;
+        var minutes = save.Minutes.TakeLast(n).ToList();
+        for (int i = 0; i < minutes.Count; i++)
+            foodMinutes[(foodMinute - (minutes.Count - 1 - i) + n * 2) % n] = minutes[i];
+        if (save.SinceHungry is { } since) lastHungry = Clock - since;
+    }
 
     // Seconds of crawler time run (the colony's clock).
     public double Time { get; private set; }
@@ -489,6 +739,27 @@ public sealed class Colony
     // delivered, and the genes and power they brought.
     public int Born, Eaten, Researched, Powered;
     public double GenesCarried, PowerCarried;
+    // The other jobs (7d): children bred, dances finished and the power they gave, tends (and those that completed
+    // what was forming).
+    public int Bred, Danced, Tended;
+    public double DancePower;
+
+    // Wisdom (7d, minimal; DESIGN.md, Wisdom and the skill map): every living crawler earns CrawlerWisdomPerMinute, one
+    // pondering CrawlerPonderWisdomPerMinute more. The balance (to spend on the skill map, later) and the lifetime
+    // total. Saved. Earned step by step in Update, so a catch-up counts it as living through it would.
+    public double Wisdom, WisdomEarned;
+
+    // Wisdom a minute now (the Crawlers window's "+x/min").
+    public double WisdomPerMinute => Crawlers.Sum(c => Tuning.CrawlerWisdomPerMinute
+        + (Pondering(c) ? Tuning.CrawlerPonderWisdomPerMinute : 0));
+
+    static bool Pondering(Crawler c) => c.Command == CommandKind.Ponder;
+
+    void Earn(double wisdom)
+    {
+        Wisdom += wisdom;
+        WisdomEarned += wisdom;
+    }
 
     internal Garden Garden => garden;
 
@@ -496,7 +767,7 @@ public sealed class Colony
     readonly List<CommandKind> learned = new();
     public IReadOnlyList<CommandKind> Learned => learned;
 
-    // The jobs a colony can learn: those with a command so far (Breed, Dance, Tend and Ponder come later in 7d).
+    // The jobs a colony can learn: Research, Power, Breed, Dance, Tend and Ponder (the Shaman's are its own, 7e).
     public static bool IsJob(CommandKind kind) =>
         kind is CommandKind.Research or CommandKind.Power or CommandKind.Breed or CommandKind.Dance or CommandKind.Tend
             or CommandKind.Ponder
@@ -559,6 +830,7 @@ public sealed class Colony
         crawler.Plan.Clear();
         Crawlers.Remove(crawler);
         Deaths[cause] = Deaths.GetValueOrDefault(cause) + 1;
+        if (cause == DeathCause.Starved) lastHungry = Clock;
     }
 
     // Parts left the garden (a prune, or a wildflower ending): a crawler standing on one, or whose next step is one,
@@ -591,7 +863,9 @@ public sealed class Colony
             {
                 c.Health /= 2;
                 Spawn(c.At, health: c.Health);
+                Bred++;
             }
+            Earn(Tuning.CrawlerWisdomPerMinute * seconds / 60);
             c.Health -= DrainPerSecond * c.Type.DrainScale * seconds;
             Advance(c, seconds);
         }
@@ -663,6 +937,7 @@ public sealed class Colony
         Unclaim(c);
         if (kind != CommandKind.Frustrated) c.FrustratedBy = null;
         c.Command = kind;
+        if (kind == CommandKind.Starving) lastHungry = Clock;
         Command.All[kind].Start(c, this);
     }
 
@@ -744,6 +1019,11 @@ public sealed class Colony
             StepTo(c, phase);
             return dt;
         }
+        // Pondering: wisdom for the time it stands thinking (exact within a step, so a catch-up agrees).
+        if (c.Command == CommandKind.Ponder && phase.Kind == PhaseKind.Stand)
+            Earn(Tuning.CrawlerPonderWisdomPerMinute * Math.Min(dt, phase.Left) / 60);
+        // Dancing on the core: power for the time it dances (the same).
+        if (c.Command == CommandKind.Dance && phase.Kind == PhaseKind.Stand) DanceCommand.Give(this, Math.Min(dt, phase.Left));
         if (dt < phase.Left)
         {
             phase.Left -= dt;
@@ -961,3 +1241,8 @@ public sealed class Colony
 // A crawler as saved (the old ICrawlerSave, plus the flag reserved for Execute): its type, preference, health and the
 // part it stands on (the part's saved id).
 public sealed record CrawlerSave(CrawlerKind Type, CommandKind Preference, double Health, int Node, bool Flagged = false);
+
+// Breed's food record (step 7d), saved so a loaded garden breeds as it would have: the Berries grown each minute of the
+// last CrawlerSupplyMinutes, oldest first, the minute under way last; and how long ago a crawler last went Starving or
+// starved (null: never).
+public sealed record FoodSave(List<int> Minutes, double? SinceHungry = null);
