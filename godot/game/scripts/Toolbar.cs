@@ -9,7 +9,7 @@ namespace SpaceGarden;
 public enum Tool
 {
     Stem, Generator, Lab, Grove, Home, Seedling, Hub, HubPanel, Prune, Unhook, Remove, Pot, Trellis, Well, Sway, Done,
-    Info, Almanac, Research, Build, Ambient, Minimise, Settings,
+    Info, Almanac, Research, Build, Ambient, Minimise, Settings, SkillMap,
 }
 
 // The little pill of tools that floats above a tapped part (or above a shaping tool tapped in build mode, with just
@@ -35,6 +35,8 @@ public partial class Toolbar : PanelContainer
     public Func<NodeKind, bool> Offered = _ => true;
     // Whether the Hub's panel is open (its button on the Hub's toolbar is lit then).
     public Func<bool> HubPanelOpen = () => false;
+    // Whether the skill map is open (its button on a Home's toolbar is lit then).
+    public Func<bool> SkillMapOpen = () => false;
     // Whether the tutorial lets the player do this now (see Garden.TutorialAllows): held-back buttons are greyed.
     public Func<TutorialAction, NodeKind?, bool> Allows = (_, _) => true;
 
@@ -105,7 +107,7 @@ public partial class Toolbar : PanelContainer
             (Tool.Stem, "Grow a stem"), (Tool.Generator, "Grow a generator"), (Tool.Lab, "Grow a lab"),
             (Tool.Grove, "Grow a grove"), (Tool.Home, "Grow a Home"), (Tool.Seedling, "Grow a seedling"),
             (Tool.Hub, "Grow the Hub"),
-            (Tool.HubPanel, "Hub upgrades"), (Tool.Unhook, "Take it off its pot or trellis"),
+            (Tool.HubPanel, "Hub upgrades"), (Tool.SkillMap, "Skill map"), (Tool.Unhook, "Take it off its pot or trellis"),
             (Tool.Prune, "Prune"), (Tool.Remove, "Remove"),
         })
         {
@@ -150,6 +152,10 @@ public partial class Toolbar : PanelContainer
         // The Hub's own: its upgrades panel, as the core's menu has Research.
         buttons[Tool.HubPanel].Visible = Target.IsHub;
         buttons[Tool.HubPanel].Active = Target.IsHub && HubPanelOpen();
+        // A Home's: the crawlers' skill map (7d).
+        bool home = Target.Spec.Kind == NodeKind.Home;
+        buttons[Tool.SkillMap].Visible = home;
+        buttons[Tool.SkillMap].Active = home && SkillMapOpen();
         // A part with room for only its parent's link (a generator, lab or grove) can't grow anything: no buds.
         bool buds = Target.MaxLinks > 1;
         // A core of one link (the start) offers the stem's button alone, while that link is free (or its bud forms),
@@ -279,6 +285,18 @@ public partial class ToolButton : Control
         on.DrawArc(c, r, 0, Mathf.Tau, 40, BeckonGold with { A = 0.5f + 0.5f * beat }, 2, true);
     }
 
+    // The skill map's icon (a Home's toolbar, the Crawlers window's header): a hub ring with three nodes off it, one
+    // going on to a fourth, as the map grows from its hub.
+    public static void DrawSkillMap(CanvasItem on, Vector2 c, Color ink, float w)
+    {
+        var hub = c + new Vector2(-1.5f, 2.5f);
+        Vector2 a = c + new Vector2(-6, -4.5f), b = c + new Vector2(4, -5.5f), d = c + new Vector2(6, 4), e = c + new Vector2(7, -1);
+        foreach (var p in new[] { a, b, d }) on.DrawLine(hub + (p - hub).Normalized() * 3, p, ink, w, true);
+        on.DrawLine(b, e, ink, w, true);
+        on.DrawArc(hub, 3, 0, Mathf.Tau, 20, ink, w, true);
+        foreach (var p in new[] { a, b, d, e }) on.DrawCircle(p, 1.7f, ink);
+    }
+
     // Any part's shape, centred at c with this radius, in a colour (from its texture, so a wild flower's too).
     public static void DrawShape(CanvasItem on, Vector2 c, Shape shape, float radius, Color colour)
     {
@@ -346,6 +364,9 @@ public partial class ToolButton : Control
             case Tool.HubPanel: // two chevrons rising: upgrades
                 DrawPolyline([c + new Vector2(-5.5f, 0), c + new Vector2(0, -5), c + new Vector2(5.5f, 0)], ink, w, true);
                 DrawPolyline([c + new Vector2(-5.5f, 5.5f), c + new Vector2(0, 0.5f), c + new Vector2(5.5f, 5.5f)], ink, w, true);
+                break;
+            case Tool.SkillMap: // a little graph: the skill map
+                DrawSkillMap(this, c, ink, w);
                 break;
             case Tool.Research: // a flask, a gene bubbling in it
                 DrawPolyline([c + new Vector2(-2.5f, -7), c + new Vector2(-2.5f, -2), c + new Vector2(-7, 6),

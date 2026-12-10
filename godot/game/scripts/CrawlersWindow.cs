@@ -12,6 +12,8 @@ public partial class CrawlersWindow : FloatingWindow
     // Hovering a row (the crawler, or none as the pointer leaves); tapping one.
     public event Action<Crawler?>? Hovered;
     public event Action<Crawler>? Picked;
+    // Its header's skill-map button (7d; DESIGN.md: the map opens from the Wisdom header or a Home's card).
+    public event Action? SkillMapPressed;
 
     // The crawler selected now (its row lit).
     public Crawler? Selected { set => list.Selected = value; }
@@ -26,6 +28,7 @@ public partial class CrawlersWindow : FloatingWindow
         list.Hovered += c => Hovered?.Invoke(c);
         list.Picked += c => Picked?.Invoke(c);
         Column.AddChild(list);
+        HeaderButton(WindowGlyph.SkillMap, "Skill map: spend wisdom").Pressed += () => SkillMapPressed?.Invoke();
         list.SetShown(IsOpen);
     }
 

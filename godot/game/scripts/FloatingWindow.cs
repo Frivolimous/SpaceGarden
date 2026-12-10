@@ -374,10 +374,11 @@ public partial class TipPanel : PanelContainer
     public override GodotObject _MakeCustomTooltip(string forText) => UiStyle.Tooltip(forText);
 }
 
-public enum WindowGlyph { Close, Minimise, Restore }
+public enum WindowGlyph { Close, Minimise, Restore, SkillMap }
 
 // A window's control, drawn rather than typed (ui-style.md 2.6): close two 10 px diagonals, minimise a 10 px line at
-// the middle, restore a 10 × 8 rectangle; TextDim, Text under the pointer on a HoverFill circle, in a 24 px button.
+// the middle, restore a 10 × 8 rectangle, the skill map its toolbar icon (the Crawlers window's); TextDim, Text under
+// the pointer on a HoverFill circle, in a 24 px button.
 public partial class WindowControl : Control
 {
     public event Action? Pressed;
@@ -431,6 +432,9 @@ public partial class WindowControl : Control
                 break;
             case WindowGlyph.Restore: // 10 × 8, corners radius 1.5
                 DrawRounded(this, new Rect2(c - new Vector2(Half, 4), new Vector2(2 * Half, 8)), 1.5f, ink, w);
+                break;
+            case WindowGlyph.SkillMap:
+                ToolButton.DrawSkillMap(this, c, ink, w);
                 break;
         }
     }

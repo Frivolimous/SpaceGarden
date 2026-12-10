@@ -172,7 +172,7 @@ public partial class Widget : Node
     readonly Almanac almanac = new(); // its own window, open until its slot or ✕ closes it (see SetAlmanac)
     readonly ResearchPanel research = new(); // its own window too (see SetResearch)
     readonly HubPanel hubPanel = new(); // the Hub's, opened from its toolbar (see Use)
-    readonly SkillMapPanel skillMap = new(); // PROTOTYPE: the crawlers' skill map, opened only by --skillmap (see DevFlags)
+    readonly SkillMapPanel skillMap = new(); // the crawlers' skill map (7d), from a Home's toolbar or the Crawlers window
     readonly UndoPill undo = new();
     readonly CoreMenu coreMenu = new();
     readonly EvolutionMenu evolutionMenu = new(); // a seedling's choice (see Tap)
@@ -306,11 +306,13 @@ public partial class Widget : Node
         };
         crawlersWindow.Hovered += c => listHover = c;
         crawlersWindow.Picked += c => SelectCrawler(c);
+        crawlersWindow.SkillMapPressed += ToggleSkillMap;
         toolbarLayer.AddChild(almanac);
         toolbarLayer.AddChild(research);
         toolbarLayer.AddChild(hubPanel);
         toolbarLayer.AddChild(skillMap);
         skillMap.CloseRequested += () => skillMap.Close();
+        skillMap.BuyPressed += BuySkill;
         toolbarLayer.AddChild(coreMenu); // over the windows, so its names show over them
         almanac.CloseRequested += () => SetAlmanac(false);
         research.CloseRequested += () => SetResearch(false);
@@ -339,6 +341,7 @@ public partial class Widget : Node
         toolbar.CanChange = (node, kind) => Garden.CanChangeBud(node, kind);
         toolbar.Allows = (action, kind) => Garden.TutorialAllows(action, kind);
         toolbar.HubPanelOpen = () => hubPanel.IsOpen;
+        toolbar.SkillMapOpen = () => skillMap.IsOpen;
         toolbar.Offered = kind => kind switch
         {
             NodeKind.Seedling => Garden.FreeSeedlingSlots > 0,
@@ -949,7 +952,7 @@ public partial class Widget : Node
         research.Update(Garden, main.GrowthSpeed, pointer / Dpi, viewport, delta);
         if (hubPanel.IsOpen && !Garden.HubPlanted) hubPanel.Close(); // pruned: its levels sleep
         hubPanel.Update(Garden, main.GrowthSpeed, pointer / Dpi, viewport, delta);
-        skillMap.Update(pointer / Dpi, viewport, delta);
+        skillMap.Update(Garden, pointer / Dpi, viewport, delta);
         coreMenu.SetActive(Tool.Info, gardenInfo);
         coreMenu.SetActive(Tool.Almanac, almanac.IsOpen);
         coreMenu.SetActive(Tool.Research, research.IsOpen);
@@ -1214,6 +1217,7 @@ public partial class Widget : Node
         {
             "full" => Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem && n.Links >= n.MaxLinks && !n.FormingBud),
             "seedling" => Garden.Nodes.FirstOrDefault(n => n.Choosing) ?? Garden.Nodes.FirstOrDefault(n => n.IsSeedling),
+            "home" => Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Home), // (its toolbar's skill-map button, 7d)
             "spot" => (Garden.Tutorial is { } t && Tutorial.Kind(t) is { } k ? Tutorial.Spot(Garden, k) : null)
                 ?? Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem), // the step's part (a stem still growing in: the first)
 
@@ -1433,24 +1437,46 @@ public partial class Widget : Node
         hubPanel.Open(anchor - new Vector2(onLeft ? size.X : 0, 0));
     }
 
-    // PROTOTYPE (--skillmap[=PRESET]): the crawlers' skill map with a fake state. PRESET is none (the hub alone), early
-    // (the default: 6 nodes), mid (17), late (32) or all; --skillsel=NODE selects a node (its name, effect and cost
-    // showing, e.g. Ponder2), --skillhover=NODE hovers one, --skilllabels=mixed|names|short picks how names show, and
-    // --wisdom=N (134) and --wisdomrate=N (4 a minute) set the header's numbers.
-    void OpenSkillMap(string preset, Func<string, string?> value)
+    // The skill map opens from a Home's toolbar or the Crawlers window's header, and closes from either or its ✕: the
+    // first time in the middle of the screen (it's tall), then wherever it was left.
+    void ToggleSkillMap()
     {
-        var state = new SkillState();
-        foreach (var id in SkillPreset(preset)) state.Grant(id);
-        state.Wisdom = value("wisdom") is { } w && double.TryParse(w, out var wisdom) ? wisdom : 134;
-        double rate = value("wisdomrate") is { } r && double.TryParse(r, out var perMinute) ? perMinute : 4;
-        skillMap.SetState(state, rate);
-        if (Enum.TryParse<SkillMapPanel.Labels>(value("skilllabels") ?? "", true, out var labels)) skillMap.LabelMode = labels;
-        if (Enum.TryParse<Skill>(value("skillsel") ?? "", true, out var sel)) skillMap.Select(sel);
-        if (Enum.TryParse<Skill>(value("skillhover") ?? "", true, out var hov)) skillMap.Hover(hov);
+        if (skillMap.IsOpen) skillMap.Close();
+        else OpenSkillMap();
+    }
+
+    void OpenSkillMap()
+    {
+        skillMap.ShowGarden(Garden);
         var screen = GetViewport().GetVisibleRect().Size / Dpi;
         skillMap.Fit(screen);
         var size = skillMap.GetCombinedMinimumSize();
         skillMap.Open(((screen - size) / 2).Max(new Vector2(4, FloatingWindow.ScreenGap)));
+    }
+
+    // The skill map's buy: a node, if the wisdom covers it (a journal line; no node has an effect yet).
+    void BuySkill(Skill id)
+    {
+        if (!Garden.BuySkill(id)) return;
+        skillMap.RefreshNow();
+    }
+
+    // Dev (--skillmap[=PRESET]): opens the skill map, first granting the garden's colony a preset of nodes, unpaid:
+    // none (the default: the colony's own), early (6 nodes), mid (17), late (32) or all. On a --profile save they stay.
+    // --skillsel=NODE selects a node (its name, effect and cost showing, e.g. Ponder2), --skillhover=NODE hovers one,
+    // --skilllabels=mixed|names|short picks how names show, and --wisdom=N sets the colony's wisdom.
+    void OpenSkillMap(string preset, Func<string, string?> value)
+    {
+        foreach (var id in SkillPreset(preset)) Garden.Colony.Skills.Grant(id);
+        if (value("wisdom") is { } w && double.TryParse(w, out var wisdom))
+        {
+            Garden.Colony.Wisdom = wisdom;
+            Garden.Colony.WisdomEarned = Math.Max(Garden.Colony.WisdomEarned, wisdom); // (so it saves)
+        }
+        if (Enum.TryParse<SkillMapPanel.Labels>(value("skilllabels") ?? "", true, out var labels)) skillMap.LabelMode = labels;
+        if (Enum.TryParse<Skill>(value("skillsel") ?? "", true, out var sel)) skillMap.Select(sel);
+        if (Enum.TryParse<Skill>(value("skillhover") ?? "", true, out var hov)) skillMap.Hover(hov);
+        OpenSkillMap();
     }
 
     static IEnumerable<Skill> SkillPreset(string name)
@@ -1462,11 +1488,11 @@ public partial class Widget : Node
             Skill.Longevity2, Skill.Research3, Skill.Ponder3, Skill.ChiefSpeed, Skill.Speed2, Skill.Dance2, Skill.Power3, Skill.Eating3];
         return name switch
         {
-            "none" => [],
+            "early" => early,
             "mid" => mid,
             "late" => late,
             "all" => Enum.GetValues<Skill>(),
-            _ => early,
+            _ => [],
         };
     }
 
@@ -2091,6 +2117,12 @@ public partial class Widget : Node
         {
             if (hubPanel.IsOpen) hubPanel.Close();
             else OpenHubPanel();
+            return;
+        }
+        // A Home's skill-map button, the same way (the Crawlers window's header has one too).
+        if (tool == Tool.SkillMap)
+        {
+            ToggleSkillMap();
             return;
         }
         // A bud: grown, or while one forms here, that one cancelled (its own button) or changed (another's).

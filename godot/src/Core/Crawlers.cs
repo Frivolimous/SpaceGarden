@@ -763,6 +763,24 @@ public sealed class Colony
 
     internal Garden Garden => garden;
 
+    // The skill map's purchases (7d; DESIGN.md, Wisdom and the skill map), paid from Wisdom through Garden.BuySkill.
+    // Saved. Nothing reads them yet: Owns is the one way the jobs and stats will ask.
+    public SkillState Skills { get; } = new();
+
+    // Whether the colony owns a node of the skill map (the hub always).
+    public bool Owns(Skill id) => Skills.Owns(id);
+
+    // Whether the wisdom covers some node next to one owned (the skill map's alert).
+    public bool SkillAffordable => Skills.AnyAffordable(Wisdom);
+
+    // Buys a node if it's next to one owned and the wisdom covers it (see Garden.BuySkill, which logs it).
+    internal bool BuySkill(Skill id)
+    {
+        if (Skills.Buy(id, Wisdom) is not { } left) return false;
+        Wisdom = left;
+        return true;
+    }
+
     // The jobs learned (7d; DESIGN.md, Wisdom and the skill map), in the order learned. Saved.
     readonly List<CommandKind> learned = new();
     public IReadOnlyList<CommandKind> Learned => learned;

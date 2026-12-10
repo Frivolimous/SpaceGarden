@@ -1,7 +1,9 @@
+using System.Text.Json;
+
 namespace SpaceGarden.Core.Tests;
 
-// The crawlers' skill map prototype (DESIGN.md, Crawlers > Wisdom and the skill map): the 41 nodes, the sketch's edges,
-// the cost curve and the buy rule.
+// The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map): the 41 nodes, the sketch's edges,
+// the cost curve and the buy rule; then the garden's (7d): buying with the colony's wisdom, the journal, the alert, the save.
 public class SkillMapTests
 {
     [Fact]
@@ -115,52 +117,132 @@ public class SkillMapTests
     [Fact]
     public void ANodeCanBeBoughtOnlyNextToOneOwned()
     {
-        var state = new SkillState { Wisdom = 1_000_000 };
+        var state = new SkillState();
+        double wisdom = 1_000_000;
         Assert.True(state.Owns(Skill.Crawlers));
         Assert.Equal(0, state.Bought);
         // The first purchase is one of the hub's four jobs.
-        var first = SkillMap.Nodes.Where(n => state.CanBuy(n.Id)).Select(n => n.Id).Order();
+        var first = SkillMap.Nodes.Where(n => state.CanBuy(n.Id, wisdom)).Select(n => n.Id).Order();
         Assert.Equal(new[] { Skill.Research, Skill.Power, Skill.Tend, Skill.Breed }.Order(), first);
-        Assert.False(state.Buy(Skill.Ponder)); // not next to anything owned
-        Assert.False(state.Buy(Skill.Crawlers)); // owned already
-        double before = state.Wisdom;
-        Assert.True(state.Buy(Skill.Research));
-        Assert.Equal(before - SkillMap.Cost(1), state.Wisdom, 1e-6);
-        Assert.False(state.Buy(Skill.Research)); // no buying twice
-        Assert.True(state.CanBuy(Skill.Ponder));
-        Assert.True(state.CanBuy(Skill.Wisdom));
-        Assert.False(state.CanBuy(Skill.Shaman)); // needs Wisdom+ or Longevity I
-        Assert.True(state.Buy(Skill.Wisdom));
-        Assert.True(state.CanBuy(Skill.Shaman));
+        Assert.Null(state.Buy(Skill.Ponder, wisdom)); // not next to anything owned
+        Assert.Null(state.Buy(Skill.Crawlers, wisdom)); // owned already
+        Assert.Equal(wisdom - SkillMap.Cost(1), state.Buy(Skill.Research, wisdom)!.Value, 1e-6);
+        Assert.Null(state.Buy(Skill.Research, wisdom)); // no buying twice
+        Assert.True(state.CanBuy(Skill.Ponder, wisdom));
+        Assert.True(state.CanBuy(Skill.Wisdom, wisdom));
+        Assert.False(state.CanBuy(Skill.Shaman, wisdom)); // needs Wisdom+ or Longevity I
+        Assert.NotNull(state.Buy(Skill.Wisdom, wisdom));
+        Assert.True(state.CanBuy(Skill.Shaman, wisdom));
         Assert.Equal(2, state.Bought);
+        Assert.Equal([Skill.Research, Skill.Wisdom], state.Order);
         Assert.Equal(SkillMap.Cost(3), state.NextCost, 1e-9);
+        Assert.Equal(SkillMap.Cost(1) + SkillMap.Cost(2), state.Spent, 1e-9);
     }
 
     [Fact]
     public void ANodeNeedsTheWisdom()
     {
-        var state = new SkillState { Wisdom = 119 };
+        var state = new SkillState();
         Assert.True(state.CanReach(Skill.Breed));
-        Assert.False(state.CanBuy(Skill.Breed));
-        Assert.False(state.Buy(Skill.Breed));
-        state.Wisdom = 120;
-        Assert.True(state.Buy(Skill.Breed));
-        Assert.Equal(0, state.Wisdom, 1e-9);
+        Assert.False(state.CanBuy(Skill.Breed, 119));
+        Assert.False(state.AnyAffordable(119));
+        Assert.Null(state.Buy(Skill.Breed, 119));
+        Assert.True(state.AnyAffordable(120));
+        Assert.Equal(0, state.Buy(Skill.Breed, 120)!.Value, 1e-9);
     }
 
-    // Buying the whole map in any order that the rule allows spends the same.
+    // Buying the whole map in any order that the rule allows spends the same; then nothing is left to buy.
     [Fact]
     public void TheWholeMapCanBeBought()
     {
-        var state = new SkillState { Wisdom = 1e9 };
+        var state = new SkillState();
+        double wisdom = 1e9;
         var rng = new Random(7);
         while (state.Bought < 41)
         {
-            var open = SkillMap.Nodes.Where(n => state.CanBuy(n.Id)).ToList();
+            var open = SkillMap.Nodes.Where(n => state.CanBuy(n.Id, wisdom)).ToList();
             Assert.NotEmpty(open);
-            Assert.True(state.Buy(open[rng.Next(open.Count)].Id));
+            wisdom = state.Buy(open[rng.Next(open.Count)].Id, wisdom)!.Value;
         }
-        double spent = 1e9 - state.Wisdom;
+        double spent = 1e9 - wisdom;
         Assert.Equal(799.57 * Tuning.SkillBaseCost, spent, 1.5);
+        Assert.Equal(spent, state.Spent, 1e-3);
+        Assert.False(state.AnyAffordable(1e12));
+    }
+
+    // ==== IN THE GARDEN (7d) ==== \
+
+    // A garden whose colony has this much wisdom.
+    static Garden WithWisdom(double wisdom)
+    {
+        var garden = Garden.New(Layout.Radial, 7);
+        garden.Colony.Wisdom = wisdom;
+        garden.Colony.WisdomEarned = wisdom;
+        return garden;
+    }
+
+    // The garden buys a node with the colony's wisdom, next to one owned, and the journal says so.
+    [Fact]
+    public void TheGardenBuysANodeWithTheColonysWisdom()
+    {
+        var garden = WithWisdom(200);
+        var colony = garden.Colony;
+        Assert.True(colony.Owns(Skill.Crawlers));
+        Assert.False(colony.Owns(Skill.Research));
+        Assert.False(garden.BuySkill(Skill.Ponder)); // not next to one owned
+        Assert.True(garden.BuySkill(Skill.Research));
+        Assert.True(colony.Owns(Skill.Research));
+        Assert.Equal(200 - SkillMap.Cost(1), colony.Wisdom, 1e-9);
+        Assert.Equal(200, colony.WisdomEarned); // earned is a lifetime total: spending leaves it
+        var line = garden.Tracking.Journal.Last();
+        Assert.Equal(JournalKind.Learned, line.Kind);
+        Assert.Equal("Skill learned: Research", line.Text);
+        int lines = garden.Tracking.Journal.Count;
+        Assert.False(garden.BuySkill(Skill.Ponder)); // 80 left: short of the second node's cost
+        Assert.False(colony.Owns(Skill.Ponder));
+        Assert.Equal(lines, garden.Tracking.Journal.Count);
+    }
+
+    // Buying a node changes nothing else yet (part B gives them effects): a job node doesn't teach the job.
+    [Fact]
+    public void ANodeHasNoEffectYet()
+    {
+        var garden = WithWisdom(1e6);
+        foreach (var job in new[] { Skill.Research, Skill.Power, Skill.Tend, Skill.Breed }) Assert.True(garden.BuySkill(job));
+        Assert.Empty(garden.Colony.Learned);
+    }
+
+    // The alert: the wisdom covers some node next to one owned.
+    [Fact]
+    public void TheAlertWaitsOnEnoughWisdom()
+    {
+        var garden = WithWisdom(119);
+        Assert.False(garden.Colony.SkillAffordable);
+        garden.Colony.Wisdom = 120;
+        Assert.True(garden.Colony.SkillAffordable);
+        Assert.True(garden.BuySkill(Skill.Breed));
+        Assert.False(garden.Colony.SkillAffordable); // the next costs more
+        garden.Colony.Wisdom = 1e9;
+        foreach (var node in SkillMap.Nodes) garden.Colony.Skills.Grant(node.Id);
+        Assert.False(garden.Colony.SkillAffordable); // the map complete: nothing to buy
+    }
+
+    // The nodes bought are saved in order (none: no field), and a loaded colony owns them and pays the next price.
+    [Fact]
+    public void TheSkillsAreSaved()
+    {
+        var garden = WithWisdom(1000);
+        Assert.Null(garden.ToSave().Skills);
+        Assert.True(garden.BuySkill(Skill.Breed));
+        Assert.True(garden.BuySkill(Skill.Longevity1));
+        Assert.True(garden.BuySkill(Skill.Research));
+        var json = JsonSerializer.Serialize(garden.ToSave(), SaveJson.Options);
+        Assert.Contains("\"Longevity1\"", json); // by name
+        var loaded = Garden.FromSave(JsonSerializer.Deserialize<GardenSave>(json, SaveJson.Options)!, 7);
+        Assert.Equal([Skill.Breed, Skill.Longevity1, Skill.Research], loaded.Colony.Skills.Order);
+        Assert.True(loaded.Colony.Owns(Skill.Longevity1));
+        Assert.False(loaded.Colony.Owns(Skill.Power));
+        Assert.Equal(SkillMap.Cost(4), loaded.Colony.Skills.NextCost, 1e-9);
+        Assert.Equal(garden.Colony.Wisdom, loaded.Colony.Wisdom, 9);
     }
 }

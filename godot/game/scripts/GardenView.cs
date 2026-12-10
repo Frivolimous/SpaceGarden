@@ -90,7 +90,8 @@ public partial class GardenView : Node2D
     // Alerts (DESIGN.md, Information display; --alerts=off turns them off): while something waits on the player, a ring
     // in its hue closes in on the part it waits at, faint and close, over and over with a short pause between (AlertGapSeconds):
     // an upgrade affordable in Research (the genes' purple, on the core), Hub points to spend (the Hub's green, on the
-    // Hub), a seedling's choice (its own hue). It's constant while something waits, so it plays at the idle frame rate.
+    // Hub), a seedling's choice (its own hue), wisdom for a skill-map node (the Home's ink, on the oldest Home). It's
+    // constant while something waits, so it plays at the idle frame rate.
     public bool Alerts = true;
     public float AlertGapSeconds = 1.2f;
     const float InwardSeconds = 2.4f;
@@ -773,6 +774,9 @@ public partial class GardenView : Node2D
         if (garden.UpgradeAffordable) yield return (garden.Core, RippleTint);
         if (garden.HubLevelAffordable && garden.Nodes.FirstOrDefault(n => n.IsHub) is { } hub)
             yield return (hub, UiStyle.KindInk(NodeKind.Hub));
+        // Wisdom that covers a skill-map node (7d): on the oldest Home (the map opens from a Home's toolbar), in its ink.
+        if (garden.Colony.SkillAffordable && garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Home) is { } home)
+            yield return (home, UiStyle.KindInk(NodeKind.Home));
         foreach (var node in garden.Nodes)
             if (node.Choosing) yield return (node, UiStyle.KindInk(NodeKind.Seedling));
     }

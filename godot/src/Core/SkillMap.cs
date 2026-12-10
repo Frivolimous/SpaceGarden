@@ -2,7 +2,8 @@ namespace SpaceGarden.Core;
 
 // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; Jeremy's sketch, docs/crawler-skill-map.png):
 // 41 nodes round the Crawlers hub, bought with wisdom one at a time, each next to one already owned (the hub is owned
-// from the start), with no respec. A prototype for step 7d: the graph, the cost curve and the buy rule, no effects yet.
+// from the start), with no respec. The graph, the cost curve and the buy rule (step 7d); the colony holds what it owns
+// (Colony.Skills, bought through Garden.BuySkill). No node has an effect yet.
 public enum Skill
 {
     Crawlers, // the hub
@@ -114,35 +115,47 @@ public static class SkillMap
         (baseCost ?? Tuning.SkillBaseCost) * Math.Pow(Tuning.SkillGrowth, n - 1) * Math.Pow(n, Tuning.SkillPower);
 }
 
-// A colony's purchases on the map, and its wisdom (a prototype: nothing saves it yet).
+// A colony's purchases on the map, in the order bought (the hub is owned from the start and isn't one). The rules
+// only: the wisdom is the colony's (Colony.Wisdom), which Garden.BuySkill spends. Saved as GardenSave.Skills.
 public sealed class SkillState
 {
     readonly HashSet<Skill> owned = [Skill.Crawlers];
-    public double Wisdom { get; set; }
+    readonly List<Skill> order = [];
 
     public IReadOnlyCollection<Skill> Owned => owned;
     public bool Owns(Skill id) => owned.Contains(id);
 
-    // Purchases so far (the hub isn't one).
-    public int Bought => owned.Count - 1;
+    // The nodes bought, in order (the hub isn't one).
+    public IReadOnlyList<Skill> Order => order;
+    public int Bought => order.Count;
 
     // What the next node costs, whichever it is.
     public double NextCost => SkillMap.Cost(Bought + 1);
+
+    // The wisdom spent so far: every purchase's cost.
+    public double Spent => Enumerable.Range(1, Bought).Sum(n => SkillMap.Cost(n));
 
     // A node can be bought if it isn't owned and is next to one that is.
     public bool CanReach(Skill id) => !owned.Contains(id) && SkillMap.Neighbours(id).Any(owned.Contains);
 
     // ... and the wisdom covers it.
-    public bool CanBuy(Skill id) => CanReach(id) && Wisdom >= NextCost;
+    public bool CanBuy(Skill id, double wisdom) => CanReach(id) && wisdom >= NextCost;
 
-    public bool Buy(Skill id)
+    // Whether any node could be bought with this much wisdom (false once the map is complete).
+    public bool AnyAffordable(double wisdom) => wisdom >= NextCost && SkillMap.Nodes.Any(n => CanReach(n.Id));
+
+    // Buys a node if it can: the wisdom left after, or null if it can't.
+    public double? Buy(Skill id, double wisdom)
     {
-        if (!CanBuy(id)) return false;
-        Wisdom -= NextCost;
-        owned.Add(id);
-        return true;
+        if (!CanBuy(id, wisdom)) return null;
+        double left = wisdom - NextCost;
+        Grant(id);
+        return left;
     }
 
-    // Marks a node owned without the rules (dev presets and the prototype's fake buy).
-    public void Grant(Skill id) => owned.Add(id);
+    // Marks a node owned without the rules (a loaded save, dev presets), counted as bought.
+    public void Grant(Skill id)
+    {
+        if (owned.Add(id)) order.Add(id);
+    }
 }
