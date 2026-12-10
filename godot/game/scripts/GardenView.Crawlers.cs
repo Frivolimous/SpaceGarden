@@ -182,9 +182,16 @@ public partial class GardenView
             // A meal or a delivery (the old deliverFruit: the fruit shrinks to nothing over 500 ms, Back.In).
             if (k.Kind == PhaseKind.Stand && k.UsesUp && k.Carrying != null && k.Seconds > 0)
                 eaten = (float)Math.Clamp((k.Elapsed + since) / k.Seconds, 0, 1);
+            // Execute (7e): the Shaman hops on its victim as it performs it (the old hop: up and down, twice).
+            if (k.Command == CommandKind.Execute && k.Kind == PhaseKind.Stand && k.Seconds > 0)
+            {
+                float f = (float)Math.Clamp((k.Elapsed + since) / k.Seconds, 0, 1);
+                at += new Vector2(0, -6 * Mathf.Abs(Mathf.Sin(f * Mathf.Pi * 2)));
+            }
         }
         // Frustrated: a small tremble on top of its quick loops (the old jitter), so it reads as upset, not busy.
-        if (command == CommandKind.Frustrated)
+        // A victim trembles where it waits, and a Shaman casting Bless shakes a little (7e; the old vibrate).
+        if (command is CommandKind.Frustrated or CommandKind.GetExecuted or CommandKind.Bless)
             at += new Vector2((float)GD.RandRange(-0.8, 0.8), (float)GD.RandRange(-0.8, 0.8));
         body.At = at;
         body.Placed = true;

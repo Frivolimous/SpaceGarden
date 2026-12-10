@@ -98,7 +98,7 @@ public partial class CrawlerList : MarginContainer
             line.AddChild(label);
             return label;
         }
-        row.Type = Cell(UiStyle.FontBody(UiStyle.TextDim), UiStyle.Px(62));
+        row.Type = Cell(UiStyle.FontBody(UiStyle.TextDim), UiStyle.Px(70));
         row.Health = Cell(UiStyle.FontBody(), UiStyle.Px(50), HorizontalAlignment.Right); // (room for "150%")
         // (The action takes the room left, so "Loves to X" lines up on the right whatever the action says.)
         row.Action = Cell(UiStyle.FontBody(), UiStyle.Px(96));
@@ -162,6 +162,8 @@ public partial class CrawlerList : MarginContainer
             row.Visible = true;
             row.Crawler = c;
             row.Type.Text = Card.CrawlerName(c.Type.Kind);
+            // A crawler flagged for Execute (7e): its type in Danger.
+            row.Type.LabelSettings.FontColor = c.Flagged ? UiStyle.Danger : UiStyle.TextDim;
             row.Health.Text = Card.HealthText(c.Health);
             row.Health.LabelSettings.FontColor = Card.HealthInk(c.Health);
             row.Action.Text = CommandLook.Action(c);

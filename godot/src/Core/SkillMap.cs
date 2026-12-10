@@ -3,8 +3,8 @@ namespace SpaceGarden.Core;
 // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; Jeremy's sketch, docs/crawler-skill-map.png):
 // 41 nodes round the Crawlers hub, bought with wisdom one at a time, each next to one already owned (the hub is owned
 // from the start), with no respec. The graph, the cost curve and the buy rule (step 7d); the colony holds what it owns
-// (Colony.Skills, bought through Garden.BuySkill); their effects are in Colony (SKILLS) and Tuning (Skill…). The 7e
-// nodes (the Shaman's and the Chieftain's, Tend Refresh) do nothing yet.
+// (Colony.Skills, bought through Garden.BuySkill); their effects are in Colony (SKILLS) and Tuning (Skill…), the 7e
+// nodes' (the Shaman's and the Chieftain's, Tend Refresh) among them.
 public enum Skill
 {
     Crawlers, // the hub
@@ -55,16 +55,16 @@ public static class SkillMap
         Boost(Skill.Tend3, "Tend", "Tend III", "III", "A tended grove grows 25% more again (×2.5)"),
         Job(Skill.Breed, "Breed", "Breed", "Bre", "Learn Breed: crawlers eat Berries until past 160% health, then breed"),
         Boost(Skill.Breed2, "Breed", "Breed II", "II", "Crawlers breed at 125% health instead of 160%"),
-        Job(Skill.Shaman, "Shaman", "Shaman", "Sha", "The Shaman appears (at most 1), with Bless: a crawler 25% faster for 30 s (step 7e)"),
-        Boost(Skill.Bless2, "Shaman", "Bless II", "Bl", "Bless gives 10% more speed (step 7e)"),
-        Job(Skill.Buff, "Buff", "Buff", "Buf", "The Shaman learns Buff: walks to a part and buffs it (step 7e)"),
-        Job(Skill.Execute, "Execute", "Execute", "Ex", "The Shaman learns Execute, and crawlers get a Flag button (step 7e)"),
-        Boost(Skill.ExtraShaman, "Extra Shaman", "Extra Shaman", "+1", "Shamans: at most +1 (step 7e)"),
-        Job(Skill.Chieftain, "Chieftain", "Chieftain", "Chf", "The Chieftain appears (at most 1): 50% more health and speed, hungry 25% slower (step 7e)"),
-        Boost(Skill.ChiefSpeed, "Chieftain", "Chief Speed", "Spd", "The Chieftain moves 50% faster (step 7e)"),
-        Boost(Skill.ChiefHealth, "Chieftain", "Chief Health", "Hp", "The Chieftain's health +50% (step 7e)"),
-        Boost(Skill.ExtraChief, "Extra Chief", "Extra Chief", "+1", "Chieftains: at most +1 (step 7e)"),
-        Boost(Skill.TendRefresh, "Tend Refresh", "Tend Refresh", "Ref", "Tending an Ember or a Comet Bloom pauses its decay (step 7e)"),
+        Job(Skill.Shaman, "Shaman", "Shaman", "Sha", "The Shaman appears (at most 1). Bless: a crawler on or next to its part is 25% faster for 30 s"),
+        Boost(Skill.Bless2, "Shaman", "Bless II", "Bl", "Bless gives 10% more speed (35%)"),
+        Job(Skill.Buff, "Buff", "Buff", "Buf", "The Shaman learns Buff: it walks to a part without a buff and buffs it"),
+        Job(Skill.Execute, "Execute", "Execute", "Ex", "The Shaman learns Execute, and crawlers get a Flag button: it seeks out a flagged crawler and executes it"),
+        Boost(Skill.ExtraShaman, "Extra Shaman", "Extra Shaman", "+1", "Shamans: at most 2"),
+        Job(Skill.Chieftain, "Chieftain", "Chieftain", "Chf", "The Chieftain appears (at most 1): 50% more health and speed, hungry 25% slower; it never breeds"),
+        Boost(Skill.ChiefSpeed, "Chieftain", "Chief Speed", "Spd", "The Chieftain moves 50% faster"),
+        Boost(Skill.ChiefHealth, "Chieftain", "Chief Health", "Hp", "The Chieftain's health +50%"),
+        Boost(Skill.ExtraChief, "Extra Chief", "Extra Chief", "+1", "Chieftains: at most 2"),
+        Boost(Skill.TendRefresh, "Tend Refresh", "Tend Refresh", "Ref", "Crawlers tend Embers and Comet Blooms too, and their clock stops while tended"),
         Boost(Skill.IdleToPonder, "Idle to Ponder", "Idle to Ponder", "I→P", "Crawlers wander and idle less and ponder more"),
         Boost(Skill.Wisdom, "Wisdom", "Wisdom+", "W+", "+20% base wisdom gain"),
         Boost(Skill.Sturdy1, "Sturdy", "Sturdy I", "St", "Full health +15%"),

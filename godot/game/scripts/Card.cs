@@ -36,6 +36,9 @@ public partial class Card : PanelContainer
     // their row; Picked passes on a switch's view (or none).
     ViewSwitches? views;
     Control viewsRow = null!;
+    // The crawler card's Flag button (7e), and the garden it flags in (the last one shown).
+    Control flagRow = null!;
+    Garden? flagGarden;
     public event Action<HeatView>? ViewPicked;
 
     // The view switched on now; and switched without telling anyone (the widget ends it as the card closes).
@@ -123,6 +126,19 @@ public partial class Card : PanelContainer
         viewsRow = UiStyle.Padded(views, 0, GroupGap, 0, 0);
         viewsRow.Visible = ShowsGarden;
         column.AddChild(viewsRow);
+        // A crawler's Flag button (step 7e: Execute), a group gap under its rows: it asks before it flags, as the flag is
+        // final.
+        var flag = new ConfirmButton("Flag", "Flag for Execute", "Mark this crawler for the Shaman to execute. It can't be undone.")
+        {
+            SizeFlagsHorizontal = SizeFlags.ShrinkBegin, // (left-aligned, as the view switches: ui-style.md 3.2)
+        };
+        flag.Confirmed += () =>
+        {
+            if (Crawler is { } c && flagGarden?.FlagCrawler(c) == true) refreshTimer = 0;
+        };
+        flagRow = UiStyle.Padded(flag, 0, GroupGap, 0, 0);
+        flagRow.Visible = false;
+        column.AddChild(flagRow);
     }
 
     Label buffTime = null!;
@@ -162,6 +178,7 @@ public partial class Card : PanelContainer
         ShowsGarden = garden;
         ShowsMotes = motes;
         viewsRow.Visible = garden;
+        flagRow.Visible = false;
         refreshTimer = 0;
         if (wasOpen) return;
         if (!covered) Appear(true);
@@ -225,7 +242,7 @@ public partial class Card : PanelContainer
         refreshTimer = RefreshSeconds;
         int used = 0;
         if (Part is { } node) ShowNode(node, garden, growthSpeed, ref used);
-        else if (Crawler is { } crawler) ShowCrawlerLines(crawler, ref used);
+        else if (Crawler is { } crawler) ShowCrawlerLines(crawler, garden, ref used);
         else if (ShowsMotes) ShowMoteLines(MotePaths.Of(garden), growthSpeed, ref used);
         else ShowGardenLines(GardenStats.Of(garden), garden, growthSpeed, ref used);
         for (int i = used; i < rows.Count; i++) rows[i].Visible = false;
@@ -380,20 +397,31 @@ public partial class Card : PanelContainer
     // A crawler's card (step 7c; DESIGN.md, Crawlers: the old tooltip): its name in its preference's colour, its health
     // as a percentage in the health gradient, its Move (speed × 1000, the old units), its action in its command's
     // colour ("Frustrated by X" with a cause), and "Loves to X" in the preference's colour.
-    void ShowCrawlerLines(Crawler crawler, ref int used)
+    void ShowCrawlerLines(Crawler crawler, Garden garden, ref int used)
     {
         heading.Text = CrawlerName(crawler.Type.Kind);
         heading.LabelSettings.FontColor = CommandInk(crawler.Preference);
+        flagGarden = garden;
+        flagRow.Visible = !crawler.Dead && garden.Colony.CanFlag(crawler);
         buffed.Visible = buffTime.Visible = moonlit.Visible = false;
         if (crawler.Dead)
         {
-            Note(ref used, crawler.Cause == DeathCause.Pruned ? "Died with the part it stood on" : "Died");
+            Note(ref used, crawler.Cause switch
+            {
+                DeathCause.Pruned => "Died with the part it stood on",
+                DeathCause.Executed => "Executed by the Shaman",
+                _ => "Died",
+            });
             return;
         }
         Row(ref used, "Health", (HealthText(crawler.Health), HealthInk(crawler.Health)));
         Row(ref used, "Move", UiStyle.Num(crawler.Move));
         Row(ref used, "Action", (CommandLook.Action(crawler), CommandInk(crawler.Command)));
         Row(ref used, "Loves to", (CommandLook.Name(crawler.Preference), CommandInk(crawler.Preference)));
+        // A Shaman's blessing while it lasts (7e), and the flag (in Danger: it will die).
+        if (crawler.Blessed > 0)
+            Row(ref used, "Blessed", ($"+{crawler.BlessBonus:0%} speed, {UiStyle.Num(Math.Ceiling(crawler.Blessed))}s", CommandInk(CommandKind.Bless)));
+        if (crawler.Flagged) Row(ref used, "Flagged", ("for Execute", UiStyle.Danger));
     }
 
     public static string CrawlerName(CrawlerKind kind) => kind.ToString();

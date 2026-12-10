@@ -19,7 +19,7 @@ namespace SpaceGarden;
 // note, --export=PATH (debug builds) to write the tracking as CSV and quit (see ExportTracking), --evolve=NAME[,NAME]
 // to choose and bloom evolutions at once, --seedling to plant a seedling at once, --seedfill=N to set its power
 // (planting one if needed; full at 200 brings its choice, with --tap=seedling to show it), --choose=N to take its
-// Nth offer, --bloom to fill a chosen one so it blooms (its burst showing), --hub to plant the Hub at once, --home to buy the Home Node and grow a Home with its Berries at once, --crawlers=N for N crawlers at once (Homes grown for them: see SpawnCrawlers),
+// Nth offer, --bloom to fill a chosen one so it blooms (its burst showing), --hub to plant the Hub at once, --home to buy the Home Node and grow a Home with its Berries at once, --crawlers=N for N crawlers at once (Homes grown for them: see SpawnCrawlers), --shaman, --chieftain and --flag (step 7e: see SpawnSpecial),
 // --jobs=JOB[,JOB] (or --jobs=all) to teach the crawlers those jobs at once (see TeachJobs),
 // --hubpoints=N to give it N points to spend, --hubbuy=KIND[,KIND] to buy levels with them, --alerts=off to turn
 // off the alerts (see GardenView.Alerts; --alertgap=SECONDS of pause between a waiting part's rings, 1.2 by default), plus Screenshot's
@@ -162,13 +162,23 @@ public partial class Main : Node2D
         if (args.TryGetValue("crawlers", out var crawlers) && crawlers.Split(',') is [var many, .. var rest])
             SpawnCrawlers(int.Parse(many), rest.Length > 0 ? double.Parse(rest[0], System.Globalization.CultureInfo.InvariantCulture) : null);
         if (args.TryGetValue("jobs", out var jobs)) TeachJobs(jobs);
+        // Dev aids (step 7e): a Shaman (its node, Buff and Execute granted) or a Chieftain born at once, at the first Home
+        // (else the core); --flag flags the first base crawler for Execute (Execute granted).
+        if (args.ContainsKey("shaman")) SpawnSpecial(CrawlerTypes.Shaman, Skill.Shaman, Skill.Buff, Skill.Execute);
+        if (args.ContainsKey("chieftain")) SpawnSpecial(CrawlerTypes.Chieftain, Skill.Chieftain);
+        if (args.ContainsKey("flag"))
+        {
+            Garden.Colony.Grant(Skill.Execute);
+            if (Garden.Colony.Crawlers.FirstOrDefault(c => c.Type.Kind == CrawlerKind.Crawler) is { } victim) Garden.FlagCrawler(victim);
+            else GD.PrintErr("--flag: no base crawler to flag");
+        }
         if (args.TryGetValue("hubpoints", out var hubPoints)) Garden.HubPoints = int.Parse(hubPoints);
         if (args.TryGetValue("hubbuy", out var hubBuy))
             foreach (var name in hubBuy.Split(','))
                 if (!Enum.TryParse<NodeKind>(name, true, out var kind) || !Garden.BuyHubLevel(kind))
                     GD.PrintErr($"--hubbuy: can't buy a level of {name}");
         if (args.ContainsKey("evolve") || args.ContainsKey("seedling") || args.ContainsKey("seedfill") || args.ContainsKey("hub") || args.ContainsKey("home")
-            || args.ContainsKey("crawlers"))
+            || args.ContainsKey("crawlers") || args.ContainsKey("shaman") || args.ContainsKey("chieftain"))
         {
             foreach (var node in Garden.Nodes)
                 if (!node.IsSeedling) node.Power = node.Store;
@@ -263,6 +273,14 @@ public partial class Main : Node2D
         for (int i = 0; Garden.Colony.Crawlers.Count < count && homes.Count > 0; i++) Garden.Colony.Spawn(homes[i % homes.Count]);
         if (health is { } h)
             foreach (var crawler in Garden.Colony.Crawlers) crawler.Health = h;
+    }
+
+    // Dev aid (--shaman, --chieftain; step 7e): grants the nodes, and one of the type is born at the first Home (else the
+    // core), whatever its count.
+    void SpawnSpecial(CrawlerType type, params Skill[] skills)
+    {
+        foreach (var skill in skills) Garden.Colony.Grant(skill);
+        Garden.Colony.Spawn(Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Home) ?? Garden.Core, type);
     }
 
     // Dev aid, --jobs=research,power (or --jobs=all; step 7d): the colony learns those jobs at once, as the skill map

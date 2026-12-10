@@ -1,0 +1,290 @@
+using System.Text.Json;
+
+namespace SpaceGarden.Core.Tests;
+
+// Step 7e, the Shaman and the Chieftain (Jeremy, Dec 10; DESIGN.md, Crawlers > Built in 7e): the types appear once
+// their nodes are owned, the Chieftain's stats and its boosts, the Shaman's Bless, Buff and Execute, and Tend Refresh.
+public class ShamanTests
+{
+    // core - a - b - lab, two stems and a lab, every cap open, nothing growing alone, full of power.
+    static Garden Line(out PlantNode a, out PlantNode b, out PlantNode lab)
+    {
+        var garden = Garden.New(Layout.Radial, 7);
+        garden.PassiveGrowth = false;
+        garden.Capacity = Capacity.Unlimited;
+        garden.CoreBought = Tuning.HomeStep + 1;
+        a = garden.GrowBranch(garden.Core, NodeKind.Stem)!;
+        b = garden.GrowBranch(a, NodeKind.Stem)!;
+        lab = garden.GrowBranch(b, NodeKind.Lab)!;
+        foreach (var n in garden.Nodes) n.Power = n.Store;
+        return garden;
+    }
+
+    static Garden Line() => Line(out _, out _, out _);
+
+    static void Live(Garden garden, double seconds)
+    {
+        for (double t = 0; t < seconds - 1e-9; t += Tuning.EconomyStepSeconds) garden.Colony.Update(Tuning.EconomyStepSeconds);
+    }
+
+    // Holds a crawler still (standing a long time), so it neither walks nor eats.
+    static void Hold(Colony colony, Crawler c)
+    {
+        colony.SetCommand(c, CommandKind.Ponder);
+        c.Plan.Clear();
+        c.Phase = null;
+        colony.Stand(c, 1000, null);
+    }
+
+    [Fact]
+    public void TheTypesAppearOnceTheirNodesAreOwnedUpToTheirCount()
+    {
+        var garden = Line();
+        var colony = garden.Colony;
+        Assert.Same(CrawlerTypes.Crawler, colony.NextType());
+        colony.Grant(Skill.Shaman);
+        colony.Grant(Skill.Chieftain);
+        var kinds = Enumerable.Range(0, 60).Select(_ => colony.NextType().Kind).ToHashSet();
+        Assert.Equal([CrawlerKind.Crawler, CrawlerKind.Chieftain, CrawlerKind.Shaman], kinds.OrderBy(k => k));
+        colony.Spawn(garden.Core, CrawlerTypes.Shaman);
+        colony.Spawn(garden.Core, CrawlerTypes.Chieftain);
+        // One of each at most: the next is a base crawler, and no dice are rolled for it.
+        var before = colony.Dice.Next();
+        Assert.Same(CrawlerTypes.Crawler, colony.NextType());
+        colony.Grant(Skill.ExtraShaman);
+        Assert.Equal(2, colony.MaxCount(CrawlerTypes.Shaman));
+        Assert.Contains(CrawlerKind.Shaman, Enumerable.Range(0, 60).Select(_ => colony.NextType().Kind));
+        Assert.DoesNotContain(CrawlerKind.Chieftain, Enumerable.Range(0, 60).Select(_ => colony.NextType().Kind));
+        colony.Grant(Skill.ExtraChief);
+        Assert.Equal(2, colony.MaxCount(CrawlerTypes.Chieftain));
+        // Born at a Home or by breeding, a child is one of those available.
+        var born = Enumerable.Range(0, 30).Select(_ => colony.Spawn(garden.Core).Type.Kind).ToList();
+        Assert.Equal(2, born.Count(k => k == CrawlerKind.Shaman) + 1);
+        Assert.Equal(2, born.Count(k => k == CrawlerKind.Chieftain) + 1);
+    }
+
+    [Fact]
+    public void TheChieftainIsStrongerAndNeverBreeds()
+    {
+        var garden = Line();
+        var colony = garden.Colony;
+        colony.Grant(Skill.Chieftain);
+        foreach (var job in new[] { Skill.Breed, Skill.Research, Skill.Tend }) colony.Grant(job);
+        var chief = colony.Spawn(garden.Core, CrawlerTypes.Chieftain);
+        Assert.Equal(1.5, chief.Health, 9);
+        Assert.Equal(Tuning.CrawlerSpeed * 1.5, chief.Speed, 9);
+        Assert.DoesNotContain(CommandKind.Breed, colony.CommandsOf(chief.Type));
+        Assert.Contains(CommandKind.Research, colony.CommandsOf(chief.Type));
+        Assert.DoesNotContain(CommandKind.Breed, colony.PreferencesOf(chief.Type));
+        Assert.Contains(CommandKind.Breed, colony.CommandsOf(CrawlerTypes.Crawler));
+        // Hungry at 75% of the base rate.
+        Hold(colony, chief);
+        Live(garden, 7.5);
+        Assert.Equal(1.5 - 7.5 * Tuning.CrawlerDrainPerSecond * 0.75, chief.Health, 6);
+        // Chief Speed and Chief Health: its own +50% each, with Sturdy and Speed on top.
+        colony.Grant(Skill.ChiefSpeed);
+        Assert.Equal(Tuning.CrawlerSpeed * 2.25, chief.Speed, 9);
+        colony.Grant(Skill.ChiefHealth);
+        Assert.Equal(2.25, colony.MaxHealth(chief.Type), 9);
+        colony.Grant(Skill.Sturdy1);
+        colony.Grant(Skill.Speed1);
+        Assert.Equal(2.25 * 1.15, colony.MaxHealth(chief.Type), 9);
+        Assert.Equal(Tuning.CrawlerSpeed * 2.25 * 1.1, chief.Speed, 9);
+        Assert.Equal(1.15, colony.MaxHealth(CrawlerTypes.Crawler), 9);
+        Assert.Equal(Tuning.CrawlerSpeed * 1.1, colony.Spawn(garden.Core, CrawlerTypes.Crawler).Speed, 9);
+    }
+
+    [Fact]
+    public void TheShamanHasItsOwnCommands()
+    {
+        var garden = Line();
+        var colony = garden.Colony;
+        colony.Grant(Skill.Research);
+        colony.Grant(Skill.Shaman);
+        var shaman = colony.Spawn(garden.Core, CrawlerTypes.Shaman);
+        Assert.Equal(Tuning.CrawlerSpeed * 0.7, shaman.Speed, 9);
+        Assert.Equal([CommandKind.Wander, CommandKind.Idle, CommandKind.Eat, CommandKind.Frustrated, CommandKind.Starving, CommandKind.Bless],
+            colony.CommandsOf(shaman.Type));
+        Assert.Equal([CommandKind.Wander, CommandKind.Bless], colony.PreferencesOf(shaman.Type));
+        colony.Grant(Skill.Buff);
+        colony.Grant(Skill.Execute);
+        Assert.Equal([CommandKind.Buff, CommandKind.Execute], colony.CommandsOf(shaman.Type).TakeLast(2));
+        Assert.Equal([CommandKind.Wander, CommandKind.Bless, CommandKind.Buff], colony.PreferencesOf(shaman.Type));
+        Hold(colony, shaman);
+        Live(garden, 7.5);
+        Assert.Equal(1 - 7.5 * Tuning.CrawlerDrainPerSecond * 0.65, shaman.Health, 6);
+    }
+
+    // Bless weighs 60 while an unblessed crawler stands on the Shaman's part or the next one; the cast takes 2 s, and
+    // the crawler is then 25% faster for 30 s (35% with Bless II).
+    [Fact]
+    public void BlessSpeedsUpACrawlerNearby()
+    {
+        var garden = Line(out var a, out var b, out _);
+        var colony = garden.Colony;
+        colony.Grant(Skill.Shaman);
+        var shaman = colony.Spawn(garden.Core, CrawlerTypes.Shaman, preference: CommandKind.Wander);
+        var bless = Command.All[CommandKind.Bless];
+        Assert.Equal(0, bless.Weight(shaman, colony));
+        var far = colony.Spawn(b, CrawlerTypes.Crawler);
+        Hold(colony, far);
+        Assert.Equal(0, bless.Weight(shaman, colony)); // 2 links away
+        var near = colony.Spawn(a, CrawlerTypes.Crawler);
+        Hold(colony, near);
+        Assert.Equal(60, bless.Weight(shaman, colony));
+        shaman.Preference = CommandKind.Bless;
+        Assert.Equal(180, bless.Weight(shaman, colony));
+
+        colony.SetCommand(shaman, CommandKind.Bless);
+        Live(garden, 1.875);
+        Assert.Equal(0, near.Blessed);
+        Live(garden, 0.375);
+        Assert.InRange(near.Blessed, 29.5, 30);
+        Assert.Equal(Tuning.CrawlerSpeed * 1.25, near.Speed, 9);
+        Assert.Equal(0, far.Blessed);
+        Assert.Equal(1, colony.Blessings);
+        Assert.Equal(0, bless.Weight(shaman, colony)); // blessed now
+        Live(garden, 30);
+        Assert.Equal(0, near.Blessed);
+        Assert.Equal(Tuning.CrawlerSpeed, near.Speed, 9);
+        colony.Grant(Skill.Bless2);
+        Assert.Equal(0.35, colony.BlessBonus, 9);
+    }
+
+    // Buff weighs by the links to the nearest part that takes a buff without one: 60 within a link, 40 at 2, 20 at 3.
+    [Fact]
+    public void BuffWalksToAPartAndBuffsIt()
+    {
+        var garden = Line(out var a, out var b, out var lab);
+        var colony = garden.Colony;
+        colony.Grant(Skill.Shaman);
+        colony.Grant(Skill.Buff);
+        var shaman = colony.Spawn(garden.Core, CrawlerTypes.Shaman, preference: CommandKind.Wander);
+        var buff = Command.All[CommandKind.Buff];
+        garden.Core.Buff = 30; // (the core takes buffs too)
+        Assert.Equal(20, buff.Weight(shaman, colony));
+        shaman.At = a;
+        Assert.Equal(40, buff.Weight(shaman, colony));
+        shaman.At = b;
+        Assert.Equal(60, buff.Weight(shaman, colony));
+        shaman.At = lab;
+        Assert.Equal(60, buff.Weight(shaman, colony));
+        lab.Buff = 10;
+        Assert.Equal(0, buff.Weight(shaman, colony));
+        lab.Buff = 4;
+        Assert.Equal(60, buff.Weight(shaman, colony));
+
+        lab.Buff = 0;
+        shaman.At = garden.Core;
+        colony.SetCommand(shaman, CommandKind.Buff);
+        Live(garden, 3 / shaman.Speed + Tuning.ShamanCastSeconds + 0.5);
+        Assert.Same(lab, shaman.At);
+        Assert.Equal(Tuning.BuffSeconds, lab.Buff, 3);
+        Assert.Equal(1, colony.ShamanBuffs);
+    }
+
+    // Execute: the player flags a crawler (final); the Shaman seeks it, it trembles where it is, and dies Executed.
+    [Fact]
+    public void TheShamanSeeksAndExecutesAFlaggedCrawler()
+    {
+        var garden = Line(out _, out var b, out _);
+        var colony = garden.Colony;
+        colony.Grant(Skill.Shaman);
+        var shaman = colony.Spawn(garden.Core, CrawlerTypes.Shaman);
+        var victim = colony.Spawn(b, CrawlerTypes.Crawler);
+        Hold(colony, victim);
+        Assert.False(colony.CanFlag(victim)); // not before Execute
+        colony.Grant(Skill.Execute);
+        Assert.False(colony.CanFlag(shaman)); // never a Shaman
+        var execute = Command.All[CommandKind.Execute];
+        Assert.Equal(0, execute.Weight(shaman, colony));
+        Assert.True(garden.FlagCrawler(victim));
+        Assert.False(colony.CanFlag(victim)); // final
+        Assert.Equal(100, execute.Weight(shaman, colony));
+
+        colony.SetCommand(shaman, CommandKind.Execute);
+        Assert.Equal(CommandKind.GetExecuted, victim.Command);
+        Assert.Same(victim, shaman.Victim);
+        Assert.Equal(0, execute.Weight(colony.Spawn(garden.Core, CrawlerTypes.Shaman), colony)); // no other Shaman goes
+        Live(garden, 2 / shaman.Speed - 0.5);
+        Assert.False(victim.Dead);
+        Assert.Same(b, victim.At); // it trembled where it stood
+        Live(garden, Tuning.ShamanCastSeconds + 1.5);
+        Assert.True(victim.Dead);
+        Assert.Equal(DeathCause.Executed, victim.Cause);
+        Assert.Equal(1, colony.Executions);
+        Assert.Equal(1, colony.Deaths[DeathCause.Executed]);
+        Assert.False(colony.Hungry); // (an execution isn't starving)
+    }
+
+    // A Shaman that turns to anything else (or dies) lets its victim go, and another may seek it.
+    [Fact]
+    public void AVictimIsLetGoIfItsShamanStops()
+    {
+        var garden = Line(out _, out var b, out _);
+        var colony = garden.Colony;
+        colony.Grant(Skill.Shaman);
+        colony.Grant(Skill.Execute);
+        var shaman = colony.Spawn(garden.Core, CrawlerTypes.Shaman);
+        var victim = colony.Spawn(b, CrawlerTypes.Crawler);
+        garden.FlagCrawler(victim);
+        colony.SetCommand(shaman, CommandKind.Execute);
+        Assert.Equal(CommandKind.GetExecuted, victim.Command);
+        Hold(colony, shaman);
+        Live(garden, 1.5);
+        Assert.NotEqual(CommandKind.GetExecuted, victim.Command);
+        Assert.False(victim.Dead);
+        Assert.True(victim.Flagged);
+        Assert.Equal(100, Command.All[CommandKind.Execute].Weight(shaman, colony));
+    }
+
+    [Fact]
+    public void TheShamanAndTheChieftainAndTheFlagAreSaved()
+    {
+        var garden = Line();
+        var colony = garden.Colony;
+        colony.Grant(Skill.Shaman);
+        colony.Grant(Skill.Chieftain);
+        colony.Grant(Skill.ChiefSpeed);
+        colony.Grant(Skill.Execute);
+        colony.Spawn(garden.Core, CrawlerTypes.Shaman);
+        var chief = colony.Spawn(garden.Core, CrawlerTypes.Chieftain);
+        garden.FlagCrawler(chief);
+        var json = JsonSerializer.Serialize(garden.ToSave(), SaveJson.Options);
+        var loaded = Garden.FromSave(JsonSerializer.Deserialize<GardenSave>(json, SaveJson.Options)!, 7).Colony;
+        Assert.Equal([CrawlerKind.Shaman, CrawlerKind.Chieftain], loaded.Crawlers.Select(c => c.Type.Kind));
+        var loadedChief = loaded.Crawlers[1];
+        Assert.True(loadedChief.Flagged);
+        Assert.Equal(Tuning.CrawlerSpeed * 2.25, loadedChief.Speed, 9);
+        Assert.Same(CrawlerTypes.Crawler, loaded.NextType()); // both at their count
+    }
+
+    // Tend Refresh: an Ember (or a Comet Bloom) becomes a Tend target, and its whole life clock stops while it's tended.
+    [Fact]
+    public void TendRefreshPausesAnEmbersClock()
+    {
+        var garden = Line(out var a, out _, out _);
+        garden.Capacity = garden.Capacity with { WildFlowers = 3 };
+        var ember = garden.GrowBranch(a, NodeKind.Ember) ?? throw new InvalidOperationException("no room for an Ember");
+        ember.Power = ember.Store;
+        var colony = garden.Colony;
+        colony.Grant(Skill.Tend);
+        var tender = colony.Spawn(ember, CrawlerTypes.Crawler);
+        // Without Tend Refresh it goes to a grove, and there's none: Frustrated.
+        colony.SetCommand(tender, CommandKind.Tend);
+        Assert.Equal(CommandKind.Frustrated, tender.Command);
+        colony.Grant(Skill.TendRefresh);
+        colony.SetCommand(tender, CommandKind.Tend);
+        Assert.Equal(CommandKind.Tend, tender.Command);
+        garden.Grow(Tuning.EconomyStepSeconds); // (the tend begins in the crawlers' half of this step)
+        double life = ember.Life;
+        garden.Grow(Tuning.EconomyStepSeconds * 4);
+        Assert.True(ember.Tending > 0);
+        Assert.Equal(life, ember.Life, 9);
+        ember.Tending = 0;
+        tender.Plan.Clear();
+        Hold(colony, tender);
+        garden.Grow(Tuning.EconomyStepSeconds * 4);
+        Assert.Equal(life + Tuning.EconomyStepSeconds * 4, ember.Life, 6);
+    }
+}

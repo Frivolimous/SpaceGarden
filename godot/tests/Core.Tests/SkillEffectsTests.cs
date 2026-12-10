@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace SpaceGarden.Core.Tests;
 
 // Step 7d, what the skill map's nodes do (Jeremy, Dec 10; DESIGN.md, Crawlers > Built in 7d (the skill effects)): the
-// job nodes teach their jobs, the boosts raise their numbers (a chain's levels add on the base), and the 7e nodes do
-// nothing yet.
+// job nodes teach their jobs and the boosts raise their numbers (a chain's levels add on the base). The 7e nodes teach
+// none of the colony's jobs: theirs are the Shaman's (ShamanTests).
 public class SkillEffectsTests
 {
     // core - a - b, two stems, every cap open, nothing growing alone, full of power.
@@ -41,7 +41,7 @@ public class SkillEffectsTests
             Assert.Contains(job, garden.Colony.Learned);
         }
         Assert.Equal(6, garden.Colony.Learned.Count);
-        // The 7e nodes teach nothing yet.
+        // The 7e nodes teach none of the colony's jobs (the Shaman's are its own).
         foreach (var node in new[] { Skill.Shaman, Skill.Buff, Skill.Execute, Skill.Chieftain, Skill.TendRefresh })
             garden.Colony.Grant(node);
         Assert.Equal(6, garden.Colony.Learned.Count);
