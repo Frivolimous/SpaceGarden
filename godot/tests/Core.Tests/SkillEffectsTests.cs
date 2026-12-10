@@ -139,26 +139,29 @@ public class SkillEffectsTests
         Assert.Equal(CommandKind.Eat, colony.Pick(crawler));
     }
 
-    // A crawler breeds past its breeding health only if the colony knows Breed (Eat can now take it past 1.6).
+    // Only a Breed breeds (Jeremy, Dec 10): a crawler past the line by eating doesn't, even with Breed learned; one
+    // whose Breed ends past it does, once. The line is 1.6 of full health, 1.25 with Breed II.
     [Fact]
-    public void OnlyACrawlerThatKnowsBreedBreeds()
+    public void OnlyTheBreedJobBreeds()
     {
-        var garden = Line();
+        var garden = Line(out var a, out var b);
         var colony = garden.Colony;
-        var crawler = colony.Spawn(garden.Core, health: 1.7);
-        colony.Update(Tuning.EconomyStepSeconds);
-        Assert.Equal(0, colony.Bred);
         colony.Grant(Skill.Breed);
-        colony.Update(Tuning.EconomyStepSeconds);
+        var crawler = colony.Spawn(garden.Core, health: 1.7);
+        Live(garden, 2);
+        Assert.Equal(0, colony.Bred); // past the line, but not breeding
+        var home = garden.GrowBranch(b, NodeKind.Home)!;
+        home.Power = home.Store;
+        for (int i = 0; i < 3; i++) garden.GrowFruit(home)!.Power = 100;
+        crawler.Health = 1.2;
+        colony.SetCommand(crawler, CommandKind.Breed);
+        for (int i = 0; i < 200 && colony.Bred == 0; i++) colony.Update(Tuning.EconomyStepSeconds);
         Assert.Equal(1, colony.Bred);
-        Assert.Equal(0.85, crawler.Health, 2);
-        // Breed II: past 1.25.
-        crawler.Health = 1.3;
-        colony.Update(Tuning.EconomyStepSeconds);
-        Assert.Equal(1, colony.Bred);
+        Assert.InRange(crawler.Health, 0.8, 0.95); // (1.2 + 0.65, less the walk, halved)
+        Live(garden, 2);
+        Assert.Equal(1, colony.Bred); // one child a Breed
         colony.Grant(Skill.Breed2);
-        colony.Update(Tuning.EconomyStepSeconds);
-        Assert.Equal(2, colony.Bred);
+        Assert.Equal(1.25, colony.BreedAbove(crawler), 9);
     }
 
     // Speed: every crawler, alive or born later, and a loaded one.

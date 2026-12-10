@@ -86,6 +86,9 @@ public sealed class Crawler
     public double Health;
     // "Loves to X": that command's weight is CrawlerLoveFactor times as much (Command.Love).
     public CommandKind Preference;
+    // A Breed ended past its breeding health: the colony's rule halves it and a child is born, next step (only a Breed
+    // breeds; Jeremy, Dec 10). Not saved.
+    public bool BreedDue;
     // Reserved for Execute (7e): flagged by the player, final. Saved.
     public bool Flagged;
 
@@ -492,6 +495,7 @@ sealed class BreedCommand : Command
         {
             colony.Eat(crawler);
             if (crawler.Health <= colony.BreedAbove(crawler)) Start(crawler, colony);
+            else crawler.BreedDue = true; // (the colony's rule breeds it, next step)
         }, usesUp: true));
     }
 }
@@ -821,9 +825,6 @@ public sealed class Colony
         foreach (var c in Crawlers) c.SpeedScale = SpeedScale;
     }
 
-    // Whether a crawler can breed: the colony learned Breed and its type learns jobs (a Chieftain won't, 7e).
-    bool KnowsBreed(Crawler c) => c.Type.LearnsJobs ? learned.Contains(CommandKind.Breed) : c.Type.Commands.Contains(CommandKind.Breed);
-
     // How many of these the colony owns (a chain's levels).
     int Levels(Skill a, Skill b) => (Owns(a) ? 1 : 0) + (Owns(b) ? 1 : 0);
     int Levels(Skill a, Skill b, Skill c) => Levels(a, b) + (Owns(c) ? 1 : 0);
@@ -948,9 +949,9 @@ public sealed class Colony
     }
 
     // One step of the crawlers' lives, as the old updateCrawler: a crawler at 0 health or less dies; one past its
-    // breeding health (BreedAbove) halves it and a child is born beside it, if it knows Breed (since 7d's skill effects:
-    // Eat can now take it past that, eating on to full health; DESIGN.md, Built in 7d (the skill effects)); then
-    // it drains and carries on with its command, picking the next as one ends.
+    // breeding health (BreedAbove) by a Breed (BreedDue: only the Breed job breeds, Jeremy, Dec 10, since Eat can now
+    // eat past that line too) halves it and a child is born beside it; then it drains and carries on with its command,
+    // picking the next as one ends.
     public void Update(double seconds)
     {
         Time += seconds;
@@ -963,11 +964,15 @@ public sealed class Colony
                 i--;
                 continue;
             }
-            if (c.Health > BreedAbove(c) && KnowsBreed(c))
+            if (c.BreedDue)
             {
-                c.Health /= 2;
-                Spawn(c.At, health: c.Health);
-                Bred++;
+                c.BreedDue = false; // (one child a Breed)
+                if (c.Health > BreedAbove(c))
+                {
+                    c.Health /= 2;
+                    Spawn(c.At, health: c.Health);
+                    Bred++;
+                }
             }
             Earn(BaseWisdomPerMinute * seconds / 60);
             c.Health -= DrainPerSecond * LongevityScale * c.Type.DrainScale * seconds;
