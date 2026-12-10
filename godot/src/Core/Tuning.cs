@@ -444,9 +444,9 @@ public static class Tuning
     // Dance, a pure powering job (Jeremy, Dec 9): it weighs CrawlerDanceBase + CrawlerDancePull × (1 − the garden's
     // fill), 0 once the garden is full (its parts' power over what they hold, fruit left out). A dance is CrawlerDanceSeconds
     // on the core, all the while adding CrawlerDanceGenShare of the core's full power gen a second, split evenly over
-    // every part (the core's 24: 6 a second, a dancer; a part's neighbours take what it can't hold). (Dec 9: constant
+    // every part (the core's 24: 12 a second, a dancer; a part's neighbours take what it can't hold). (Dec 9: constant
     // while it dances, not a second's worth a hop.)
-    public const double CrawlerDanceBase = 5, CrawlerDancePull = 20, CrawlerDanceGenShare = 0.25; // (Jeremy, Dec 9: was 5 + 40 × the core missing, 1/20 of its store a hop into the core)
+    public const double CrawlerDanceBase = 5, CrawlerDancePull = 20, CrawlerDanceGenShare = 0.5; // (Jeremy, Dec 10: half, was a quarter. Dec 9: was 5 + 40 × the core missing, 1/20 of its store a hop into the core)
     public const double CrawlerDanceSeconds = 7;
     // Tend weighs CrawlerTendWeight × (empty fruit slots + buds forming) ÷ the garden's fruit slots, at most
     // CrawlerTendWeight, and 0 with nothing forming. It stands CrawlerTendSeconds at the nearest part forming a fruit

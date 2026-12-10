@@ -179,10 +179,10 @@ public class JobsTests
         Assert.Equal(75, W(CommandKind.Dance, crawler, garden), 4);
     }
 
-    // It walks to the core and dances on it for 7 s, all the while adding a quarter of the core's full power gen a second,
+    // It walks to the core and dances on it for 7 s, all the while adding a share of the core's full power gen a second (half),
     // split evenly over every part (not fruit); one that dies mid-dance gave only for the time it danced.
     [Fact]
-    public void DanceWalksToTheCoreAndSplitsAQuarterOfItsGenOverEveryPart()
+    public void DanceWalksToTheCoreAndSplitsAShareOfItsGenOverEveryPart()
     {
         var (garden, a, b) = Line();
         var core = garden.Core;
@@ -191,7 +191,7 @@ public class JobsTests
         var parts = new[] { core, a, b, grove };
         foreach (var n in parts) n.Power = n.Store * 0.5f;
         var before = parts.Select(n => n.Power).ToArray();
-        double second = Garden.FullProductionPerSecond(core) * 0.25;
+        double second = Garden.FullProductionPerSecond(core) * Tuning.CrawlerDanceGenShare;
         var crawler = Worker(garden, b, CommandKind.Dance);
         Live(garden, 2 / Tuning.CrawlerSpeed + 0.1); // the walk: 2 links
         Assert.Equal(core, crawler.At);
