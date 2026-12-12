@@ -67,6 +67,14 @@ None yet.
   - **B** keeps today's formula and raises only the power, from 0.77 to 1.6. It ramps faster but ends cheapest.
   - **C** doubles for the first six nodes (5, 10, 20, 40, 80, 160). After that it follows the old draft's shape, scaled to join at node 6 (160 × 1.025^(n−6) × (n−5)^0.77), so the whole map lands near the old draft's 11 days at 6 crawlers.
   - All three were drafts. None was built.
+- **A charged Lichen keeps its extra power forever** (bug, Lichen and Power; Jeremy, Dec 12: "lichen that's charged gains power and keeps it forever since the lichen doesn't have any drain or transfer. i think we need to give it a transfer. thoughts?").
+  - **Cause:** a charge lets a part fill to 130% of its store (`Garden.PowerCap`). When the charge ends, other parts send the extra on through their transfer, because past full counts as full in `SendsPerSecond`. A Lichen has a transfer of 0 (`WildFlowers.cs`, its 5d trait "sends no power on"), and with its 4 leaves its upkeep is 0. So up to 45 power sits in it for good.
+  - **Effect:** small. Past the charge, `Output` clamps at full, so the extra makes nothing. It's stuck power, and it nudges the garden's fill (Dance's weight). The seedling is the only other part with no transfer.
+  - **Options:**
+    - **A (recommended): overflow only.** A part over its cap sends just the excess on at a base rate, such as a lab's 15/s, even with no transfer. The Lichen keeps "sends no power on" for its own power, and the rule covers any part with no transfer.
+    - **B: give the Lichen a transfer** (a lab's 15). Simplest, but it starts relaying power along a branch, which its design says it doesn't.
+    - **C: clip the excess when the charge ends.** Simple too, but up to 45 power is lost.
+    - **D: Wattkeepers skip parts that can't send on.** That costs the Lichen the charge's 30% more genes.
 
 ## Parked
 
