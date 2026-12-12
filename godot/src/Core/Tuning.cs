@@ -459,6 +459,9 @@ public static class Tuning
     // parts not charged (needs a ripe Watts somewhere).
     public const double CrawlerPowerPull = 60;
     public const float CrawlerChargeSeconds = 240, CrawlerChargeBonus = 0.3f; // (4 min, +30%: Jeremy, Dec 6; first 30 s, 25%)
+    // A part with no transfer (a Lichen) still sends on what it holds past its cap, as a charge ends, this fast (a lab's
+    // transfer; Jeremy, playtest 3, Dec 12: "overflow only", so a charged Lichen doesn't keep its extra for good).
+    public const float OverflowPerSecond = 15;
     // The other learned jobs (step 7d; Jeremy, Dec 5). Breed is fed by the supply (Jeremy, Dec 5: groves, not Homes,
     // feed crawlers): it weighs CrawlerBreedWeight × (1 − (C + 1) × d × CrawlerBreedMargin ÷ S), at least 0, S the
     // Berries that the growth blobs reaching food-bearers over the last CrawlerSupplyMinutes (an hour) could grow (full

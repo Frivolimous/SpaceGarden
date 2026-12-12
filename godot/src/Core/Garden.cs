@@ -1159,6 +1159,12 @@ public sealed class Garden
             }
             // (A part sending in TransferSplits shares, a Tendril, sends its first share now, the rest below.)
             else if (SendTo(node, node.Power - fed) is { } to) transfers.Add((node, to, Clump(node) / node.Spec.TransferSplits));
+            // A part with no transfer (a Lichen) sends on only what it holds past its cap, as a charge ends
+            // (Jeremy, playtest 3, Dec 12: "overflow only"), at Tuning.OverflowPerSecond. Not a seedling: it only takes
+            // power in.
+            else if (Clump(node) <= 0 && node.Spec.Kind != NodeKind.Seedling
+                && node.Power - fed - PowerCap(node) is var excess && excess > 1e-4f && OverflowTo(node) is { } spill)
+                transfers.Add((node, spill, Math.Min(excess, Tuning.OverflowPerSecond * (float)seconds)));
         }
         MoveClumps(seconds);
         // The parts that send more than once a step send again, picking afresh from the fills as they now stand.
@@ -1222,6 +1228,26 @@ public sealed class Garden
         {
             float otherFill = FlowFill(other), weighed = otherFill / other.Spec.PowerWeight;
             if (!Feeds(node, fill, other, Math.Min(1, otherFill)) || weighed >= bestWeighed) return;
+            best = other;
+            bestWeighed = weighed;
+        }
+    }
+
+    // Where a part with no transfer spills what it holds past its cap: the neighbour (not fruit) with the lowest fill
+    // for its weight that isn't full, as SendTo picks for a full part.
+    PlantNode? OverflowTo(PlantNode node)
+    {
+        PlantNode? best = null;
+        float bestWeighed = float.MaxValue;
+        if (node.Parent != null) Consider(node.Parent);
+        foreach (var branch in node.Branches) Consider(branch);
+        return best;
+
+        void Consider(PlantNode other)
+        {
+            if (other.Spec.IsFruit) return;
+            float otherFill = FlowFill(other), weighed = otherFill / other.Spec.PowerWeight;
+            if (!Feeds(node, 1, other, Math.Min(1, otherFill)) || weighed >= bestWeighed) return;
             best = other;
             bestWeighed = weighed;
         }

@@ -16,6 +16,26 @@ public class WildTests
         return (garden, stem);
     }
 
+    // A Lichen sends no power on, but what it holds past its cap (a Wattkeeper's charge ended) spills to a neighbour
+    // at Tuning.OverflowPerSecond (Jeremy, playtest 3: "overflow only"); its own store it keeps.
+    [Fact]
+    public void ALichenSpillsOnlyWhatItHoldsPastItsCap()
+    {
+        var (garden, stem) = Make(wildLimit: 1);
+        var lichen = Add(garden, stem, NodeKind.Lichen);
+        while (garden.GrowFruit(lichen) != null) { } // its 4 leaves: no upkeep
+        foreach (var leaf in lichen.Fruits) leaf.Power = leaf.Store;
+        lichen.Power = lichen.Store * 1.3f; // charged, and the charge now over
+        stem.Power = stem.Store / 2;
+        garden.Core.Power = garden.Core.Store / 2;
+        garden.Grow(1);
+        Assert.InRange(lichen.Power, lichen.Store, lichen.Store * 1.3f - Tuning.OverflowPerSecond * 0.5f); // spilling
+        garden.Grow(10);
+        Assert.Equal(lichen.Store, lichen.Power, 0.01f); // the excess gone, its own power kept
+        garden.Grow(10);
+        Assert.Equal(lichen.Store, lichen.Power, 0.01f); // and nothing more sent on
+    }
+
     // The share of rolls on this stem that grow wild.
     static double WildShare(Garden garden, PlantNode stem, bool passive, int rolls = 20_000) =>
         Enumerable.Range(0, rolls).Count(_ => NodeSpecs.All[garden.RollBud(stem, NodeKind.Stem, passive)].IsWild) / (double)rolls;

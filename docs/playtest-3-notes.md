@@ -38,9 +38,18 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
 
 - **The Home card's "Crawlers here" and "Berries (ripe)" rows removed** (request; Jeremy: "homes don't need the 'crawlers here' or 'berries ripe' lines"). They came from 7c (`Card.cs`). A Home, Shrine or Wild Home's card now shows only the rows any part has. View only, so there's no test. It builds but hasn't been checked on screen.
 - **A Wattkeeper's charge shows on the part's card** (request; Jeremy: "parts boosted by a wattkeeper need a watt icon and timer, like the buffer flower"). While a part is charged (`PlantNode.Charge`, 4 minutes, `Card.cs`), its card's heading now has a small Watts and the time left, beside the buff's glow mark and seconds. The time reads "4m" down to a minute, then in seconds (`Card.Eta`, the game's countdown format). The buff shows its time in seconds only. View only, so there's no test. It builds but hasn't been checked on screen.
+- **A charged Lichen kept its extra power forever** (bug, Lichen and Power; Jeremy, Dec 12: "lichen that's charged gains power and keeps it forever since the lichen doesn't have any drain or transfer. i think we need to give it a transfer. thoughts?", then "Overflow only").
+  - **Cause:** a charge lets a part fill to 130% of its store (`Garden.PowerCap`). When the charge ends, other parts send the extra on through their transfer. A Lichen has no transfer (its 5d trait "sends no power on"), and with its 4 leaves no upkeep, so up to 45 power sat in it for good.
+  - **Fix:** a part with no transfer now sends on only what it holds past its cap, at `Tuning.OverflowPerSecond` (15, a lab's transfer), to the least full neighbour that isn't full (`Garden.OverflowTo`, in the economy step's transfers). Its own store it keeps, so the Lichen still never relays power along a branch. Seedlings are left out: a seedling only takes power in. Turned down: a full transfer for the Lichen, clipping the excess, and Wattkeepers skipping it.
+  - **Test:** `WildTests.ALichenSpillsOnlyWhatItHoldsPastItsCap`. `DESIGN.md`'s Lichen row is updated.
+  - **A third food-gate test now fails:** `AStableGardenFeedsItsCrawlersThroughThreeDaysAway`. See For the tuning pass.
+
 ## For the tuning pass
 
-None yet.
+- **`FoodGateTests.AStableGardenFeedsItsCrawlersThroughThreeDaysAway` sits on its edge** (found with the Lichen overflow fix). In the stable garden (seed 1, three Homes in the far labs' places, 72 h caught up), the crawlers ate **39.7 Berries a crawler-hour** before the fix, right on the demand of 39.6 (`Demand()`: the drain × 3,600 ÷ a full Berry's 65 health points). The bound is 0.9–1.2 × demand, 35.6–47.5.
+  - With the fix they ate **47.8**. The fix moves only a few power in that garden: about a dozen spills of 0–9 power each, from Lichens that incoming clumps had pushed just past full. With seedlings spilling too, as first built, it was **52.6**.
+  - Spills that small can't raise eating directly. They send the garden's dice down another 72-hour path, and in this one the far Homes ripen their Berries less full, so a crawler eats more of them for the same health.
+  - It reads as the same fragility already flagged: Homes at upkeep 10 in the worst spots ("the Home and grove requirements" conflict, `DESIGN.md`, Built in 7g). It's left failing beside the two known cases for the tuning pass, not tuned here.
 
 ## Design questions
 
@@ -67,14 +76,6 @@ None yet.
   - **B** keeps today's formula and raises only the power, from 0.77 to 1.6. It ramps faster but ends cheapest.
   - **C** doubles for the first six nodes (5, 10, 20, 40, 80, 160). After that it follows the old draft's shape, scaled to join at node 6 (160 × 1.025^(n−6) × (n−5)^0.77), so the whole map lands near the old draft's 11 days at 6 crawlers.
   - All three were drafts. None was built.
-- **A charged Lichen keeps its extra power forever** (bug, Lichen and Power; Jeremy, Dec 12: "lichen that's charged gains power and keeps it forever since the lichen doesn't have any drain or transfer. i think we need to give it a transfer. thoughts?").
-  - **Cause:** a charge lets a part fill to 130% of its store (`Garden.PowerCap`). When the charge ends, other parts send the extra on through their transfer, because past full counts as full in `SendsPerSecond`. A Lichen has a transfer of 0 (`WildFlowers.cs`, its 5d trait "sends no power on"), and with its 4 leaves its upkeep is 0. So up to 45 power sits in it for good.
-  - **Effect:** small. Past the charge, `Output` clamps at full, so the extra makes nothing. It's stuck power, and it nudges the garden's fill (Dance's weight). The seedling is the only other part with no transfer.
-  - **Options:**
-    - **A (recommended): overflow only.** A part over its cap sends just the excess on at a base rate, such as a lab's 15/s, even with no transfer. The Lichen keeps "sends no power on" for its own power, and the rule covers any part with no transfer.
-    - **B: give the Lichen a transfer** (a lab's 15). Simplest, but it starts relaying power along a branch, which its design says it doesn't.
-    - **C: clip the excess when the charge ends.** Simple too, but up to 45 power is lost.
-    - **D: Wattkeepers skip parts that can't send on.** That costs the Lichen the charge's 30% more genes.
 
 ## Parked
 
