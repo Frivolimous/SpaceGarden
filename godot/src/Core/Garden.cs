@@ -2192,18 +2192,27 @@ public sealed class Garden
     // The genes the next point takes (see Tuning.HubPointCost).
     public double NextPointCost => Tuning.HubPointCost(HubPointsEarned);
 
-    // Gene blobs the Hub caught: into its pool, and a point for each NextPointCost the pool holds.
+    // Gene blobs the Hub caught: into its pool, and a point for each NextPointCost the pool holds, up to
+    // Tuning.HubPointCap points to spend (Jeremy, playtest 3, Dec 12). At the cap the pool stops filling at once ("stop
+    // at once"), keeping what it held, until a point is spent. Points over the cap (a reset's refund) are kept.
     internal void CatchAtHub(double genes)
     {
         HubGenes += genes;
-        HubPool += genes;
-        while (HubPool >= NextPointCost)
+        if (HubPoints < Tuning.HubPointCap)
         {
-            HubPool -= NextPointCost;
-            HubPoints++;
-            HubPointsEarned++;
+            HubPool += genes;
+            while (HubPool >= NextPointCost && HubPoints < Tuning.HubPointCap)
+            {
+                HubPool -= NextPointCost;
+                HubPoints++;
+                HubPointsEarned++;
+            }
         }
+        HubFullAt = HubPoints >= Tuning.HubPointCap ? HubFullAt ?? Tracking.Age : null;
     }
+
+    // When the Hub's points last reached their cap and stayed there (garden age; null while under it). For the away note.
+    public double? HubFullAt;
 
     // Whether a kind's next level can be bought now: a Hub planted, the kind found in the garden, below the top level,
     // and the points to cover it.
@@ -2286,13 +2295,23 @@ public sealed class Garden
 
     // ==== GENES AND UPGRADES ==== \\
 
-    // Genes reach the core, to be spent.
+    // Genes reach the core, to be spent: the balance up to its cap (GeneCap; a balance already over it is kept, but
+    // grows no more). Genes, the lifetime total, and the history count every gene that arrives.
     public void Deliver(double genes)
     {
         Genes += genes;
-        GeneBalance += genes;
+        double cap = GeneCap;
+        if (GeneBalance < cap) GeneBalance = Math.Min(cap, GeneBalance + genes);
+        GenesFullAt = GeneBalance >= cap ? GenesFullAt ?? Tracking.Age : null;
         Tracking.History.AddGenes(genes);
     }
+
+    // The most genes the balance holds (Jeremy, playtest 3, Dec 12): the next upgrade of all three tracks together
+    // (a finished track adds nothing).
+    public double GeneCap => Enum.GetValues<Track>().Sum(t => Next(t)?.Cost ?? 0);
+
+    // When the balance last reached its cap and stayed there (garden age; null while under it). For the away note.
+    public double? GenesFullAt;
 
     // A track's next upgrade and its cost (null: every one bought).
     public Upgrade? Next(Track track)

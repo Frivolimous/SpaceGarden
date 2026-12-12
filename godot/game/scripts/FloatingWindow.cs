@@ -16,6 +16,13 @@ public partial class FloatingWindow : PanelContainer
     // Its page, under the header; and the note beside its title.
     protected VBoxContainer Column = null!;
     protected Label Note = null!;
+
+    // A balance at its cap (Jeremy, playtest 3, Dec 12): the header's note in what waits's alert colour (genes,
+    // Hub points, wisdom), else its usual dim.
+    protected void NoteFull(Color? full) => Note.LabelSettings.FontColor = full ?? Dim;
+
+    // "1,600 / 4,500": a balance and its cap.
+    protected static string OfCap(double value, double cap) => $"{UiStyle.Num(Math.Floor(value))} / {UiStyle.Num(Math.Floor(cap))}";
     HBoxContainer Bar = null!;
     readonly string title, closeTip;
     Tween? fade;

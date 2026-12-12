@@ -290,7 +290,9 @@ public partial class ResearchPanel : FloatingWindow
         refreshTimer = RefreshSeconds;
         // Genes a real second, reaching the core now (the garden card's rate: GardenStats.GenesPerHour).
         double perSecond = GardenStats.Of(garden).GenesPerHour / 3600 * growthSpeed;
-        Note.Text = $"{UiStyle.Num(Math.Floor(garden.GeneBalance))} genes";
+        double cap = garden.GeneCap;
+        Note.Text = $"{OfCap(garden.GeneBalance, cap)} genes";
+        NoteFull(garden.GeneBalance >= cap ? UiStyle.Gene : null);
         rate.Text = $"(+{PerSecond(perSecond)}/s)";
         foreach (var (track, card) in cards)
         {

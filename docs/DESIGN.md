@@ -399,6 +399,13 @@ Pacing run, Nov 4 (best player): with Seedling 3 at 29,000 and Wildflower 4 at 4
 
 All three tracks share one gene income, and the stem and generator tracks will probably need trimming in playtesting.
 
+**Caps on what is held to spend** (Jeremy, playtest 3, Dec 12). Each balance stops growing at a cap:
+- **Genes:** the next upgrade of all three tracks added together (`Garden.GeneCap`; a finished track adds nothing).
+- **Hub points:** 3 (`Tuning.HubPointCap`). At the cap the Hub's pool stops filling at once, and starts again when a point is spent.
+- **Wisdom:** the next three skill nodes' costs added together (`Colony.WisdomCap`; 0 once the map is complete).
+
+A balance already over its cap (an older save, or a Hub reset's refund) is kept until spent; it just grows no more. The lifetime totals (`Genes`, `HubGenes`, `WisdomEarned`) and the history still count everything that arrived. The caps apply while away too, and the away note says when one filled: "Genes reached their limit after 2h 10m." (likewise "Hub points reached their limit", "Wisdom reached its limit"), only if it wasn't full as the player left. They show as "x / max" in the headers of the Expansions panel ("1,600 / 4,500 genes"), the Hub panel ("2 / 3 points"), the skill map and the Crawlers window ("Wisdom: 30 / 70"). A full one is drawn in its alert ring's colour (genes `Gene`, the Hub's ink, the Home's ink).
+
 **Shaping tools come from garden size**, counted as the highest number of main nodes (not fruit) ever reached, so pruning never takes a tool away. The save keeps that peak. (5a: it counts the core too, so a new garden is size 1 and its first stem makes 2; `Tracking.MostMainNodes`, exported as `most_main_nodes`.)
 
 | Main nodes reached | Tool |

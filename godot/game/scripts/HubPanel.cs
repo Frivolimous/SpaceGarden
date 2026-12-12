@@ -241,7 +241,8 @@ public partial class HubPanel : FloatingWindow
         Place(pointer, screen, GetCombinedMinimumSize());
         if (!IsOpen || !Visible || (refreshTimer -= delta) > 0) return;
         refreshTimer = RefreshSeconds;
-        Note.Text = garden.HubPoints == 1 ? "1 point" : $"{UiStyle.Num(garden.HubPoints)} points";
+        Note.Text = $"{OfCap(garden.HubPoints, Tuning.HubPointCap)} points";
+        NoteFull(garden.HubPoints >= Tuning.HubPointCap ? UiStyle.KindInk(NodeKind.Hub) : null);
         footer.Visible = garden.HubLevelsBought > 0;
         poolBar.Progress = (float)Math.Clamp(garden.HubPool / garden.NextPointCost, 0, 1);
         // One line: "8,112 / 20,000 genes to the next point · 0.2/s · 37m" (the rate genes find the Hub now, and when

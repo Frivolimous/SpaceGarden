@@ -130,7 +130,7 @@ public class ResearchTests
     {
         var garden = NewGarden();
         BuyAll(garden, Track.Generators);
-        garden.Deliver(1e6);
+        garden.GeneBalance = 1e6; // (held, past the gene cap: set, not delivered)
         Assert.Null(garden.Next(Track.Generators));
         Assert.False(garden.Buy(Track.Generators));
         Assert.Equal(1e6, garden.GeneBalance);
@@ -156,7 +156,7 @@ public class ResearchTests
         garden.PassiveGrowth = false;
         Assert.NotNull(garden.GrowBranch(garden.Core, NodeKind.Stem));
         Assert.False(garden.CanSproutFrom(garden.Core, NodeKind.Stem));
-        garden.Deliver(5_500);
+        garden.GeneBalance = 5_500; // (past the gene cap: set, not delivered)
         Assert.True(garden.Buy(Track.Core)); // a wild flower slot
         Assert.True(garden.Buy(Track.Core)); // the core link
         Assert.True(garden.CanSproutFrom(garden.Core, NodeKind.Stem));
@@ -201,7 +201,7 @@ public class ResearchTests
     public void WhatWasBoughtSurvivesTheSave()
     {
         var garden = NewGarden();
-        garden.Deliver(10_000);
+        garden.GeneBalance = 10_000; // (past the gene cap: set, not delivered)
         for (int i = 0; i < 3; i++) garden.Buy(Track.Stems);
         garden.Buy(Track.Generators);
         garden.Buy(Track.Core);

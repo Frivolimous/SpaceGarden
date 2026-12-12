@@ -57,7 +57,8 @@ public partial class CrawlersWindow : FloatingWindow
         // (Wisdom since 7d: the balance and its rate now, as DESIGN.md's Display has it.)
         var colony = garden.Colony;
         Note.Text = (count == 1 ? "1 live" : $"{count} live")
-            + $"  ·  Wisdom: {Math.Floor(colony.Wisdom):0} (+{colony.WisdomPerMinute:0.#}/min)";
+            + $"  ·  Wisdom: {OfCap(colony.Wisdom, colony.WisdomCap)} (+{colony.WisdomPerMinute:0.#}/min)";
+        NoteFull(colony.Wisdom >= colony.WisdomCap ? UiStyle.KindInk(NodeKind.Home) : null);
         list.Update(garden, delta);
     }
 }

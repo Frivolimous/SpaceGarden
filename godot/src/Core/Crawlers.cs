@@ -979,11 +979,22 @@ public sealed class Colony
 
     static bool Pondering(Crawler c) => c.Command == CommandKind.Ponder;
 
+    // Wisdom earned: the balance up to its cap (WisdomCap; a balance already over it is kept, but grows no more).
+    // WisdomEarned, the lifetime total, counts all of it.
     void Earn(double wisdom)
     {
-        Wisdom += wisdom;
         WisdomEarned += wisdom;
+        double cap = WisdomCap;
+        if (Wisdom < cap) Wisdom = Math.Min(cap, Wisdom + wisdom);
+        WisdomFullAt = Wisdom >= cap ? WisdomFullAt ?? garden.Tracking.Age : null;
     }
+
+    // The most wisdom the balance holds (Jeremy, playtest 3, Dec 12): the next three nodes' costs together (fewer
+    // near the end of the map; 0 once it's complete).
+    public double WisdomCap => Skills.NextCosts(3);
+
+    // When the balance last reached its cap and stayed there (garden age; null while under it). For the away note.
+    public double? WisdomFullAt;
 
     internal Garden Garden => garden;
 

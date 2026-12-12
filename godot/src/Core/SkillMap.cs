@@ -133,6 +133,20 @@ public sealed class SkillState
     // What the next node costs, whichever it is.
     public double NextCost => SkillMap.Cost(Bought + 1);
 
+    // The next count purchases' costs together, as far as the map goes (the wisdom cap; kept for the purchases made, as
+    // it's asked every economy step for every crawler).
+    public double NextCosts(int count)
+    {
+        if (nextCosts.Bought != Bought || nextCosts.Count != count)
+        {
+            int left = SkillMap.Nodes.Count(n => n.Id != Skill.Crawlers) - Bought;
+            double sum = Enumerable.Range(Bought + 1, Math.Clamp(count, 0, Math.Max(0, left))).Sum(n => SkillMap.Cost(n));
+            nextCosts = (Bought, count, sum);
+        }
+        return nextCosts.Sum;
+    }
+    (int Bought, int Count, double Sum) nextCosts = (-1, 0, 0);
+
     // The wisdom spent so far: every purchase's cost.
     public double Spent => Enumerable.Range(1, Bought).Sum(n => SkillMap.Cost(n));
 

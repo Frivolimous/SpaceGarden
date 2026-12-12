@@ -399,19 +399,21 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
     public bool Any => Lines.Count > 0;
 
     public sealed record Mark(double Age, int JournalCount, Dictionary<NodeKind, int> Grown, double Genes, float Power,
-        Dictionary<NodeKind, int> Ended, int HubPoints = 0, ColonyMark? Colony = null);
+        Dictionary<NodeKind, int> Ended, int HubPoints = 0, ColonyMark? Colony = null, bool GenesFull = false,
+        bool HubFull = false);
 
     // The crawlers as the player left (step 7f): born and died so far (by cause), the genes they had carried, the wisdom
     // earned, and whether a skill was affordable then.
     public sealed record ColonyMark(int Born, Dictionary<DeathCause, int> Deaths, double GenesCarried, double WisdomEarned,
-        bool SkillAffordable);
+        bool SkillAffordable, bool WisdomFull = false);
 
     public static Mark MarkNow(Garden garden) =>
         new(garden.Tracking.Age, garden.Tracking.Journal.Count, new(garden.Tracking.Grown), garden.Genes,
             garden.Nodes.Where(n => n.HoldsGardenPower).Sum(n => n.Power), new(garden.Tracking.EndedCount),
             garden.HubPointsEarned,
             new(garden.Colony.Born, new(garden.Colony.Deaths), garden.Colony.GenesCarried, garden.Colony.WisdomEarned,
-                garden.Colony.SkillAffordable));
+                garden.Colony.SkillAffordable, garden.Colony.Wisdom >= garden.Colony.WisdomCap),
+            garden.GeneBalance >= garden.GeneCap, garden.HubPoints >= Tuning.HubPointCap);
 
     public static AwayNote Since(Garden garden, Mark mark)
     {
@@ -464,10 +466,15 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
 
         double genes = garden.Genes - mark.Genes;
         if (genes >= 1) lines.Add($"{genes:#,0} genes reached the core.");
+        // A cap that filled while away (Jeremy, playtest 3, Dec 12): "Genes reached their limit after 2h 10m."
+        if (Filled(garden.GenesFullAt, mark.GenesFull, mark.Age) is { } genesAfter)
+            lines.Add($"Genes reached their limit after {genesAfter}.");
         // Hub points earned: "The Hub earned 3 points (5 to spend)."
         int points = garden.HubPointsEarned - mark.HubPoints;
         if (points > 0) lines.Add($"The Hub earned {(points == 1 ? "a point" : $"{points} points")} ({garden.HubPoints} to spend).");
-        if (mark.Colony is { } was) CrawlerLines(garden.Colony, was, lines);
+        if (Filled(garden.HubFullAt, mark.HubFull, mark.Age) is { } hubAfter)
+            lines.Add($"Hub points reached their limit after {hubAfter}.");
+        if (mark.Colony is { } was) CrawlerLines(garden.Colony, was, mark.Age, lines);
 
         // (Blooms, discoveries and endings have their own lines above.)
         var moments = tracking.Journal.Skip(mark.JournalCount)
@@ -491,7 +498,7 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
 
     // The crawlers' lines (step 7f; DESIGN.md, Crawlers > Display): births, deaths by cause, the genes they carried, the
     // wisdom they gained, and a skill newly affordable.
-    static void CrawlerLines(Colony colony, ColonyMark was, List<string> lines)
+    static void CrawlerLines(Colony colony, ColonyMark was, double leftAt, List<string> lines)
     {
         int born = colony.Born - was.Born;
         if (born > 0) lines.Add(born == 1 ? "A crawler was born." : $"{born} crawlers were born.");
@@ -506,9 +513,15 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
         if (genes >= 1) lines.Add($"The crawlers carried {genes:#,0} genes to the core.");
         double wisdom = colony.WisdomEarned - was.WisdomEarned;
         if (wisdom >= 1) lines.Add($"The crawlers gained {wisdom:#,0} wisdom.");
+        if (Filled(colony.WisdomFullAt, was.WisdomFull, leftAt) is { } wisdomAfter)
+            lines.Add($"Wisdom reached its limit after {wisdomAfter}.");
         if (colony.SkillAffordable && !was.SkillAffordable)
             lines.Add("A new skill can be learned: open the skill map from a Home.");
     }
+
+    // How long after the player left a cap filled, if it filled while away (full now, not full then).
+    static string? Filled(double? fullAt, bool wasFull, double leftAt) =>
+        !wasFull && fullAt is { } at && at >= leftAt - 1e-6 ? Tracking.AgeText(at - leftAt) : null;
 
     static string Name(NodeKind kind) => NodeSpecs.All[kind].Name;
 

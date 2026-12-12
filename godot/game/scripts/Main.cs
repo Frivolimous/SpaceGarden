@@ -139,7 +139,13 @@ public partial class Main : Node2D
                 if (node.Parent != null) node.Power = 0;
             Garden.SettleLooks();
         }
-        if (args.TryGetValue("genes", out var genes)) Garden.Deliver(Math.Max(0, double.Parse(genes) - Garden.GeneBalance));
+        if (args.TryGetValue("genes", out var genes))
+        {
+            // (Counted as reaching the core, then set exactly: a dev aid may hold more than the cap.)
+            double want = double.Parse(genes);
+            Garden.Deliver(Math.Max(0, want - Garden.GeneBalance));
+            Garden.GeneBalance = Math.Max(Garden.GeneBalance, want);
+        }
         if (args.TryGetValue("wildlimit", out var limit))
             Garden.Capacity = Garden.Capacity with { WildFlowers = Math.Max(0, int.Parse(limit)) };
         // Dev aid: the Evolution kinds unlocked, as their evolutions would (5c), all three or those named.

@@ -132,7 +132,9 @@ public partial class SkillMapPanel : FloatingWindow
             graph.QueueRedraw();
         }
         double rate = garden?.Colony.WisdomPerMinute ?? 0;
-        Note.Text = $"Wisdom: {UiStyle.Num(Math.Floor(Wisdom))} (+{(rate % 1 == 0 ? UiStyle.Num(rate) : UiStyle.Rate(rate))}/min)";
+        double cap = garden?.Colony.WisdomCap ?? 0;
+        Note.Text = $"Wisdom: {OfCap(Wisdom, cap)} (+{(rate % 1 == 0 ? UiStyle.Num(rate) : UiStyle.Rate(rate))}/min)";
+        NoteFull(garden != null && Wisdom >= cap ? UiStyle.KindInk(NodeKind.Home) : null);
         var id = shown = graph.Hovered ?? graph.Selected;
         double cost = State.NextCost;
         if (id is not { } at)

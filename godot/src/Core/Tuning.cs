@@ -270,6 +270,9 @@ public static class Tuning
     // (HubPointPower: the point's number, from 1, to this power, multiplies it too: 0 leaves it out. HubPointRound:
     // each cost rounded to the nearest so many genes, never below one.)
     public static double HubPointPower = 0.77, HubPointRound = 1_000;
+    // The most Hub points held to spend (Jeremy, playtest 3, Dec 12). Not const: tests may lift it.
+    public static int HubPointCap = 3;
+
     public static double HubPointCost(int earned)
     {
         double cost = HubFirstPoint * Math.Pow(HubPointGrowth, earned) * Math.Pow(earned + 1, HubPointPower) + HubPointStep * earned;
