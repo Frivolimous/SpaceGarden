@@ -110,8 +110,8 @@ public class SkillMapTests
         Assert.Equal(799.57, total, 0.01);
         Assert.Equal(47, SkillMap.Cost(41, 1), 0.5);
         Assert.Equal(1, SkillMap.Cost(1, 1), 1e-9);
-        Assert.Equal(120, Tuning.SkillBaseCost); // the draft: 2 crawler-hours
-        Assert.Equal(120, SkillMap.Cost(1), 1e-9);
+        Assert.Equal(5, Tuning.SkillBaseCost); // Jeremy, playtest 3: the first node costs 5
+        Assert.Equal(5, SkillMap.Cost(1), 1e-9);
     }
 
     [Fact]
@@ -144,11 +144,12 @@ public class SkillMapTests
     {
         var state = new SkillState();
         Assert.True(state.CanReach(Skill.Breed));
-        Assert.False(state.CanBuy(Skill.Breed, 119));
-        Assert.False(state.AnyAffordable(119));
-        Assert.Null(state.Buy(Skill.Breed, 119));
-        Assert.True(state.AnyAffordable(120));
-        Assert.Equal(0, state.Buy(Skill.Breed, 120)!.Value, 1e-9);
+        double first = SkillMap.Cost(1), short_ = first - 0.5;
+        Assert.False(state.CanBuy(Skill.Breed, short_));
+        Assert.False(state.AnyAffordable(short_));
+        Assert.Null(state.Buy(Skill.Breed, short_));
+        Assert.True(state.AnyAffordable(first));
+        Assert.Equal(0, state.Buy(Skill.Breed, first)!.Value, 1e-9);
     }
 
     // Buying the whole map in any order that the rule allows spends the same; then nothing is left to buy.
@@ -185,20 +186,21 @@ public class SkillMapTests
     [Fact]
     public void TheGardenBuysANodeWithTheColonysWisdom()
     {
-        var garden = WithWisdom(200);
+        double w = SkillMap.Cost(1) + SkillMap.Cost(2) / 2; // the first node, and half the second
+        var garden = WithWisdom(w);
         var colony = garden.Colony;
         Assert.True(colony.Owns(Skill.Crawlers));
         Assert.False(colony.Owns(Skill.Research));
         Assert.False(garden.BuySkill(Skill.Ponder)); // not next to one owned
         Assert.True(garden.BuySkill(Skill.Research));
         Assert.True(colony.Owns(Skill.Research));
-        Assert.Equal(200 - SkillMap.Cost(1), colony.Wisdom, 1e-9);
-        Assert.Equal(200, colony.WisdomEarned); // earned is a lifetime total: spending leaves it
+        Assert.Equal(w - SkillMap.Cost(1), colony.Wisdom, 1e-9);
+        Assert.Equal(w, colony.WisdomEarned); // earned is a lifetime total: spending leaves it
         var line = garden.Tracking.Journal.Last();
         Assert.Equal(JournalKind.Learned, line.Kind);
         Assert.Equal("Skill learned: Research", line.Text);
         int lines = garden.Tracking.Journal.Count;
-        Assert.False(garden.BuySkill(Skill.Ponder)); // 80 left: short of the second node's cost
+        Assert.False(garden.BuySkill(Skill.Ponder)); // half the second node's cost left
         Assert.False(colony.Owns(Skill.Ponder));
         Assert.Equal(lines, garden.Tracking.Journal.Count);
     }
@@ -207,9 +209,9 @@ public class SkillMapTests
     [Fact]
     public void TheAlertWaitsOnEnoughWisdom()
     {
-        var garden = WithWisdom(119);
+        var garden = WithWisdom(SkillMap.Cost(1) - 0.5);
         Assert.False(garden.Colony.SkillAffordable);
-        garden.Colony.Wisdom = 120;
+        garden.Colony.Wisdom = SkillMap.Cost(1);
         Assert.True(garden.Colony.SkillAffordable);
         Assert.True(garden.BuySkill(Skill.Breed));
         Assert.False(garden.Colony.SkillAffordable); // the next costs more

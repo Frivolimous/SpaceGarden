@@ -484,10 +484,11 @@ public static class Tuning
     public const double CrawlerPonderWeight = 10, CrawlerPonderSeconds = 10;
     public const double CrawlerWisdomPerMinute = 1, CrawlerPonderWisdomPerMinute = 0.5;
 
-    // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; see SkillMap.Cost). A draft: the base
-    // cost c in wisdom, 2 crawler-hours (a living crawler earns 1 wisdom a minute), to be tuned in the sim. The nth
-    // purchase costs c × SkillGrowth^(n−1) × n^SkillPower.
-    public static double SkillBaseCost = 120;
+    // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; see SkillMap.Cost). The base cost c in
+    // wisdom, the first node's price: 5 (Jeremy, playtest 3, Dec 12: "base wisdom cost is way too high. First node
+    // should cost 5"; was the draft 120, 2 crawler-hours). The nth purchase costs c × SkillGrowth^(n−1) × n^SkillPower;
+    // a faster ramp over the first few is his next step, not chosen yet.
+    public static double SkillBaseCost = 5;
     public const double SkillGrowth = 1.025, SkillPower = 0.77;
 
     // What the skill map's nodes give (Jeremy, Dec 10; DESIGN.md, Built in 7d (the skill effects)). A chain's levels
