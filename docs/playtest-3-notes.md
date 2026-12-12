@@ -19,7 +19,7 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
   - **Not done:** a part already selected when the view is turned on stays selected, with its toolbar.
   - The `DESIGN.md` line (Built in 7c, Cards) is updated. It builds but hasn't been checked on screen.
 
-- **The first skill node costs 5 wisdom** (balance, a number Jeremy named: "base wisdom cost is way too high. First node should cost 5 wisdom and ramp up faster for the first few"). Only `Tuning.SkillBaseCost` changed, from 120 to 5. The curve's shape is the same: the nth node costs c × 1.025^(n−1) × n^0.77 (`SkillMap.Cost`). That makes every node 24 times cheaper: node 10 is 37 and node 41 is 234. The whole map costs about 4,000, under a day at 3 crawlers, so it stays a stopgap until the ramp below is chosen. `SkillMapTests` now reads the first node's cost instead of a fixed 120.
+- **The skill map ramps from 5 wisdom** (balance; Jeremy: "base wisdom cost is way too high. First node should cost 5 wisdom and ramp up faster for the first few"). **Done on master by the main session** (Dec 12, uncommitted when this was written), not on this branch. The first node costs 5 and each one after costs twice the one before (5, 10, 20, 40, 80, 160, 320, 640) until the 9th purchase meets the old curve (c × 1.025^(n−1) × n^0.77, c 120). See `Tuning.SkillFirstCost` and `SkillEarlyGrowth`. This branch first set `SkillBaseCost` to 5 (`30dd7b2`) and reverted it so it doesn't clash with master.
 
 ## For the tuning pass
 
@@ -27,29 +27,7 @@ None yet.
 
 ## Design questions
 
-- **The skill map's ramp after a first node of 5** (asked Dec 12). Jeremy wants it to "ramp up faster for the first few" but didn't name a curve. Income: +1 wisdom a minute for each living crawler, ×1.2 with Wisdom+. Ponder and the Shrine add more, not counted here. In the tables below, minutes are the time to save for that node at 3 crawlers without Wisdom+. At 1 crawler, multiply by 3; with Wisdom+, divide by 1.2.
-
-  | Node | Now (c 5) | A: 5 × n² | B: 5 × 1.025^(n−1) × n^1.6 | C: doubles to node 6, then the old tail |
-  | --- | --- | --- | --- | --- |
-  | 1 | 5 (2 min) | 5 (2 min) | 5 (2 min) | 5 (2 min) |
-  | 2 | 9 (3) | 20 (7) | 16 (5) | 10 (3) |
-  | 3 | 12 (4) | 45 (15) | 30 (10) | 20 (7) |
-  | 4 | 16 (5) | 80 (27) | 49 (16) | 40 (13) |
-  | 5 | 19 (6) | 125 (42) | 72 (24) | 80 (27) |
-  | 6 | 22 (7) | 180 (60) | 99 (33) | 160 (53) |
-  | 7 | 26 (9) | 245 (82) | 130 (43) | 280 (93) |
-  | 8 | 29 (10) | 320 (107) | 166 (55) | 392 (131) |
-  | 9 | 33 (11) | 405 (135) | 205 (68) | 501 (167) |
-  | 10 | 37 (12) | 500 (167) | 249 (83) | 610 (203) |
-  | 20 | 80 (27) | 2,000 (11 h) | 965 (5.4 h) | 1,819 (10 h) |
-  | 30 | 140 (47) | 4,500 (25 h) | 2,362 (13 h) | 3,451 (19 h) |
-  | 41 | 234 (78) | 8,405 (47 h) | 5,110 (28 h) | 5,995 (33 h) |
-  | **Whole map** | 4,000: 0.9 days at 3 crawlers | 119,000: 28 days at 3, 14 at 6 | 65,000: 15 days at 3, 7.5 at 6 | 94,000: 22 days at 3, 11 at 6 |
-
-  - **A** climbs fastest early, and its whole map costs more than the old draft did (96,000 at c 120).
-  - **B** keeps today's formula and raises only the power, from 0.77 to 1.6. It ramps faster but ends cheapest.
-  - **C** doubles for the first six nodes (5, 10, 20, 40, 80, 160). After that it follows the old draft's shape, scaled to join at node 6 (160 × 1.025^(n−6) × (n−5)^0.77), so the whole map lands near the old draft's 11 days at 6 crawlers.
-  - All three are drafts for the tuning pass. Nothing is built until Jeremy picks one.
+- **The skill map's ramp** (Dec 12): settled by Jeremy and done on master (see Fixed). The three curves first offered here (n², a steeper power, doubling to node 6) are dropped.
 
 ## Parked
 
