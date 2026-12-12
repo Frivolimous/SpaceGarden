@@ -293,4 +293,17 @@ public class StatsTests
             """{"Id":3,"Kind":"Stem","ParentId":0,"X":1,"Y":2,"Pinned":true,"Power":50}""", options)!;
         Assert.Equal((3, NodeKind.Stem, 50f), (node.Id, node.Kind, node.Power));
     }
+
+    // A charged part shows its usual max, its power past it (Jeremy, playtest 3: 230 / 200, not 230 / 260).
+    [Fact]
+    public void AChargedPartShowsItsUsualMax()
+    {
+        var garden = Garden.New(Layout.Radial, 1);
+        var stem = garden.GrowBranch(garden.Core, NodeKind.Stem)!;
+        stem.Charge = Tuning.CrawlerChargeSeconds;
+        stem.ChargeBonus = Tuning.CrawlerChargeBonus;
+        stem.Power = stem.Store * 1.15f;
+        Assert.True(Garden.PowerCap(stem) > stem.Store);
+        Assert.Equal((stem.Store * 1.15f, stem.Store), (NodeStats.Of(stem).Power, NodeStats.Of(stem).Store));
+    }
 }

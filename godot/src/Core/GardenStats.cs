@@ -195,7 +195,8 @@ public sealed record GardenStats(
 // MaxLinks (the core's is Capacity.CoreLinks). Forming is the fruit or bud forming in it, if any, and how far along
 // it is, 0-1. A full core or generator makes nothing, so its card shows Makes at its full rate instead. A seedling's
 // Evolution is the one chosen, if any (its Store is then the evolution's target). Store is the most it can hold now
-// (Garden.PowerCap: an Ember's falls as it dims; Jeremy, Nov 3).
+// (Garden.PowerCap: an Ember's falls as it dims; Jeremy, Nov 3), not counting a Wattkeeper's charge: a charged part shows
+// its power over its usual max, as 230 / 200 (Jeremy, playtest 3, Dec 12).
 public sealed record NodeStats(
     float Power, float Store, float Makes, float Sends, float Upkeep, float GrowthBlobsPerHour, float GenesPerHour,
     int Links, int MaxLinks, NodeKind? Forming, float FormingProgress, Evolution? Evolution = null)
@@ -207,7 +208,7 @@ public sealed record NodeStats(
         float progress = node.Forming is { } kind
             ? Math.Clamp(node.Growth / (NodeSpecs.All[kind].IsFruit ? Tuning.FruitGrowth : Tuning.BudGrowth), 0, 1)
             : 0;
-        return new NodeStats(node.Power, Garden.PowerCap(node),
+        return new NodeStats(node.Power, Garden.PowerCap(node) / Garden.Charged(node),
             Garden.ShownProductionPerSecond(node), spec.IsFruit ? 0 : Garden.SendsPerSecond(node),
             Garden.UpkeepPerSecond(node),
             spec.Sends == BlobKind.Growth ? blobs : 0, spec.Sends == BlobKind.Genes ? blobs * Tuning.BlobGenes * Garden.ValueOf(node) : 0,
