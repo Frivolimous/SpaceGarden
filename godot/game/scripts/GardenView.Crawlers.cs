@@ -37,6 +37,7 @@ public partial class GardenView
     readonly Dictionary<Shape, Batch> carried = new();
     readonly Dictionary<Crawler, Body> bodies = new();
     readonly List<Body> dying = new();
+    System.Numerics.Vector2 movedSeen; // garden.Moved as last followed
     readonly List<Loose> loose = new(); // fruit let go: dropped (fading) or eaten (gone already)
     double crawlerNow; // the colony time drawn now (a step behind its clock)
     float ringAlpha;
@@ -114,6 +115,15 @@ public partial class GardenView
         var colony = garden.Colony;
         crawlerNow = colony.Time + garden.EconomyClock - Tuning.EconomyStepSeconds;
         ringAlpha = Mathf.MoveToward(ringAlpha, HoveredCrawler != null || SelectedCrawler != null ? 1 : 0, dt * 6);
+        // The whole garden moved (going Ambient, a size change, brought back on screen): the fruit crawlers drag and the
+        // dropped ones move with it, not left behind where the garden was (Jeremy, playtest 3, Dec 12).
+        var shift = V(garden.Moved - movedSeen);
+        movedSeen = garden.Moved;
+        if (shift != Vector2.Zero)
+        {
+            foreach (var b in bodies.Values) b.FruitAt += shift;
+            for (int i = 0; i < loose.Count; i++) { var l = loose[i]; l.At += shift; loose[i] = l; }
+        }
         // The dead leave the colony: they fade where they were last drawn.
         foreach (var (crawler, body) in bodies)
             if (crawler.Dead || !colony.Crawlers.Contains(crawler)) dying.Add(body);

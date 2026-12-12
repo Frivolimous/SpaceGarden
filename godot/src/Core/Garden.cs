@@ -566,7 +566,12 @@ public sealed class Garden
         }
         foreach (var tool in Shaping) tool.Position += offset;
         HoldTarget += offset;
+        Moved += offset;
     }
+
+    // How far Translate has moved the whole garden, in all (not saved), so a view can move what it draws in the
+    // garden's space but doesn't hold on a part (a fruit a crawler drags) along with it.
+    public Vector2 Moved { get; private set; }
 
     // After a change of size (Jeremy, Nov 9): the screen corner nearest the core stays put and every distance from it on
     // the screen grows or shrinks by the change (newScale / oldScale), the core's and every part's and tool's alike, so
