@@ -303,15 +303,7 @@ public partial class Card : PanelContainer
         // On the core: an evolution whose seedling was pruned before it bloomed, which the next one planted takes up.
         if (node == garden.Core && garden.Waiting.FirstOrDefault() is { } waiting)
             Row(ref used, "Next seedling", waiting.Name);
-        // A Home (step 7c): the crawlers at it now (standing on it, looping round it, or on its stem coming or going), and
-        // its Berries, the ripe ones
-        // (more than 60% full: what a crawler can take) in brackets.
-        if (spec.IsHome) // (a Shrine or Wild Home too: 7g)
-        {
-            Row(ref used, "Crawlers here", UiStyle.Num(garden.Colony.Crawlers.Count(c => c.At == node || c.Next == node)));
-            int berries = node.Fruits.Count(f => f.Spec.Kind == NodeKind.Berries);
-            Row(ref used, "Berries (ripe)", $"{UiStyle.Num(berries)} ({UiStyle.Num(node.Fruits.Count(Colony.Ripe))})");
-        }
+        // (A Home's "Crawlers here" and "Berries (ripe)" rows, from 7c, are gone: Jeremy, playtest 3.)
         if (stats.Forming is { } kind)
         {
             var forming = NodeSpecs.All[kind];

@@ -36,6 +36,7 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
   - **Tests:** `CapTests` (each cap, over-cap kept, the Hub's pool stopping and restarting, the map complete, the away lines). Three `ResearchTests` that funded purchases past the cap now set the balance directly. Not checked on screen.
   - **For the tuning pass:** the pacing sims' players are capped now too. Any long unattended stretch in a sim, or a real player's overnight absence, earns at most the cap.
 
+- **The Home card's "Crawlers here" and "Berries (ripe)" rows removed** (request; Jeremy: "homes don't need the 'crawlers here' or 'berries ripe' lines"). They came from 7c (`Card.cs`). A Home, Shrine or Wild Home's card now shows only the rows any part has. View only, so there's no test. It builds but hasn't been checked on screen.
 ## For the tuning pass
 
 None yet.
