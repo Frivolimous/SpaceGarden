@@ -938,7 +938,7 @@ public partial class Widget : Node
             && !overInfo && !overMotes && !overTutorial;
         var handle = free ? HandleAt(world) : null;
         // A crawler under the pointer comes first (they stand on the parts): ringed, and a tap takes it.
-        var crawlerUnder = free && handle == null && !pressed ? main.View.CrawlerAt(world, CrawlerSlop) : null;
+        var crawlerUnder = free && handle == null && !pressed ? CrawlerUnder(world) : null;
         var under = free && handle == null && crawlerUnder == null ? Garden.NodeAt(world, HoverSlop) : null;
         var underTool = handle ?? (Building && free && under == null ? Garden.ShapingAt(world, HoverSlop) : null);
         bool onBackdrop = Building && inWindow && main.View.OnBackdrop(world);
@@ -1348,7 +1348,7 @@ public partial class Widget : Node
                 var at = ToSim(ToWorld(button.Position));
                 var handle = HandleAt(at);
                 // A crawler (step 7c) is tapped as it's pressed: it can't be dragged.
-                if (handle == null && main.View.CrawlerAt(at, CrawlerSlop) is { } crawler)
+                if (handle == null && CrawlerUnder(at) is { } crawler)
                 {
                     CloseCoreMenu();
                     evolutionMenu.Close();
@@ -1420,6 +1420,11 @@ public partial class Widget : Node
         pressed = dragging = false;
         pressNode = null;
     }
+
+    // The crawler under this point (garden units), only while the Crawlers view is on (Jeremy, playtest 3: "don't
+    // allow selecting a crawler unless in crawler view"). Otherwise the part under it takes the hover and the tap.
+    Crawler? CrawlerUnder(System.Numerics.Vector2 at) =>
+        main.View.CrawlerHalos ? main.View.CrawlerAt(at, CrawlerSlop) : null;
 
     // A tapped part is selected (its card shows) and its toolbar opens. Tapping the selected part again closes both
     // (the core: its menu too). A seedling waiting for its choice opens its evolutions too (see EvolutionMenu).
