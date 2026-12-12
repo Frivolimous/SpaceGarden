@@ -112,8 +112,14 @@ public static class SkillMap
 
     // The nth purchase's cost in wisdom (n from 1): c × 1.025^(n−1) × n^0.77, the Hub point curve's shape. Every node
     // costs the same, so the order doesn't change the total.
-    public static double Cost(int n, double? baseCost = null) =>
-        (baseCost ?? Tuning.SkillBaseCost) * Math.Pow(Tuning.SkillGrowth, n - 1) * Math.Pow(n, Tuning.SkillPower);
+    // From Dec 12 the first purchases follow an early ramp (Tuning.SkillFirstCost, doubling) until it meets the curve.
+    // Given a baseCost, the curve alone (its shape, for the tests).
+    public static double Cost(int n, double? baseCost = null)
+    {
+        double curve = (baseCost ?? Tuning.SkillBaseCost) * Math.Pow(Tuning.SkillGrowth, n - 1) * Math.Pow(n, Tuning.SkillPower);
+        if (baseCost != null) return curve;
+        return Math.Min(curve, Tuning.SkillFirstCost * Math.Pow(Tuning.SkillEarlyGrowth, n - 1));
+    }
 }
 
 // A colony's purchases on the map, in the order bought (the hub is owned from the start and isn't one). The rules

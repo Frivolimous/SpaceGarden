@@ -489,6 +489,11 @@ public static class Tuning
     // purchase costs c × SkillGrowth^(n−1) × n^SkillPower.
     public static double SkillBaseCost = 120;
     public const double SkillGrowth = 1.025, SkillPower = 0.77;
+    // The early ramp (Jeremy, Dec 12, playtest 3: a first node at 120 was far too dear). The first purchase costs
+    // SkillFirstCost and each next one SkillEarlyGrowth times the last, until that meets the curve above (at the 9th
+    // purchase); from there the curve. So 5, 10, 20, 40, 80, 160, 320, 640, then 794 and on.
+    public static double SkillFirstCost = 5;
+    public const double SkillEarlyGrowth = 2;
 
     // What the skill map's nodes give (Jeremy, Dec 10; DESIGN.md, Built in 7d (the skill effects)). A chain's levels
     // add on the base, as the Hub's paths do (II and III: twice the step). Research II, III: a Note's genes +15% each.
