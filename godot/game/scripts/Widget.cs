@@ -939,7 +939,9 @@ public partial class Widget : Node
         var handle = free ? HandleAt(world) : null;
         // A crawler under the pointer comes first (they stand on the parts): ringed, and a tap takes it.
         var crawlerUnder = free && handle == null && !pressed ? CrawlerUnder(world) : null;
-        var under = free && handle == null && crawlerUnder == null ? Garden.NodeAt(world, HoverSlop) : null;
+        var partUnder = free && handle == null && crawlerUnder == null ? Garden.NodeAt(world, HoverSlop) : null;
+        // In the Crawlers view a part isn't hovered or taken, but still holds the pointer (clicks don't fall through).
+        var under = PartsTakeTaps ? partUnder : null;
         var underTool = handle ?? (Building && free && under == null ? Garden.ShapingAt(world, HoverSlop) : null);
         bool onBackdrop = Building && inWindow && main.View.OnBackdrop(world);
         MoveGarden();
@@ -1034,7 +1036,7 @@ public partial class Widget : Node
             : movingTool != null ? movingHandle
             : underTool?.Handle ?? ShapingHandle.Body;
 
-        bool catchMouse = pressed || overToolbar || overUndo || overMenu || under != null || crawlerUnder != null || overBar || onBackdrop
+        bool catchMouse = pressed || overToolbar || overUndo || overMenu || partUnder != null || crawlerUnder != null || overBar || onBackdrop
             || underTool != null || movingTool != null || gardenGrab != null || overAlmanac || almanac.Dragging
             || overResearch || research.Dragging || overHub || hubPanel.Dragging || skillMap.Dragging || overInfo || infoGrab != null || overMotes || motesWindow.Dragging || crawlersWindow.Dragging
             || overTutorial || tutorialGrab != null || overNote || overPopup || popupGrab != null;
@@ -1357,6 +1359,14 @@ public partial class Widget : Node
                     return;
                 }
                 pressNode = handle == null ? Garden.NodeAt(at, HoverSlop) : null;
+                // In the Crawlers view a press on a part (missing the crawlers) does nothing: no selecting, no
+                // dragging, and a crawler's card stays open (they move, so a near miss shouldn't close it).
+                if (pressNode != null && !PartsTakeTaps)
+                {
+                    pressNode = null;
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
                 // A press anywhere but the core (its own buttons take their clicks first) closes its menu.
                 if (pressNode != Garden.Core) CloseCoreMenu();
                 if (pressNode != evolutionMenu.Seedling) evolutionMenu.Close();
@@ -1421,10 +1431,13 @@ public partial class Widget : Node
         pressNode = null;
     }
 
-    // The crawler under this point (garden units), only while the Crawlers view is on (Jeremy, playtest 3: "don't
-    // allow selecting a crawler unless in crawler view"). Otherwise the part under it takes the hover and the tap.
+    // Crawlers or parts, never both (Jeremy, playtest 3: "don't allow selecting a crawler unless in crawler view";
+    // "when in crawler view, don't allow selecting nodes, just crawlers"). In the Crawlers view only crawlers are
+    // hovered and tapped; in every other view only parts.
+    bool PartsTakeTaps => !main.View.CrawlerHalos;
+
     Crawler? CrawlerUnder(System.Numerics.Vector2 at) =>
-        main.View.CrawlerHalos ? main.View.CrawlerAt(at, CrawlerSlop) : null;
+        PartsTakeTaps ? null : main.View.CrawlerAt(at, CrawlerSlop);
 
     // A tapped part is selected (its card shows) and its toolbar opens. Tapping the selected part again closes both
     // (the core: its menu too). A seedling waiting for its choice opens its evolutions too (see EvolutionMenu).

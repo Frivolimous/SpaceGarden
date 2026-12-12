@@ -697,7 +697,7 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
   - The plant isn't faded. With 6 to 10 crawlers it read fine in screenshots; judging 30 is left to the playtest.
 - **Cards.**
   - Crawler card (in the part card's place): heading in the preference's ink, then Health (gradient: `Danger` to `Text`), Move, Action (the command's ink), and Loves to (the preference's ink). Command colours in text use their ink (`KindInk`), as kind hues do.
-  - A crawler is tapped in the garden on press: its body plus 2 units, ahead of the part under it, since crawlers stand on parts. Only while the Crawlers view is on (Jeremy, playtest 3); otherwise the part under it takes the tap and the hover. Tapping it again puts the card away. A dead crawler's card says it died.
+  - A crawler is tapped in the garden on press: its body plus 2 units, ahead of the part under it, since crawlers stand on parts. Crawlers or parts, never both (Jeremy, playtest 3): in the Crawlers view only crawlers are hovered and tapped (a press on a part does nothing, and a crawler's card stays open); in every other view only parts. Tapping it again puts the card away. A dead crawler's card says it died.
   - Home card: "Crawlers here", the crawlers on it now (standing, looping round it, or on its stem coming or going) (the model has no owner: a crawler is born at a Home but doesn't belong to it), and "Berries (ripe)": its Berries and, in brackets, the ripe ones a crawler can take.
   - Garden card: "Crawlers", the living count, once a Home stands or a crawler lives.
 - **Dev aids:** `--crawlers=N[,HEALTH]`, `--view=crawlers` (Info on, the view and its list), `--inspect=crawler` and `--inspect=home` (see godot/README.md).
