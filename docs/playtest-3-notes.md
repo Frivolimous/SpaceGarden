@@ -10,7 +10,7 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
 
 ## Fixed (with commit)
 
-None yet.
+- **Hide "Reaching the core" at 0%** (request; Jeremy: "hide 'reaching the core' when its at 0%"). This row is on a gene maker's part card (`Card.cs`, the Genes block). It now shows only once the share rounds to 1% or more, the same rule the "Reaching the Hub" row already uses. It is a view change with no rule behind it, so there is no test. It builds but hasn't been checked on screen.
 
 ## For the tuning pass
 
