@@ -953,8 +953,6 @@ public partial class Widget : Node
         }
         if (movingTool != null) MoveTool();
         PlaceUndo(delta);
-        // (The Hub's own card gives way to its panel while that is open.)
-        partCard.Covered = hubPanel.IsOpen && partCard.Part is { IsHub: true };
         partCard.Update(Garden, main.GrowthSpeed, delta);
         gardenCard.Update(Garden, main.GrowthSpeed, delta);
         // The Crawlers view's window (its list): a hovered row rings its crawler.
@@ -1104,8 +1102,8 @@ public partial class Widget : Node
     // side fixed (only pushed back onto the screen past an edge).
     void PlaceCard()
     {
-        info.Visible = (partCard.Visible && !partCard.Covered) || gardenCard.Visible; // (a covered card takes its box with it at once)
-        infoDivider.Visible = partCard.Visible && !partCard.Covered && gardenCard.Visible;
+        info.Visible = partCard.Visible || gardenCard.Visible;
+        infoDivider.Visible = partCard.Visible && gardenCard.Visible;
         if (!Input.IsMouseButtonPressed(MouseButton.Left)) infoGrab = null;
         if (!info.Visible)
         {

@@ -11,6 +11,7 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
 ## Fixed (with commit)
 
 - **Hide "Reaching the core" at 0%** (request; Jeremy: "hide 'reaching the core' when its at 0%"). This row is on a gene maker's part card (`Card.cs`, the Genes block). It now shows only once the share rounds to 1% or more, the same rule the "Reaching the Hub" row already uses. It is a view change with no rule behind it, so there is no test. It builds but hasn't been checked on screen.
+- **The Hub's card vanished when the Hub was selected** (bug; Jeremy: "when i select hub, the hub info disappears"). The cause is not the fix above. UI batch 4 (`db1c83e`, Nov) hid the Hub's own part card whenever the Hub panel was open (`Card.Covered`, set in `Widget.cs`). The idea was that the panel already showed everything and the card would show faintly through it. The panel stays open until its button or ✕ closes it, so selecting the Hub with the panel still open showed no card at all. That rule is now removed, and the Hub's card shows like any other part's. One trade-off: if the panel sits over the card, the card can show faintly through it again. It builds but hasn't been checked on screen.
 
 ## For the tuning pass
 
