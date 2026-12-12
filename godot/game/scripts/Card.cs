@@ -102,7 +102,7 @@ public partial class Card : PanelContainer
         // The heading, with the buff mark after it while the part is buffed, and the buff's time left beside it.
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         top.AddThemeConstantOverride("separation", UiStyle.Px(6));
-        bool wasBuffed = buffed?.Visible ?? false, wasMoonlit = moonlit?.Visible ?? false;
+        bool wasBuffed = buffed?.Visible ?? false, wasMoonlit = moonlit?.Visible ?? false, wasCharged = charged?.Visible ?? false;
         buffed = new BuffMark { Visible = wasBuffed };
         moonlit = new BuffMark(NodeKind.Moonflower) { Visible = wasMoonlit, TooltipText = "Moonlit: a Moonflower nearby" };
         top.AddChild(heading);
@@ -113,6 +113,15 @@ public partial class Card : PanelContainer
             LabelSettings = UiStyle.FontSmall(QuirkInk),
         };
         top.AddChild(buffTime);
+        // A Wattkeeper's charge (Jeremy, playtest 3: "like the buffer flower"): a Watts and its time left.
+        charged = new BuffMark(NodeKind.Watts) { Visible = wasCharged };
+        top.AddChild(charged);
+        chargeTime = new Label
+        {
+            MouseFilter = MouseFilterEnum.Ignore, Visible = false, SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            LabelSettings = UiStyle.FontSmall(QuirkInk),
+        };
+        top.AddChild(chargeTime);
         top.AddChild(moonlit);
         top.Visible = !headless;
         column.AddChild(top);
@@ -141,7 +150,9 @@ public partial class Card : PanelContainer
         column.AddChild(flagRow);
     }
 
-    Label buffTime = null!;
+    Label buffTime = null!, chargeTime = null!;
+    // A Watts beside the heading while a Wattkeeper's charge runs on the part.
+    BuffMark charged = null!;
 
     // A small glow fruit beside the heading while a buff blob's boost is running on the part (a Buffer's or a glow's).
     BuffMark buffed = null!;
@@ -241,6 +252,8 @@ public partial class Card : PanelContainer
         buffed.Visible = buffTime.Visible = node.Buff > 0;
         moonlit.Visible = node.Moonlit;
         if (node.Buff > 0) buffTime.Text = $"{UiStyle.Num(Math.Ceiling(node.Buff / speed))}s";
+        charged.Visible = chargeTime.Visible = node.Charge > 0;
+        if (node.Charge > 0) chargeTime.Text = Eta(node.Charge / speed); // (4 minutes: "4m", then seconds under one)
         heading.LabelSettings.FontColor = UiStyle.KindInk(GardenView.Rgb(spec.Rgb));
         // A wildflower's quirk, under its name: what it trades for its effect.
         if (spec.Wild is { } wild) Note(ref used, wild.Quirk);
@@ -324,7 +337,7 @@ public partial class Card : PanelContainer
     void ShowGardenLines(GardenStats stats, Garden garden, double speed, ref int used)
     {
         heading.Text = "Garden";
-        buffed.Visible = buffTime.Visible = moonlit.Visible = false;
+        buffed.Visible = buffTime.Visible = moonlit.Visible = charged.Visible = chargeTime.Visible = false;
         heading.LabelSettings.FontColor = UiStyle.Accent;
         Row(ref used, "Power", (Whole(stats.PowerHeld), PowerInk(stats.PowerHeld, stats.PowerStore)),
             ($" / {Whole(stats.PowerStore)}", Ink));
@@ -381,7 +394,7 @@ public partial class Card : PanelContainer
         heading.LabelSettings.FontColor = CommandInk(crawler.Preference);
         flagGarden = garden;
         flagRow.Visible = !crawler.Dead && garden.Colony.CanFlag(crawler);
-        buffed.Visible = buffTime.Visible = moonlit.Visible = false;
+        buffed.Visible = buffTime.Visible = moonlit.Visible = charged.Visible = chargeTime.Visible = false;
         if (crawler.Dead)
         {
             Note(ref used, crawler.Cause switch
@@ -424,7 +437,7 @@ public partial class Card : PanelContainer
     void ShowMoteLines(MotePaths motes, double speed, ref int used)
     {
         heading.Text = "Mote paths";
-        buffed.Visible = buffTime.Visible = moonlit.Visible = false;
+        buffed.Visible = buffTime.Visible = moonlit.Visible = charged.Visible = chargeTime.Visible = false;
         heading.LabelSettings.FontColor = UiStyle.Accent;
         bool any = false;
         Group(ref used, "Genes", motes.Genes, GeneInk);

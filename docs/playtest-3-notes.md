@@ -37,6 +37,7 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
   - **For the tuning pass:** the pacing sims' players are capped now too. Any long unattended stretch in a sim, or a real player's overnight absence, earns at most the cap.
 
 - **The Home card's "Crawlers here" and "Berries (ripe)" rows removed** (request; Jeremy: "homes don't need the 'crawlers here' or 'berries ripe' lines"). They came from 7c (`Card.cs`). A Home, Shrine or Wild Home's card now shows only the rows any part has. View only, so there's no test. It builds but hasn't been checked on screen.
+- **A Wattkeeper's charge shows on the part's card** (request; Jeremy: "parts boosted by a wattkeeper need a watt icon and timer, like the buffer flower"). While a part is charged (`PlantNode.Charge`, 4 minutes, `Card.cs`), its card's heading now has a small Watts and the time left, beside the buff's glow mark and seconds. The time reads "4m" down to a minute, then in seconds (`Card.Eta`, the game's countdown format). The buff shows its time in seconds only. View only, so there's no test. It builds but hasn't been checked on screen.
 ## For the tuning pass
 
 None yet.
