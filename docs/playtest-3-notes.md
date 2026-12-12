@@ -45,6 +45,7 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
   - **A third food-gate test now fails:** `AStableGardenFeedsItsCrawlersThroughThreeDaysAway`. See For the tuning pass.
 
 - **A charged part shows its usual max** (request; Jeremy, Dec 12: a charged part showed x / its charged max; picked "230 / 200" over "170 / 200 + 60" and "230 / (200 + 60)"). `NodeStats.Store` is now the part's max without the charge (`PowerCap ÷ Charged`), so a lab charged from 200 to 260 holding 230 reads 230 / 200, the 230 in the over-max yellow it already had. The garden card's Power total still counts charged caps. Test: `StatsTests.AChargedPartShowsItsUsualMax`. Not checked on screen.
+- **Watts are the generator's yellow** (request; Jeremy, Dec 12: "make watts look more yellow, same as generator yellow"). The Watts fruit's colour is now 0xE5E570, the generator's and core's, instead of orange 0xF0A040 (`NodeSpecs.cs`). The charge mark on a card uses the same colour. Not checked on screen.
 ## For the tuning pass
 
 - **`FoodGateTests.AStableGardenFeedsItsCrawlersThroughThreeDaysAway` sits on its edge** (found with the Lichen overflow fix). In the stable garden (seed 1, three Homes in the far labs' places, 72 h caught up), the crawlers ate **39.7 Berries a crawler-hour** before the fix, right on the demand of 39.6 (`Demand()`: the drain × 3,600 ÷ a full Berry's 65 health points). The bound is 0.9–1.2 × demand, 35.6–47.5.

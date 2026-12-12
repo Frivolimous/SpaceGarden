@@ -237,7 +237,7 @@ public static class NodeSpecs
             [NodeKind.Watts] = new(NodeKind.Watts)
             {
                 Name = "Watts", Description = NodeBase.FruitText,
-                Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Circle, Rgb = 0xF0A040,
+                Radius = 5, Mass = 0.5f, Force = 0.2f, MaxLinks = 0, Shape = Shape.Circle, Rgb = 0xE5E570, // (the generator's yellow: Jeremy, playtest 3, Dec 12; was 0xF0A040)
                 PowerStore = NodeBase.FruitStore, FlowerBonus = 0.1f,
             },
             // Berries (DESIGN.md, Crawlers: the old wood, Dec 4), the crawlers' food: the old game's food fruit, an orange
