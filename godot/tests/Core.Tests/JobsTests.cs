@@ -285,6 +285,34 @@ public class JobsTests
         Assert.Equal(30, W(CommandKind.Ponder, crawler, garden));
     }
 
+    // Ponder wanders slowly (Jeremy, playtest 3): one hop to a neighbour that takes CrawlerPonderSeconds, live and in a
+    // catch-up's coarse step alike, pondering all the way.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PonderWandersOneSlowHopForItsTime(bool coarse)
+    {
+        var (garden, a, _) = Line();
+        garden.Colony.Coarse = coarse;
+        var ponderer = Worker(garden, garden.Core, CommandKind.Ponder);
+        double t = 0, step = Tuning.EconomyStepSeconds;
+        garden.Colony.Update(step);
+        t += step;
+        Assert.Equal(PhaseKind.Walk, ponderer.Phase!.Kind);
+        double wisdom = garden.Colony.Wisdom;
+        while (t + step < Tuning.CrawlerPonderSeconds - 1e-9)
+        {
+            garden.Colony.Update(step);
+            t += step;
+            Assert.Equal(CommandKind.Ponder, ponderer.Command); // thinking all the while
+        }
+        // Its wisdom while it walked: the base and Ponder's bonus, 1.5 a minute.
+        Assert.Equal(1.5 * (t - step) / 60, garden.Colony.Wisdom - wisdom, 6);
+        garden.Colony.Update(step); // past its time: arrived, and on to something else
+        Assert.Equal(a, ponderer.At); // (the core's only neighbour)
+        Assert.NotEqual(CommandKind.Ponder, ponderer.Command);
+    }
+
     // Every living crawler earns 1 a minute; pondering, half as much again. A dead one earns nothing.
     [Fact]
     public void CrawlersEarnWisdomAndPonderingAddsHalf()
@@ -301,7 +329,8 @@ public class JobsTests
         garden.Colony.Spawn(garden.Core, health: 1); // one left: 1 a minute
         double before = garden.Colony.Wisdom;
         Live(garden, 60);
-        Assert.Equal(before + 1, garden.Colony.Wisdom, 6);
+        // (Ponder is learned, so it may roll it and earn up to half as much again.)
+        Assert.InRange(garden.Colony.Wisdom, before + 1 - 1e-6, before + 1.5 + 1e-6);
         Assert.Equal(garden.Colony.Wisdom, garden.Colony.WisdomEarned, 9);
     }
 

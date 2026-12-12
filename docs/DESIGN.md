@@ -606,7 +606,7 @@ Crawlers are step 7, started Dec 4 (Jeremy, with a chat agent). **They are a 1:1
 | Buff (Shaman; new) | white | By the links to the nearest part that takes a buff and has none (or under 5 s of one): 60 at 1 or less, 40 at 2, 20 at 3, else 0 (Jeremy, Dec 10) | Walks to a part that uses a buff and has none (or under 5 s of one), and buffs it by the Buffer's rule (buffs don't stack) |
 | Execute (Shaman) | grey | 100 while a flagged crawler waits that no other Shaman is after, else 0 (Jeremy, Dec 10; was the old score 0 if one is flagged, else 9) | The Shaman **walks to** the flagged crawler (Jeremy, Dec 4: it seeks), see Execute |
 | Tend (new) | brown | 60 × the share of the garden's fruit slots without a fruit; 0 with none missing or no grove (Jeremy, Dec 10; was 60 × empty slots and buds forming, Dec 5) | Meant to be weaker than the other jobs (Jeremy, Dec 10): walks to the nearest grove not being tended (else the nearest) and for 7 s bobs about it while the grove sends growth blobs twice as fast. (Was Dec 5: 3 s at a part forming something, then three growth blobs' worth into it.) With Tend Refresh, a bloom's decay is also a target (see the skill map) |
-| Ponder (new) | deep purple | 10 | Stands and thinks for 10 s: earns +0.5 wisdom a minute on top of every crawler's +1 while it does |
+| Ponder (new) | pink-purple (playtest 3; was deep purple) | 10 | Thinks for 10 s, wandering one slow hop to a random neighbour in that time (playtest 3, Jeremy: standing "looks broken"; it stands only with nowhere to go): earns +0.5 wisdom a minute on top of every crawler's +1 while it does |
 
 Every row is a weight now (the Shaman's since 7e, Jeremy, Dec 10), against the baseline of Wander 10, Idle 10 and Research up to 20 (Dec 5). Loved: ×3.
 
@@ -684,7 +684,7 @@ So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Sha
 
 **Built in 7c** (Dec 4, branch `claude/strange-haibt-25ad02`):
 - **Bodies.** `GardenView.Crawlers.cs` draws a body as the old sprite: a circle of radius 4 (garden units), with the parts' dark edge and a small glint so it reads as a creature, not a mote. At a small Size it never draws under 3.5 screen pixels of radius.
-  - A newborn starts orange, as the old sprite did, then tints to its command's colour over 500 ms (`CommandLook`). Tend's brown and Ponder's deep purple are drafts.
+  - A newborn starts orange, as the old sprite did, then tints to its command's colour over 500 ms (`CommandLook`). Tend's brown is a draft; Ponder is pink-purple `0xD26FD8` (Jeremy, playtest 3).
   - It walks along the stems and loops out and back from its part. While Frustrated it trembles a little on top of its quick loops.
   - A grabbed Berry is pulled in behind it (0.95 of the gap kept each 1/60 s) and shrinks to nothing as it's eaten (the old 500 ms Back.In). A Berry dropped by a frustrated or dying crawler fades over a second.
   - A dying crawler darkens and fades over a second where it was last drawn.

@@ -191,7 +191,7 @@ public static class CommandLook
         CommandKind.Breed => 0x60A3FC, // light blue
         CommandKind.Dance => 0xFFFFD0, // light yellow
         CommandKind.Tend => 0xA0703C, // brown
-        CommandKind.Ponder => 0x6A44B8, // deep purple
+        CommandKind.Ponder => 0xD26FD8, // pink-purple (Jeremy, playtest 3; was deep purple 0x6A44B8)
         CommandKind.Bless or CommandKind.Buff => 0xFFFFFF, // white
         CommandKind.GetExecuted => 0xE02323, // red (DESIGN.md, Decided Dec 4: Execute)
         _ => 0xCCCCCC, // Execute's grey
@@ -663,7 +663,23 @@ sealed class PonderCommand : Command
 {
     public override CommandKind Kind => CommandKind.Ponder;
     public override double Weight(Crawler crawler, Colony colony) => colony.PonderWeight * Love(crawler, Kind);
-    public override void Start(Crawler crawler, Colony colony) => colony.Stand(crawler, Tuning.CrawlerPonderSeconds, null);
+    // It wanders slowly while it thinks (Jeremy, playtest 3: standing still "looks broken"): one hop to a random
+    // neighbour, paced so the walk takes CrawlerPonderSeconds at its speed now (about a third of a wander's pace).
+    // Where it can't step anywhere, it stands for that time as before.
+    public override void Start(Crawler crawler, Colony colony)
+    {
+        var options = Colony.Walkable(crawler.At).ToList();
+        if (options.Count == 0)
+        {
+            colony.Stand(crawler, Tuning.CrawlerPonderSeconds, null);
+            return;
+        }
+        var to = options[colony.Dice.Next(options.Count)];
+        colony.Walk(crawler, [to], PonderPace(crawler), null);
+    }
+
+    // One link in CrawlerPonderSeconds.
+    internal static double PonderPace(Crawler crawler) => 1 / (crawler.Speed * Tuning.CrawlerPonderSeconds);
 }
 
 // Bless (white; the Shaman's, the old BuffCommand; Jeremy, Dec 10): weight ShamanBlessWeight while another crawler not
@@ -1400,6 +1416,9 @@ public sealed class Colony
         }
     }
 
+    void EarnPondering(Crawler c, double seconds) =>
+        Earn(PonderWisdomPerMinute * WisdomScale(c, shrineLit) * seconds / 60);
+
     // Spends up to dt on the phase; returns the time left over once it ends (0 while it goes on).
     double Run(Crawler c, Phase phase, double dt)
     {
@@ -1408,6 +1427,8 @@ public sealed class Colony
             // Link by link, at speed × pace links a second (the old updatePath).
             double rate = c.Speed * phase.Pace;
             double need = (1 - c.Progress) / rate;
+            // Pondering as it wanders (playtest 3): wisdom for the time it walks thinking, as for standing below.
+            if (c.Command == CommandKind.Ponder) EarnPondering(c, Math.Min(dt, need));
             if (dt < need)
             {
                 c.Progress += (float)(dt * rate);
@@ -1425,9 +1446,10 @@ public sealed class Colony
             StepTo(c, phase);
             return dt;
         }
-        // Pondering: wisdom for the time it stands thinking (exact within a step, so a catch-up agrees).
-        if (c.Command == CommandKind.Ponder && phase.Kind == PhaseKind.Stand)
-            Earn(PonderWisdomPerMinute * WisdomScale(c, shrineLit) * Math.Min(dt, phase.Left) / 60);
+        // Pondering: wisdom for the time it thinks, standing or (in a coarse step) walking its slow hop whole (exact
+        // within a step, so a catch-up agrees).
+        if (c.Command == CommandKind.Ponder && phase.Kind is PhaseKind.Stand or PhaseKind.Walk)
+            EarnPondering(c, Math.Min(dt, phase.Left));
         // Dancing on the core: power for the time it dances (the same).
         if (c.Command == CommandKind.Dance && phase.Kind == PhaseKind.Stand) DanceCommand.Give(this, Math.Min(dt, phase.Left));
         if (dt < phase.Left)

@@ -20,6 +20,13 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
   - The `DESIGN.md` line (Built in 7c, Cards) is updated. It builds but hasn't been checked on screen.
 
 - **The skill map ramps from 5 wisdom** (balance; Jeremy: "base wisdom cost is way too high. First node should cost 5 wisdom and ramp up faster for the first few"). **Done on master by the main session** (Dec 12, committed there), not on this branch. The first node costs 5 and each one after costs twice the one before (5, 10, 20, 40, 80, 160, 320, 640) until the 9th purchase meets the old curve (c × 1.025^(n−1) × n^0.77, c 120). See `Tuning.SkillFirstCost` and `SkillEarlyGrowth`. This branch first set `SkillBaseCost` to 5 (`30dd7b2`) and reverted it so it doesn't clash with master.
+- **Ponder looked broken: it now wanders slowly, in pink-purple** (clarity, Ponder; Jeremy: "ponder looks broken. change color to pink-purple and make it wander slowly while pondering"). A pondering crawler used to stand still for 10 s, which read as stuck (`PonderCommand` in `Crawlers.cs`).
+  - **Movement:** it now walks one hop to a random neighbour, paced so the walk takes exactly `CrawlerPonderSeconds` (10 s) at its speed when it starts. For a base crawler that's about a third of a wander's pace. With nowhere to step, it stands as before.
+  - **Wisdom unchanged:** Ponder's +0.5 a minute used to be paid only while standing (`Colony.Run`). It's now paid for the walk too, both live and in a coarse step, so a ponder earns what it did.
+  - **Colour:** `0xD26FD8`, a pink-purple. That keeps it apart from Research's purple `0x9370E0`, Bless's white and Frustrated's red. The skill map's Ponder node keeps its branch's purple, shared with Research.
+  - **Catch-up:** a coarse step resolves the hop whole, just as it resolves Wander, and earns the bonus over the hop's time. `JobsTests.PonderWandersOneSlowHopForItsTime` checks the hop, its 10 s and its wisdom, both live and coarse.
+  - **Side effect:** Ponder now rolls one extra die (the neighbour), which shifts later dice. `CrawlersEarnWisdomAndPonderingAddsHalf` had relied on the last crawler never rolling Ponder, so it now allows for up to half as much again.
+  - **Not checked on screen.**
 
 ## For the tuning pass
 
