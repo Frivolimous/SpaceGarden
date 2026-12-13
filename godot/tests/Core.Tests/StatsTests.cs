@@ -306,4 +306,18 @@ public class StatsTests
         Assert.True(Garden.PowerCap(stem) > stem.Store);
         Assert.Equal((stem.Store * 1.15f, stem.Store), (NodeStats.Of(stem).Power, NodeStats.Of(stem).Store));
     }
+
+    // While charged, a part past full drains no more than when full (Jeremy, playtest 3); uncharged, past full drains more.
+    [Fact]
+    public void AChargedPartDrainsNoMoreThanFull()
+    {
+        var garden = Garden.New(Layout.Radial, 1);
+        var stem = garden.GrowBranch(garden.Core, NodeKind.Stem)!;
+        float full = Garden.FullUpkeepPerSecond(stem);
+        stem.Power = stem.Store * 1.2f;
+        Assert.True(Garden.UpkeepPerSecond(stem) > full);
+        stem.Charge = Tuning.CrawlerChargeSeconds;
+        stem.ChargeBonus = Tuning.CrawlerChargeBonus;
+        Assert.Equal(full, Garden.UpkeepPerSecond(stem), 4);
+    }
 }

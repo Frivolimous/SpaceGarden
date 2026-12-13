@@ -55,6 +55,7 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
   - **Cause:** when the panel is as high as the screen allows, its height and place came out in fractions of a pixel (`HubPanel.Fit`, `FloatingWindow.Place`). Every so often the bottom edge and Reset levels jumped 1–2 px for a frame: in `--screenshot` runs at 6 ticks, one frame in six moved.
   - **Fix:** the scroll height is floored to whole pixels, and every floating window's position is too. Over 20 frames the edge and the button now hold still.
   - **70%:** `HubPanel.ScreenShare` = 0.7. Past it the sections scroll, with the header, pool and footer fixed. Checked in screenshots at 1920 × 1138.
+- **A charged part drains no more than when full** (request; Jeremy, Dec 13: "when charged by wattkeeper, don't allow drain to scale above 100%"). Drain is full upkeep × fill, and a charge lets fill reach 130%. While charged, the fill it drains by is now capped at 1 (`Garden.UpkeepPerSecond`). An uncharged part past full still drains more, as before. Test: `StatsTests.AChargedPartDrainsNoMoreThanFull`.
 ## For the tuning pass
 
 - **`FoodGateTests.AStableGardenFeedsItsCrawlersThroughThreeDaysAway` sits on its edge** (found with the Lichen overflow fix). In the stable garden (seed 1, three Homes in the far labs' places, 72 h caught up), the crawlers ate **39.7 Berries a crawler-hour** before the fix, right on the demand of 39.6 (`Demand()`: the drain × 3,600 ÷ a full Berry's 65 health points). The bound is 0.9–1.2 × demand, 35.6–47.5.

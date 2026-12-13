@@ -1378,8 +1378,10 @@ public sealed class Garden
     // How long a part stays active after it appears (a Comet Bloom), with its Hub path's added seconds.
     public static double ActiveOf(PlantNode node) => node.Spec.ActiveSeconds <= 0 ? 0 : node.Spec.ActiveSeconds + node.Boost.Active;
 
-    // Power a part costs per second now: its full upkeep times its fill (past full, more).
-    public static float UpkeepPerSecond(PlantNode node) => FullUpkeepPerSecond(node) * Math.Max(0, node.Fill);
+    // Power a part costs per second now: its full upkeep times its fill (past full, more), but while a Wattkeeper's
+    // charge lasts no more than full: the charge's extra power isn't drained faster (Jeremy, playtest 3, Dec 13).
+    public static float UpkeepPerSecond(PlantNode node) =>
+        FullUpkeepPerSecond(node) * Math.Max(0, node.Charge > 0 ? Math.Min(1, node.Fill) : node.Fill);
 
     // What a part costs per second when full: times 1 plus its fruits' FlowerPowerFactor (each leaf takes off a quarter),
     // and any evolution's change (Rapid Evolution's labs).
