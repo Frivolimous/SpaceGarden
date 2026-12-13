@@ -94,3 +94,4 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
 - **For after the playtest** (Jeremy, Dec 13: "notes for after playtest: make skill map more pretty, swap dance and tend"):
   - Make the skill map prettier.
   - Swap Dance and Tend (presumably their places on the skill map).
+  - Consider skill points that cost more each time, like Hub points, in place of skills priced in wisdom (Jeremy, Dec 13: "consider skill points with cost increase like hub instead of skill cost in wisdom"). That is, wisdom would fill a pool toward the next point, as genes do at the Hub (`Garden.CatchAtHub`, `NextPointCost`), and each skill would cost points.
