@@ -138,14 +138,18 @@ public partial class HubPanel : FloatingWindow
         scroll.CustomMinimumSize = sections.GetCombinedMinimumSize(); // (until Fit)
     }
 
-    // Its height for a screen this size: all of its sections while they fit (no bar), else as high as the screen
-    // allows (FloatingWindow.MaxHeight), the sections scrolling, the window as much wider as the bar and a gap need so
+    // The most of the screen's height it takes (Jeremy, playtest 3, Dec 13: "max height of panel to 70% of screen height").
+    const float ScreenShare = 0.7f;
+
+    // Its height for a screen this size: all of its sections while they fit (no bar), else ScreenShare of the screen
+    // (and never past FloatingWindow.MaxHeight), the sections scrolling, the window as much wider as the bar and a gap need so
     // the bar never sits on the rows.
     public void Fit(Vector2 screen)
     {
         var content = sections.GetCombinedMinimumSize();
         float others = GetCombinedMinimumSize().Y - scroll.CustomMinimumSize.Y;
-        float high = Mathf.Min(content.Y, Mathf.Max(UiStyle.Px(120), MaxHeight(screen) - others));
+        // (Whole pixels: a fraction here left its bottom edge and Reset levels flickering a pixel up and down.)
+        float high = Mathf.Floor(Mathf.Min(content.Y, Mathf.Max(UiStyle.Px(120), Mathf.Min(MaxHeight(screen), screen.Y * ScreenShare) - others)));
         bool scrolls = high < content.Y;
         int gap = scrolls ? BarGap : 0;
         if (rowsBox.GetThemeConstant("margin_right") != gap) rowsBox.AddThemeConstantOverride("margin_right", gap);

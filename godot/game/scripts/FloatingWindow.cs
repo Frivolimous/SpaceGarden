@@ -252,7 +252,7 @@ public partial class FloatingWindow : PanelContainer
         var room = (screen - new Vector2(8, 2 * ScreenGap)).Max(CustomMinimumSize);
         Size = size.Min(room);
         var edge = new Vector2(4, ScreenGap);
-        Position = Position.Clamp(edge, (screen - Size - edge).Max(edge));
+        Position = Position.Clamp(edge, (screen - Size - edge).Max(edge)).Floor(); // (whole pixels, so its edges hold still)
     }
 
     // The least room kept clear above and below a window: its height is at most the screen's less twice this.
