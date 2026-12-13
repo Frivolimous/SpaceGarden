@@ -21,6 +21,7 @@ public partial class GardenView
     // Size a body never shrinks under MinBodyPixels of radius on the screen, so it still reads at widget size.
     const float BodyRadius = 4, HaloRadius = 10, MinBodyPixels = 3.5f;
     float bodyRadius = BodyRadius; // this frame's (garden units)
+    const float BlessPulsesPerSecond = 0.9f;
     static readonly Color HaloTint = new(1, 1, 0, 0.25f); // (half as strong: Jeremy, playtest 3, Dec 13, "more subtle"; was 0.5)
     const float TintSeconds = 0.5f, DieSeconds = 1, DropSeconds = 1;
     // The old fruitSpeed: each tick (1/60 s) a carried fruit keeps this share of its distance from the crawler.
@@ -279,6 +280,13 @@ public partial class GardenView
         {
             if (!body.Placed) continue;
             if (CrawlerHalos) crawlerHalos.AddRound(body.At, HaloRadius * 2 / 0.9f, HaloTint);
+            // Blessed (a Shaman's Bless): a subtle white pulse round it, about once a second, while it lasts
+            // (Jeremy, playtest 3, Dec 13).
+            if (body.Crawler.Blessed > 0)
+            {
+                float beat = 0.5f + 0.5f * Mathf.Sin((float)(Time.GetTicksMsec() / 1000.0) * Mathf.Tau * BlessPulsesPerSecond);
+                crawlerHalos.AddRound(body.At, bodyRadius * (3f + 1.2f * beat), new Color(1, 1, 1, 0.22f * beat * alpha));
+            }
             if (body.Fruit != null) AddCarried(body.Fruit, body.FruitAt, body.FruitScale, alpha);
             AddBody(body.At, body.Tint, alpha, body.Crawler.Type.Kind);
         }

@@ -30,6 +30,7 @@ public partial class CrawlerList : MarginContainer
     {
         public Crawler? Crawler;
         public Label Type = null!, Health = null!, Action = null!, Loves = null!;
+        public TextureRect Blessed = null!; // the Shaman's sparkle, while blessed
     }
 
     public CrawlerList()
@@ -99,6 +100,15 @@ public partial class CrawlerList : MarginContainer
             return label;
         }
         row.Type = Cell(UiStyle.FontBody(UiStyle.TextDim), UiStyle.Px(70));
+        // Blessed by a Shaman: a small white sparkle (the Shrine's shape, in Bless's white) after its type, in a slot
+        // kept when not, so the columns hold (Jeremy, playtest 3, Dec 13).
+        row.Blessed = new TextureRect
+        {
+            Texture = Textures.Shape(Shape.Sparkle), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore,
+            CustomMinimumSize = new Vector2(UiStyle.Px(10), UiStyle.Px(10)), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        line.AddChild(row.Blessed);
         row.Health = Cell(UiStyle.FontBody(), UiStyle.Px(50), HorizontalAlignment.Right); // (room for "150%")
         // (The action takes the room left, so "Loves to X" lines up on the right whatever the action says.)
         row.Action = Cell(UiStyle.FontBody(), UiStyle.Px(96));
@@ -164,6 +174,7 @@ public partial class CrawlerList : MarginContainer
             row.Type.Text = Card.CrawlerName(c.Type.Kind);
             // A crawler flagged for Execute (7e): its type in Danger.
             row.Type.LabelSettings.FontColor = c.Flagged ? UiStyle.Danger : UiStyle.TextDim;
+            row.Blessed.Modulate = c.Blessed > 0 ? Colors.White : Colors.Transparent;
             row.Health.Text = Card.HealthText(c.Health);
             row.Health.LabelSettings.FontColor = Card.HealthInk(c.Health);
             row.Action.Text = CommandLook.Action(c);
