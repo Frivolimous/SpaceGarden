@@ -17,11 +17,11 @@ namespace SpaceGarden;
 // It's one layer of instanced batches like the rest (see Batch): halos, bodies and carried fruit, a draw call each.
 public partial class GardenView
 {
-    // The old sprite: a circle of radius 4 (5 for the Elite); the halo a circle of radius 10, 50% yellow. At a small
+    // The old sprite: a circle of radius 4 (5 for the Elite); the halo a circle of radius 10, 25% yellow. At a small
     // Size a body never shrinks under MinBodyPixels of radius on the screen, so it still reads at widget size.
     const float BodyRadius = 4, HaloRadius = 10, MinBodyPixels = 3.5f;
     float bodyRadius = BodyRadius; // this frame's (garden units)
-    static readonly Color HaloTint = new(1, 1, 0, 0.5f);
+    static readonly Color HaloTint = new(1, 1, 0, 0.25f); // (half as strong: Jeremy, playtest 3, Dec 13, "more subtle"; was 0.5)
     const float TintSeconds = 0.5f, DieSeconds = 1, DropSeconds = 1;
     // The old fruitSpeed: each tick (1/60 s) a carried fruit keeps this share of its distance from the crawler.
     const float FruitSpeed = 0.95f;
