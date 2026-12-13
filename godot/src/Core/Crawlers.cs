@@ -749,6 +749,9 @@ sealed class BuffCommand : Command
             if (part.Removed || !part.Spec.TakesBuffs) return;
             colony.Garden.Buffs(part);
             colony.ShamanBuffs++;
+            // The part flashes white, as when a buff blob is absorbed (Jeremy, playtest 3, Dec 13).
+            part.Glow = 1;
+            part.GlowRgb = 0xFFFFFF;
         }));
     }
 }
