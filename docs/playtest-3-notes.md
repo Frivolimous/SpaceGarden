@@ -91,3 +91,6 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
 ## Parked
 
 - **Where a charged Lichen settles** (Jeremy, Dec 12: "charged lichen should settle at the charge amount, not max amount", then "nevermind"). Today a full Lichen (store 150) takes a Watts's 100 power to 250, spills down to the charged cap of 195 while charged, then down to 150 once the charge ends.
+- **For after the playtest** (Jeremy, Dec 13: "notes for after playtest: make skill map more pretty, swap dance and tend"):
+  - Make the skill map prettier.
+  - Swap Dance and Tend (presumably their places on the skill map).
