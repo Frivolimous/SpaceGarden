@@ -39,14 +39,14 @@ public class CapTests
     public void HubPointsStopAtTheCapAndThePoolStopsWithThem()
     {
         var garden = New();
-        for (int i = 0; i < 2_000; i++) garden.CatchAtHub(10); // blob by blob: 20,000 genes, past three points
+        for (int i = 0; i < 5_000; i++) garden.CatchAtHub(10); // blob by blob: 50,000 genes, past the cap's points
         Assert.Equal(Tuning.HubPointCap, garden.HubPoints);
         Assert.Equal(Tuning.HubPointCap, garden.HubPointsEarned);
         double pool = garden.HubPool;
         Assert.True(pool < garden.NextPointCost); // what was left as the cap was reached
         garden.CatchAtHub(1_000);
         Assert.Equal(pool, garden.HubPool); // stopped at once
-        Assert.Equal(21_000, garden.HubGenes, 6); // the genes it caught are still counted
+        Assert.Equal(51_000, garden.HubGenes, 6); // the genes it caught are still counted
         garden.HubPoints--; // a point spent: the pool fills again
         garden.CatchAtHub(1_000);
         Assert.Equal(pool + 1_000, garden.HubPool, 6);
