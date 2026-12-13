@@ -36,6 +36,17 @@ public class WildTests
         Assert.Equal(lichen.Store, lichen.Power, 0.01f); // and nothing more sent on
     }
 
+    // A Wattkeeper never charges a Pulsar: a charge breaks its burst (Jeremy, playtest 3).
+    [Fact]
+    public void AWattkeeperNeverChargesAPulsar()
+    {
+        var (garden, stem) = Make(wildLimit: 2);
+        var pulsar = Add(garden, stem, NodeKind.Pulsar);
+        var twin = Add(garden, stem, NodeKind.TwinStar);
+        Assert.False(PowerCommand.Chargeable(pulsar));
+        Assert.True(PowerCommand.Chargeable(twin));
+    }
+
     // The share of rolls on this stem that grow wild.
     static double WildShare(Garden garden, PlantNode stem, bool passive, int rolls = 20_000) =>
         Enumerable.Range(0, rolls).Count(_ => NodeSpecs.All[garden.RollBud(stem, NodeKind.Stem, passive)].IsWild) / (double)rolls;

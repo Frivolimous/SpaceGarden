@@ -455,7 +455,9 @@ sealed class PowerCommand : CarryCommand
     protected override bool DeliverWhereItStands => true;
 
     // A part a Wattkeeper may charge (Jeremy, Dec 6): any a Buffer's buff could raise, or a Buffer, not charged now.
-    static bool Chargeable(PlantNode node) => !node.Spec.IsFruit && (node.Spec.TakesBuffs || node.Spec.Kind == NodeKind.Buffer);
+    // Never a Pulsar: a charge breaks its burst (Jeremy, playtest 3, Dec 13).
+    internal static bool Chargeable(PlantNode node) => !node.Spec.IsFruit && node.Spec.Kind != NodeKind.Pulsar
+        && (node.Spec.TakesBuffs || node.Spec.Kind == NodeKind.Buffer);
     static bool Uncharged(PlantNode node) => Chargeable(node) && node.Charge <= 0;
 
     // Where a Watts would go from here: the nearest part not charged.
