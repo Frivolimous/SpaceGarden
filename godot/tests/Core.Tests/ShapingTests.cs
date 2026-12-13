@@ -237,7 +237,7 @@ public class ShapingTests
         GrowTo(40);
         Assert.True(garden.CanPlace(ShapingKind.Well));
         Assert.Equal(new[] { "Garden size 15: Unlocked the Trellis", "Garden size 25: Unlocked the second Gravity Pot",
-            "Garden size 40: Unlocked the Gravity Well" },
+            "Garden size 35: Unlocked the second Trellis", "Garden size 40: Unlocked the Gravity Well" },
             garden.Tracking.Journal.Where(e => e.Kind == JournalKind.Tool).Select(e => e.Text));
 
         // Pruning never takes a tool away: the size is the most the garden has had.
@@ -255,22 +255,25 @@ public class ShapingTests
     [Fact]
     public void ToolsByGardenSizeFollowTheDocs()
     {
-        // DESIGN.md, Upgrade tracks: a pot at the start, a trellis at 15, a second pot at 25, a well at 40, +1 pot at
+        // DESIGN.md, Upgrade tracks: a pot at the start, a trellis at 15, a second pot at 25, a second trellis at 35, a well at 40, +1 pot at
         // 60 and 100, then every 50; a second well at 100, a third at 150.
         Assert.Equal((1, 0, 0), Tuning.ToolsAtSize(1));
         Assert.Equal((1, 0, 0), Tuning.ToolsAtSize(14));
         Assert.Equal((1, 1, 0), Tuning.ToolsAtSize(15));
         Assert.Equal((2, 1, 0), Tuning.ToolsAtSize(25));
-        Assert.Equal((2, 1, 1), Tuning.ToolsAtSize(40));
-        Assert.Equal((3, 1, 1), Tuning.ToolsAtSize(60));
-        Assert.Equal((3, 1, 1), Tuning.ToolsAtSize(99));
-        Assert.Equal((4, 1, 2), Tuning.ToolsAtSize(100));
-        Assert.Equal((4, 1, 2), Tuning.ToolsAtSize(149));
-        Assert.Equal((5, 1, 3), Tuning.ToolsAtSize(150));
-        Assert.Equal((6, 1, 3), Tuning.ToolsAtSize(200));
+        Assert.Equal((2, 1, 0), Tuning.ToolsAtSize(34));
+        Assert.Equal((2, 2, 0), Tuning.ToolsAtSize(35)); // the second Trellis (Jeremy, playtest 3)
+        Assert.Equal((2, 2, 1), Tuning.ToolsAtSize(40));
+        Assert.Equal((3, 2, 1), Tuning.ToolsAtSize(60));
+        Assert.Equal((3, 2, 1), Tuning.ToolsAtSize(99));
+        Assert.Equal((4, 2, 2), Tuning.ToolsAtSize(100));
+        Assert.Equal((4, 2, 2), Tuning.ToolsAtSize(149));
+        Assert.Equal((5, 2, 3), Tuning.ToolsAtSize(150));
+        Assert.Equal((6, 2, 3), Tuning.ToolsAtSize(200));
 
         Assert.Equal(15, Tuning.NextToolSize(ShapingKind.Trellis, 3));
-        Assert.Null(Tuning.NextToolSize(ShapingKind.Trellis, 15));
+        Assert.Equal(35, Tuning.NextToolSize(ShapingKind.Trellis, 15));
+        Assert.Null(Tuning.NextToolSize(ShapingKind.Trellis, 35));
         Assert.Equal(40, Tuning.NextToolSize(ShapingKind.Well, 39));
         Assert.Equal(100, Tuning.NextToolSize(ShapingKind.Well, 40));
         Assert.Equal(150, Tuning.NextToolSize(ShapingKind.Well, 120));
