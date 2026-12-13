@@ -486,6 +486,8 @@ public static class Tuning
     // fast. (Was Dec 5: 3 s at a part forming something, then three growth blobs' worth into it.)
     public const double CrawlerTendWeight = 60;
     public const float CrawlerTendSeconds = 7, CrawlerTendBoost = 2;
+    // A tending crawler's spirals go at this share of an idle loop's pace (Jeremy, playtest 3, Dec 13: slow).
+    public const double CrawlerTendPace = 0.15;
     // Ponder weighs CrawlerPonderWeight and stands CrawlerPonderSeconds. Wisdom (DESIGN.md, Wisdom and the skill map):
     // every living crawler earns CrawlerWisdomPerMinute, and one pondering CrawlerPonderWisdomPerMinute more.
     public const double CrawlerPonderWeight = 10, CrawlerPonderSeconds = 10;

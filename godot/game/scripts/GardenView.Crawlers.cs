@@ -54,6 +54,7 @@ public partial class GardenView
         public PhaseKind? Kind;
         public double Elapsed, Seconds;
         public float Reach, Angle;
+        public bool Spiral;
         public CommandKind Command;
         public PlantNode? Carrying;
         public bool UsesUp;
@@ -103,7 +104,7 @@ public partial class GardenView
         {
             T = time, At = c.At, Next = phase?.Kind == PhaseKind.Walk ? c.Next : null, Progress = c.Progress,
             Kind = phase?.Kind, Elapsed = phase == null ? 0 : phase.Seconds - phase.Left, Seconds = phase?.Seconds ?? 0,
-            Reach = phase?.Reach ?? 0, Angle = phase?.Angle ?? 0, Command = c.Command, Carrying = c.Carrying,
+            Reach = phase?.Reach ?? 0, Angle = phase?.Angle ?? 0, Spiral = phase?.Spiral ?? false, Command = c.Command, Carrying = c.Carrying,
             UsesUp = phase?.UsesUp ?? false,
         });
         // (Never more than a few steps' worth: the drawing trims them as it passes, but nothing is drawn while hidden.)
@@ -264,7 +265,9 @@ public partial class GardenView
     {
         float u = k.Seconds > 0 ? (float)(elapsed / k.Seconds) : 1;
         float out_ = k.Reach * (1 - Mathf.Abs(2 * u - 1));
-        return At(k.At) + Vector2.FromAngle(k.Angle) * out_ * k.At.Spec.Radius;
+        // A spiral (Tend's): the same out and back, turning once round the part at an even rate as it goes.
+        float angle = k.Spiral ? k.Angle + Mathf.Tau * u : k.Angle;
+        return At(k.At) + Vector2.FromAngle(angle) * out_ * k.At.Spec.Radius;
     }
 
     void DrawCrawlers()

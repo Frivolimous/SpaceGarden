@@ -109,6 +109,8 @@ public sealed class Phase
     public double Seconds, Left;
     // A loop's reach (0.3 to 1, in the old magnitude's units) and heading, for drawing.
     public float Reach, Angle;
+    // A loop drawn as a slow spiral out and back in, one turn, rather than a line out and back (Tend's).
+    public bool Spiral;
     // A stand that uses up the fruit carried (eating it, or handing it over: drawn shrinking to nothing).
     public bool UsesUp;
     // What happens as it ends.
@@ -652,11 +654,12 @@ sealed class TendCommand : Command
         });
     }
 
-    // Idle loops about the grove while its tend lasts.
-    static void Bob(Crawler crawler, Colony colony, PlantNode grove) => colony.Loop(crawler, 1, () =>
+    // Slow spirals about the grove while its tend lasts (Jeremy, playtest 3, Dec 13: "a slow circle / spiral instead of a
+    // fast line"; they were idle loops at full pace).
+    static void Bob(Crawler crawler, Colony colony, PlantNode grove) => colony.Loop(crawler, Tuning.CrawlerTendPace, () =>
     {
         if (grove.Tending > 0 && crawler.At == grove && !grove.Removed) Bob(crawler, colony, grove);
-    });
+    }, spiral: true);
 }
 
 // Ponder (deep purple; new, Jeremy, Dec 5): weight CrawlerPonderWeight (×3 loved). It stands and thinks where it is for
@@ -1394,11 +1397,11 @@ public sealed class Colony
 
     // One idle loop about the part it stands on (the old startIdleLoop and updateIdle): out to a reach of 0.3 to 1 and
     // back, at speed × pace × LoopScale ÷ the part's radius a second, so it takes longer about a bigger part.
-    internal void Loop(Crawler c, double pace, Action? then)
+    internal void Loop(Crawler c, double pace, Action? then, bool spiral = false)
     {
         float reach = 0.3f + 0.7f * (float)Dice.NextDouble();
         float angle = (float)(Dice.NextDouble() * Math.Tau - Math.PI);
-        c.Plan.Enqueue(new Phase { Kind = PhaseKind.Loop, Pace = pace, Reach = reach, Angle = angle, Then = then });
+        c.Plan.Enqueue(new Phase { Kind = PhaseKind.Loop, Pace = pace, Reach = reach, Angle = angle, Spiral = spiral, Then = then });
     }
 
     internal void Stand(Crawler c, double seconds, Action? then, bool usesUp = false) =>
