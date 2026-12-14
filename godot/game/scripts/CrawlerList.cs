@@ -11,6 +11,8 @@ public partial class CrawlerList : MarginContainer
 {
     const double RefreshSeconds = 0.25;
     const int MaxRows = 12;
+    const string MarkTip = "Mark this crawler for the Shaman to execute. You can take it back until a Shaman starts the job.";
+    const string UnmarkTip = "Take the mark back. No Shaman has started the job yet.";
 
     public event Action<Crawler?>? Hovered;
     public event Action<Crawler>? Picked;
@@ -119,13 +121,14 @@ public partial class CrawlerList : MarginContainer
         row.Action.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.Loves = Cell(UiStyle.FontBody(), 0, HorizontalAlignment.Right);
         // Execute (7e): a faint ✕ at the row's end, red once marked; here rather than on the crawler's card, and one
-        // click marks it, final, with no confirm step (Jeremy, playtest 3, Dec 14: the confirm widened it into a word). Kept in place, unseen, when it can't be
-        // marked, so the columns hold.
-        row.Mark = new ConfirmButton("", "Execute?", "Mark this crawler for the Shaman to execute. It can't be undone.",
-            ConfirmButton.Glyph.Cross, asks: false);
+        // click marks it, with no confirm step (Jeremy, playtest 3, Dec 14: the confirm widened it into a word). A
+        // second click takes the mark back until a Shaman starts the job (Jeremy, playtest 3, Dec 14). Kept in place,
+        // unseen, when it can't be marked, so the columns hold.
+        row.Mark = new ConfirmButton("", "Execute?", MarkTip, ConfirmButton.Glyph.Cross, asks: false);
         row.Mark.Confirmed += () =>
         {
-            if (row.Crawler is { } c && shown?.FlagCrawler(c) == true) refreshTimer = 0;
+            if (row.Crawler is not { } c || shown is not { } g) return;
+            if (c.Flagged ? g.UnflagCrawler(c) : g.FlagCrawler(c)) refreshTimer = 0;
         };
         line.AddChild(row.Mark);
         row.MouseEntered += () => Hover(row);
@@ -196,9 +199,10 @@ public partial class CrawlerList : MarginContainer
             row.Action.LabelSettings.FontColor = Card.CommandInk(c.Command);
             row.Loves.Text = CommandLook.Loves(c);
             row.Loves.LabelSettings.FontColor = Card.CommandInk(c.Preference);
-            bool markable = garden.Colony.CanFlag(c);
-            row.Mark.Disabled = !markable;
-            row.Mark.MouseFilter = markable ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+            bool markable = garden.Colony.CanFlag(c), takeBack = garden.Colony.CanUnflag(c);
+            row.Mark.Disabled = !markable && !takeBack;
+            row.Mark.MouseFilter = markable || takeBack ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+            row.Mark.TooltipText = takeBack ? UnmarkTip : MarkTip;
             row.Mark.Lit = c.Flagged;
             row.Mark.Modulate = markable || c.Flagged ? Colors.White : Colors.Transparent;
         }

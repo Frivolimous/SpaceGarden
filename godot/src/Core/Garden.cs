@@ -1996,6 +1996,14 @@ public sealed class Garden
         UpdateBoosts();
     }
 
+    // The player takes a flag back, before a Shaman starts the job (Colony.CanUnflag). Logged for the playtest.
+    public bool UnflagCrawler(Crawler crawler)
+    {
+        if (!Colony.Unflag(crawler)) return false;
+        Tracking.Event("Unflagged", $"{crawler.Type.Kind} that loves to {CommandLook.Name(crawler.Preference)}");
+        return true;
+    }
+
     // Respec (Jeremy, Nov 3): a bloomed evolution taken back. Its effect and the caps it raised go (Apply in reverse;
     // the garden may be left over a cap, and stays so until the player prunes), an unlock goes if no other bloomed
     // evolution of its kind remains, and it leaves the record, freeing its seedling slot for a new seedling (whose
@@ -2282,7 +2290,7 @@ public sealed class Garden
         return true;
     }
 
-    // The player flags a crawler for Execute (7e; final): a Shaman will seek it. Logged for the playtest.
+    // The player flags a crawler for Execute (7e): a Shaman will seek it. Logged for the playtest.
     public bool FlagCrawler(Crawler crawler)
     {
         if (!Colony.Flag(crawler)) return false;

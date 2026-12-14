@@ -227,6 +227,41 @@ public class ShamanTests
         Assert.False(colony.Hungry); // (an execution isn't starving)
     }
 
+    // A mark can be taken back until a Shaman starts the job (Jeremy, playtest 3, Dec 14).
+    [Fact]
+    public void AMarkCanBeTakenBackUntilTheShamanStarts()
+    {
+        var garden = Line(out _, out var b, out _);
+        var colony = garden.Colony;
+        colony.Grant(Skill.Shaman);
+        colony.Grant(Skill.Execute);
+        var shaman = colony.Spawn(garden.Core, CrawlerTypes.Shaman);
+        Hold(colony, shaman);
+        var victim = colony.Spawn(b, CrawlerTypes.Crawler);
+        Hold(colony, victim);
+        Assert.False(colony.CanUnflag(victim)); // not marked
+        Assert.True(garden.FlagCrawler(victim));
+        Assert.True(colony.CanUnflag(victim));
+        Assert.True(garden.UnflagCrawler(victim));
+        Assert.False(victim.Flagged);
+        Assert.Equal(0, Command.All[CommandKind.Execute].Weight(shaman, colony));
+
+        Assert.True(garden.FlagCrawler(victim));
+        colony.SetCommand(shaman, CommandKind.Execute);
+        Assert.Same(victim, shaman.Victim);
+        Assert.False(colony.CanUnflag(victim)); // the Shaman has started
+        Assert.False(garden.UnflagCrawler(victim));
+        Assert.True(victim.Flagged);
+
+        // A marked Shaman: until it takes Get Executed itself.
+        var other = colony.Spawn(b, CrawlerTypes.Shaman);
+        Hold(colony, other);
+        Assert.True(garden.FlagCrawler(other));
+        Assert.True(colony.CanUnflag(other));
+        colony.SetCommand(other, CommandKind.GetExecuted);
+        Assert.False(colony.CanUnflag(other));
+    }
+
     // A Shaman that turns to anything else (or dies) lets its victim go, and another may seek it.
     [Fact]
     public void AVictimIsLetGoIfItsShamanStops()

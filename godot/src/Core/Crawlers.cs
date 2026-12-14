@@ -1214,12 +1214,24 @@ public sealed class Colony
     // (A Shaman too, since playtest 3, Dec 14: it executes itself; see GetExecutedCommand.)
     public bool CanFlag(Crawler c) => Owns(Skill.Execute) && !c.Flagged && !c.Dead;
 
-    // Flags it (final: there is no un-flagging); a Shaman seeks it next time it picks (see ExecuteCommand), or a flagged
-    // Shaman executes itself once its job ends.
+    // Flags it; a Shaman seeks it next time it picks (see ExecuteCommand), or a flagged Shaman executes itself once its
+    // job ends.
     public bool Flag(Crawler c)
     {
         if (!CanFlag(c)) return false;
         c.Flagged = true;
+        return true;
+    }
+
+    // Whether the player can take a flag back (Jeremy, playtest 3, Dec 14): until a Shaman starts the job, that is
+    // until one has chosen it (ExecuteCommand) or, for a flagged Shaman, until it takes Get Executed itself.
+    public bool CanUnflag(Crawler c) => c.Flagged && !c.Dead && !c.ExecuteDue && HuntedBy(c) == null &&
+        !(SelfExecutes(c) && c.Command == CommandKind.GetExecuted);
+
+    public bool Unflag(Crawler c)
+    {
+        if (!CanUnflag(c)) return false;
+        c.Flagged = false;
         return true;
     }
 
