@@ -31,6 +31,7 @@ public partial class CrawlerList : MarginContainer
         public Crawler? Crawler;
         public Label Type = null!, Health = null!, Action = null!, Loves = null!;
         public TextureRect Blessed = null!; // the Shaman's sparkle, while blessed
+        public TextureRect Execute = null!; // a red ✕, while marked for Execute
     }
 
     public CrawlerList()
@@ -109,6 +110,16 @@ public partial class CrawlerList : MarginContainer
             CustomMinimumSize = new Vector2(UiStyle.Px(10), UiStyle.Px(10)), SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
         line.AddChild(row.Blessed);
+        // Marked for Execute: a small red ✕ (the Plus shape turned an eighth), in its own kept slot (Jeremy, Dec 14).
+        float mark = UiStyle.Px(9);
+        row.Execute = new TextureRect
+        {
+            Texture = Textures.Shape(Shape.Plus), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore,
+            CustomMinimumSize = new Vector2(mark, mark), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            PivotOffset = new Vector2(mark, mark) / 2, Rotation = Mathf.Pi / 4,
+        };
+        line.AddChild(row.Execute);
         row.Health = Cell(UiStyle.FontBody(), UiStyle.Px(50), HorizontalAlignment.Right); // (room for "150%")
         // (The action takes the room left, so "Loves to X" lines up on the right whatever the action says.)
         row.Action = Cell(UiStyle.FontBody(), UiStyle.Px(96));
@@ -175,6 +186,7 @@ public partial class CrawlerList : MarginContainer
             // A crawler flagged for Execute (7e): its type in Danger.
             row.Type.LabelSettings.FontColor = c.Flagged ? UiStyle.Danger : UiStyle.TextDim;
             row.Blessed.Modulate = c.Blessed > 0 ? Colors.White : Colors.Transparent;
+            row.Execute.Modulate = c.Flagged ? UiStyle.Danger : Colors.Transparent;
             row.Health.Text = Card.HealthText(c.Health);
             row.Health.LabelSettings.FontColor = Card.HealthInk(c.Health);
             row.Action.Text = CommandLook.Action(c);

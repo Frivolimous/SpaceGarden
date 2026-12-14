@@ -58,7 +58,7 @@ public static class SkillMap
         Job(Skill.Shaman, "Shaman", "Shaman", "Sha", "The Shaman appears (at most 1). Bless: a crawler on or next to its part is 25% faster for 30 s"),
         Boost(Skill.Bless2, "Shaman", "Bless II", "Bl", "Bless gives 10% more speed (35%)"),
         Job(Skill.Buff, "Buff", "Buff", "Buf", "The Shaman learns Buff: it walks to a part without a buff and buffs it"),
-        Job(Skill.Execute, "Execute", "Execute", "Ex", "The Shaman learns Execute, and crawlers get a Flag button: it seeks out a flagged crawler and executes it"),
+        Job(Skill.Execute, "Execute", "Execute", "Ex", "The Shaman learns Execute, and crawlers get an Execute button: it seeks out a marked crawler and executes it"),
         Boost(Skill.ExtraShaman, "Extra Shaman", "Extra Shaman", "+1", "Shamans: at most 2"),
         Job(Skill.Elite, "Elite", "Elite", "Eli", "The Elite appears (at most 1): 50% more health and speed, hungry 25% slower; it never breeds"),
         Boost(Skill.EliteSpeed, "Elite", "Elite Speed", "Spd", "The Elite moves 50% faster"),

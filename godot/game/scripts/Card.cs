@@ -36,7 +36,7 @@ public partial class Card : PanelContainer
     // their row; Picked passes on a switch's view (or none).
     ViewSwitches? views;
     Control viewsRow = null!;
-    // The crawler card's Flag button (7e), and the garden it flags in (the last one shown).
+    // The crawler card's Execute button (7e), and the garden it flags in (the last one shown).
     Control flagRow = null!;
     Garden? flagGarden;
     public event Action<HeatView>? ViewPicked;
@@ -135,9 +135,9 @@ public partial class Card : PanelContainer
         viewsRow = UiStyle.Padded(views, 0, GroupGap, 0, 0);
         viewsRow.Visible = ShowsGarden;
         column.AddChild(viewsRow);
-        // A crawler's Flag button (step 7e: Execute), a group gap under its rows: it asks before it flags, as the flag is
+        // A crawler's Execute button (step 7e; called Flag until Jeremy, playtest 3, Dec 14), a group gap under its rows: it asks before it flags, as the flag is
         // final.
-        var flag = new ConfirmButton("Flag", "Flag for Execute", "Mark this crawler for the Shaman to execute. It can't be undone.")
+        var flag = new ConfirmButton("Execute", "Execute?", "Mark this crawler for the Shaman to execute. It can't be undone.")
         {
             SizeFlagsHorizontal = SizeFlags.ShrinkBegin, // (left-aligned, as the view switches: ui-style.md 3.2)
         };
@@ -415,7 +415,7 @@ public partial class Card : PanelContainer
         // In a Shrine's reach (7g): all its wisdom, the bonus more.
         if (garden.Colony.InShrineReach(crawler))
             Row(ref used, "Shrine in range", ($"+{garden.ShrineBonus:0%} wisdom", UiStyle.KindInk(NodeKind.Shrine)));
-        if (crawler.Flagged) Row(ref used, "Flagged", ("for Execute", UiStyle.Danger));
+        if (crawler.Flagged) Row(ref used, "Execute", ("marked", UiStyle.Danger)); // (was "Flagged for Execute": Jeremy, playtest 3, Dec 14, just "execute")
     }
 
     public static string CrawlerName(CrawlerKind kind) => kind.ToString();
