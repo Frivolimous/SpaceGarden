@@ -71,6 +71,7 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
   - With the fix they ate **47.8**. The fix moves only a few power in that garden: about a dozen spills of 0–9 power each, from Lichens that incoming clumps had pushed just past full. With seedlings spilling too, as first built, it was **52.6**.
   - Spills that small can't raise eating directly. They send the garden's dice down another 72-hour path, and in this one the far Homes ripen their Berries less full, so a crawler eats more of them for the same health.
   - It reads as the same fragility already flagged: Homes at upkeep 10 in the worst spots ("the Home and grove requirements" conflict, `DESIGN.md`, Built in 7g). It's left failing beside the two known cases for the tuning pass, not tuned here.
+- **Crawler skill costs need to accelerate more quickly** (balance; Jeremy, Dec 14). Jeremy's playtest garden is at **16 skills bought and +29 wisdom a minute**. The nth skill costs 120 × `SkillGrowth`^(n−1) × n^`SkillPower` wisdom, now 1.025 and 0.77 (`Tuning.cs` 499–500), so the 17th costs about 1,580, under an hour's wisdom there. Curves to be worked on later; nothing changed. Options weighed (cost of the 10th / 20th): now 882 / 1,926; growth 1.05 → 1,096 / 3,045; growth 1.08 → 1,413 / 5,200; power 1.0 → 1,499 / 3,837; power 1.3 → 2,990 / 9,425.
 
 ## Design questions
 
