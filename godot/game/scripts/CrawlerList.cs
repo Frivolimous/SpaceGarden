@@ -118,11 +118,11 @@ public partial class CrawlerList : MarginContainer
         row.Action = Cell(UiStyle.FontBody(), UiStyle.Px(96));
         row.Action.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.Loves = Cell(UiStyle.FontBody(), 0, HorizontalAlignment.Right);
-        // Execute (7e): a faint ✕ at the row's end that asks before it marks, as the mark is final, and red once marked;
-        // here rather than on the crawler's card (Jeremy, playtest 3, Dec 14). Kept in place, unseen, when it can't be
+        // Execute (7e): a faint ✕ at the row's end, red once marked; here rather than on the crawler's card, and one
+        // click marks it, final, with no confirm step (Jeremy, playtest 3, Dec 14: the confirm widened it into a word). Kept in place, unseen, when it can't be
         // marked, so the columns hold.
         row.Mark = new ConfirmButton("", "Execute?", "Mark this crawler for the Shaman to execute. It can't be undone.",
-            ConfirmButton.Glyph.Cross);
+            ConfirmButton.Glyph.Cross, asks: false);
         row.Mark.Confirmed += () =>
         {
             if (row.Crawler is { } c && shown?.FlagCrawler(c) == true) refreshTimer = 0;
@@ -185,7 +185,6 @@ public partial class CrawlerList : MarginContainer
             var row = i < rows.Count ? rows[i] : MakeRow();
             var c = sorted[i];
             row.Visible = true;
-            if (row.Crawler != c) row.Mark.Disarm(); // (rows re-sort: an armed ✕ never passes to another crawler)
             row.Crawler = c;
             row.Type.Text = Card.CrawlerName(c.Type.Kind);
             // A crawler flagged for Execute (7e): its type in Danger.

@@ -289,7 +289,9 @@ public partial class ConfirmButton : Button
     bool lit;
 
     // (An empty label draws a small bin instead, as the Almanac's Delete: Jeremy, Nov 3; or a cross, as Execute.)
-    public ConfirmButton(string label, string confirm, string tooltip, Glyph glyph = Glyph.Bin)
+    // (Asks false: no confirm step, the first click fires Confirmed: the Crawlers list's Execute, Jeremy, playtest 3,
+    // Dec 14, so it never widens into a word.)
+    public ConfirmButton(string label, string confirm, string tooltip, Glyph glyph = Glyph.Bin, bool asks = true)
     {
         this.label = label;
         this.glyph = glyph;
@@ -304,7 +306,7 @@ public partial class ConfirmButton : Button
         Pressed += () =>
         {
             if (Ignore?.Invoke() == true) return;
-            if (armed > 0)
+            if (armed > 0 || !asks)
             {
                 Disarm();
                 Confirmed?.Invoke();
@@ -316,7 +318,7 @@ public partial class ConfirmButton : Button
         };
     }
 
-    public void Disarm()
+    void Disarm()
     {
         armed = 0;
         Text = label;
