@@ -274,13 +274,25 @@ public partial class ConfirmButton : Button
     const double ConfirmSeconds = 3;
     static float BinSize => UiStyle.Px(24);
 
-    readonly string label, confirm;
-    double armed;
+    // What an empty label draws instead: a bin (the Almanac's Delete) or a cross (the Crawlers list's Execute).
+    public enum Glyph { Bin, Cross }
 
-    // (An empty label draws a small bin instead, as the Almanac's Delete: Jeremy, Nov 3.)
-    public ConfirmButton(string label, string confirm, string tooltip)
+    readonly string label, confirm;
+    readonly Glyph glyph;
+    double armed;
+    // The glyph drawn in Danger, still (a crawler already marked for Execute).
+    public bool Lit
+    {
+        get => lit;
+        set { if (lit != value) { lit = value; QueueRedraw(); } }
+    }
+    bool lit;
+
+    // (An empty label draws a small bin instead, as the Almanac's Delete: Jeremy, Nov 3; or a cross, as Execute.)
+    public ConfirmButton(string label, string confirm, string tooltip, Glyph glyph = Glyph.Bin)
     {
         this.label = label;
+        this.glyph = glyph;
         this.confirm = confirm;
         TooltipText = tooltip;
         FocusMode = FocusModeEnum.None;
@@ -304,14 +316,14 @@ public partial class ConfirmButton : Button
         };
     }
 
-    void Disarm()
+    public void Disarm()
     {
         armed = 0;
         Text = label;
         UiStyle.Style(this, UiStyle.ButtonKind.Quiet);
         if (label != "") return;
         // The bin: no box, only the drawing.
-        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
             AddThemeStyleboxOverride(state, new StyleBoxEmpty());
         CustomMinimumSize = new Vector2(BinSize, BinSize);
         Size = CustomMinimumSize; // (back from the wider Armed pill)
@@ -332,7 +344,14 @@ public partial class ConfirmButton : Button
         if (label != "" || armed > 0) return;
         var c = Size / 2;
         UiStyle.ScaleAround(this, c);
-        var ink = IsHovered() ? UiStyle.Danger : UiStyle.TextFaint;
+        var ink = IsHovered() || lit ? UiStyle.Danger : UiStyle.TextFaint;
+        if (glyph == Glyph.Cross)
+        {
+            // A cross: two strokes corner to corner (Execute; Jeremy, playtest 3, Dec 14).
+            DrawLine(c + new Vector2(-4, -4), c + new Vector2(4, 4), ink, 1.6f, true);
+            DrawLine(c + new Vector2(-4, 4), c + new Vector2(4, -4), ink, 1.6f, true);
+            return;
+        }
         DrawLine(c + new Vector2(-5.5f, -4), c + new Vector2(5.5f, -4), ink, 1.4f, true);
         DrawLine(c + new Vector2(-1.5f, -5.5f), c + new Vector2(1.5f, -5.5f), ink, 1.4f, true);
         DrawPolyline([c + new Vector2(-4, -3), c + new Vector2(-3.2f, 5), c + new Vector2(3.2f, 5), c + new Vector2(4, -3)], ink, 1.3f, true);

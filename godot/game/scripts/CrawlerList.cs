@@ -23,6 +23,9 @@ public partial class CrawlerList : MarginContainer
     Row? hovered;
     readonly List<Crawler> sorted = new();
 
+    // The garden shown (the Execute buttons mark in it).
+    Garden? shown;
+
     // The crawler selected now (its row lit).
     public Crawler? Selected;
 
@@ -31,7 +34,7 @@ public partial class CrawlerList : MarginContainer
         public Crawler? Crawler;
         public Label Type = null!, Health = null!, Action = null!, Loves = null!;
         public TextureRect Blessed = null!; // the Shaman's sparkle, while blessed
-        public TextureRect Execute = null!; // a red ✕, while marked for Execute
+        public ConfirmButton Mark = null!; // Execute: a faint ✕ that asks first while it can be marked, red once marked
     }
 
     public CrawlerList()
@@ -110,21 +113,21 @@ public partial class CrawlerList : MarginContainer
             CustomMinimumSize = new Vector2(UiStyle.Px(10), UiStyle.Px(10)), SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
         line.AddChild(row.Blessed);
-        // Marked for Execute: a small red ✕ (the Plus shape turned an eighth), in its own kept slot (Jeremy, Dec 14).
-        float mark = UiStyle.Px(9);
-        row.Execute = new TextureRect
-        {
-            Texture = Textures.Shape(Shape.Plus), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore,
-            CustomMinimumSize = new Vector2(mark, mark), SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            PivotOffset = new Vector2(mark, mark) / 2, Rotation = Mathf.Pi / 4,
-        };
-        line.AddChild(row.Execute);
         row.Health = Cell(UiStyle.FontBody(), UiStyle.Px(50), HorizontalAlignment.Right); // (room for "150%")
         // (The action takes the room left, so "Loves to X" lines up on the right whatever the action says.)
         row.Action = Cell(UiStyle.FontBody(), UiStyle.Px(96));
         row.Action.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.Loves = Cell(UiStyle.FontBody(), 0, HorizontalAlignment.Right);
+        // Execute (7e): a faint ✕ at the row's end that asks before it marks, as the mark is final, and red once marked;
+        // here rather than on the crawler's card (Jeremy, playtest 3, Dec 14). Kept in place, unseen, when it can't be
+        // marked, so the columns hold.
+        row.Mark = new ConfirmButton("", "Execute?", "Mark this crawler for the Shaman to execute. It can't be undone.",
+            ConfirmButton.Glyph.Cross);
+        row.Mark.Confirmed += () =>
+        {
+            if (row.Crawler is { } c && shown?.FlagCrawler(c) == true) refreshTimer = 0;
+        };
+        line.AddChild(row.Mark);
         row.MouseEntered += () => Hover(row);
         row.MouseExited += () =>
         {
@@ -171,6 +174,7 @@ public partial class CrawlerList : MarginContainer
 
     public void Update(Garden garden, double delta)
     {
+        shown = garden;
         if (!Visible || (refreshTimer -= delta) > 0) return;
         refreshTimer = RefreshSeconds;
         sorted.Clear();
@@ -181,18 +185,23 @@ public partial class CrawlerList : MarginContainer
             var row = i < rows.Count ? rows[i] : MakeRow();
             var c = sorted[i];
             row.Visible = true;
+            if (row.Crawler != c) row.Mark.Disarm(); // (rows re-sort: an armed ✕ never passes to another crawler)
             row.Crawler = c;
             row.Type.Text = Card.CrawlerName(c.Type.Kind);
             // A crawler flagged for Execute (7e): its type in Danger.
             row.Type.LabelSettings.FontColor = c.Flagged ? UiStyle.Danger : UiStyle.TextDim;
             row.Blessed.Modulate = c.Blessed > 0 ? Colors.White : Colors.Transparent;
-            row.Execute.Modulate = c.Flagged ? UiStyle.Danger : Colors.Transparent;
             row.Health.Text = Card.HealthText(c.Health);
             row.Health.LabelSettings.FontColor = Card.HealthInk(c.Health);
             row.Action.Text = CommandLook.Action(c);
             row.Action.LabelSettings.FontColor = Card.CommandInk(c.Command);
             row.Loves.Text = CommandLook.Loves(c);
             row.Loves.LabelSettings.FontColor = Card.CommandInk(c.Preference);
+            bool markable = garden.Colony.CanFlag(c);
+            row.Mark.Disabled = !markable;
+            row.Mark.MouseFilter = markable ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+            row.Mark.Lit = c.Flagged;
+            row.Mark.Modulate = markable || c.Flagged ? Colors.White : Colors.Transparent;
         }
         for (int i = sorted.Count; i < rows.Count; i++)
         {

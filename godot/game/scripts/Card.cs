@@ -36,9 +36,6 @@ public partial class Card : PanelContainer
     // their row; Picked passes on a switch's view (or none).
     ViewSwitches? views;
     Control viewsRow = null!;
-    // The crawler card's Execute button (7e), and the garden it flags in (the last one shown).
-    Control flagRow = null!;
-    Garden? flagGarden;
     public event Action<HeatView>? ViewPicked;
 
     // The view switched on now; and switched without telling anyone (the widget ends it as the card closes).
@@ -135,19 +132,6 @@ public partial class Card : PanelContainer
         viewsRow = UiStyle.Padded(views, 0, GroupGap, 0, 0);
         viewsRow.Visible = ShowsGarden;
         column.AddChild(viewsRow);
-        // A crawler's Execute button (step 7e; called Flag until Jeremy, playtest 3, Dec 14), a group gap under its rows: it asks before it flags, as the flag is
-        // final.
-        var flag = new ConfirmButton("Execute", "Execute?", "Mark this crawler for the Shaman to execute. It can't be undone.")
-        {
-            SizeFlagsHorizontal = SizeFlags.ShrinkBegin, // (left-aligned, as the view switches: ui-style.md 3.2)
-        };
-        flag.Confirmed += () =>
-        {
-            if (Crawler is { } c && flagGarden?.FlagCrawler(c) == true) refreshTimer = 0;
-        };
-        flagRow = UiStyle.Padded(flag, 0, GroupGap, 0, 0);
-        flagRow.Visible = false;
-        column.AddChild(flagRow);
     }
 
     Label buffTime = null!, chargeTime = null!;
@@ -189,7 +173,6 @@ public partial class Card : PanelContainer
         ShowsGarden = garden;
         ShowsMotes = motes;
         viewsRow.Visible = garden;
-        flagRow.Visible = false;
         refreshTimer = 0;
         if (wasOpen) return;
         Appear(true);
@@ -392,8 +375,6 @@ public partial class Card : PanelContainer
     {
         heading.Text = CrawlerName(crawler.Type.Kind);
         heading.LabelSettings.FontColor = CommandInk(crawler.Preference);
-        flagGarden = garden;
-        flagRow.Visible = !crawler.Dead && garden.Colony.CanFlag(crawler);
         buffed.Visible = buffTime.Visible = moonlit.Visible = charged.Visible = chargeTime.Visible = false;
         if (crawler.Dead)
         {
