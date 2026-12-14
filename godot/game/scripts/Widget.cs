@@ -616,6 +616,7 @@ public partial class Widget : Node
         hubPanel.SetAway(mode != DisplayMode.Active);
         motesWindow.SetAway(mode != DisplayMode.Active);
         crawlersWindow.SetAway(mode != DisplayMode.Active);
+        skillMap.SetAway(mode != DisplayMode.Active); // (missed at first; Jeremy, playtest 3, Dec 14)
         if (mode != DisplayMode.Active)
         {
             SetBuilding(false);

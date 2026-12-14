@@ -65,6 +65,8 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
   - It builds but hasn't been checked on screen.
 - **Tending crawlers spiral slowly** (request; Jeremy, Dec 13: "tending crawlers move too quickly on the node. make it move in a slow circle / spiral instead of a fast line"). While a grove's tend lasts, the crawler's loops (`TendCommand.Bob`) now go at `Tuning.CrawlerTendPace`, 0.15 of an idle loop's pace. That is about 1–4 s each on a grove, where they took a fraction of a second. Each is drawn as a spiral: out and back as before, turning once round the part at an even rate (`Phase.Spiral`, `GardenView.LoopAt`). Other loops are unchanged.
   - A crawler may stay up to one spiral past the tend's 7 s, since it checks at the end of each loop. Only the 2 known tests fail. It builds but hasn't been checked on screen.
+- **The skill map fades out in Ambient like the other panels** (bug; Jeremy, Dec 14: "skill map should disappear in ambient like other panels"). Leaving Active puts every floating panel away (`Widget.SetMode` calls `SetAway` on each), but the skill map, added in 7d, was missed. It now gets the same call: it fades out in Ambient and Minimised, and comes back as it was in Active. Not checked on screen.
+
 ## For the tuning pass
 
 - **`FoodGateTests.AStableGardenFeedsItsCrawlersThroughThreeDaysAway` sits on its edge** (found with the Lichen overflow fix). In the stable garden (seed 1, three Homes in the far labs' places, 72 h caught up), the crawlers ate **39.7 Berries a crawler-hour** before the fix, right on the demand of 39.6 (`Demand()`: the drain × 3,600 ÷ a full Berry's 65 health points). The bound is 0.9–1.2 × demand, 35.6–47.5.
