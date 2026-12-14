@@ -201,11 +201,17 @@ public partial class GardenView
                 at += new Vector2(0, -6 * Mathf.Abs(Mathf.Sin(f * Mathf.Pi * 2)));
             }
             // Dance: a hop a second on the core for as long as it dances (DESIGN.md, Built in 7d: "hops on it 7 times,
-            // a second each"; it had no animation, Jeremy, playtest 3, Dec 14).
+            // a second each"; it had no animation, Jeremy, playtest 3, Dec 14), each to a random spot on the core
+            // (Jeremy, Dec 14: "hop to a random location on the core though each time").
             if (k.Command == CommandKind.Dance && k.Kind == PhaseKind.Stand && k.Seconds > 0)
             {
-                float t = (float)Math.Clamp(k.Elapsed + since, 0, k.Seconds);
-                at += new Vector2(0, -6 * Mathf.Abs(Mathf.Sin(t * Mathf.Pi)));
+                double t = Math.Clamp(k.Elapsed + since, 0, k.Seconds);
+                int last = Math.Max(0, (int)Math.Ceiling(k.Seconds) - 1);
+                int hop = Math.Min((int)t, last);
+                float f = (float)Math.Clamp(t - hop, 0, 1);
+                var from = DanceSpot(c, k.T - k.Elapsed, hop - 1);
+                var to = hop == last ? Vector2.Zero : DanceSpot(c, k.T - k.Elapsed, hop); // (the last lands back in the centre, where it walks off from)
+                at += from.Lerp(to, f) * k.At.Spec.Radius + new Vector2(0, -6 * Mathf.Sin(f * Mathf.Pi));
             }
         }
         // Frustrated: a small tremble on top of its quick loops (the old jitter), so it reads as upset, not busy.
@@ -256,6 +262,17 @@ public partial class GardenView
     {
         const float s = 1.70158f;
         return t * t * ((s + 1) * t - s);
+    }
+
+    // Where a dancer's nth hop lands, as a share of the core's radius: a random spot within DanceSpread of its centre,
+    // the same every frame for that crawler, dance (by its start time) and hop. Before the first hop, the centre.
+    const float DanceSpread = 0.6f;
+
+    static Vector2 DanceSpot(Crawler c, double start, int hop)
+    {
+        if (hop < 0) return Vector2.Zero;
+        var rng = new Random(HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c), start, hop));
+        return Vector2.FromAngle((float)(rng.NextDouble() * Math.Tau)) * DanceSpread * Mathf.Sqrt((float)rng.NextDouble());
     }
 
     // Where a keyframe's pose is now (the parts have moved since): on its part, part way along its link, or out on a loop.
