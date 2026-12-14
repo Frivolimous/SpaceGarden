@@ -149,6 +149,9 @@ public class HubTests
         Assert.Equal(["+30% chance to double a mote's value", "core +60% power gen", $"{Tuning.HubTripleChance * 100:0}% chance to triple"],
             Hubs.Path(NodeKind.Amplifier).CompleteLines());
         Assert.Equal("+3 links", Hubs.Path(NodeKind.Hub).CompleteLines()[0]);
+        // A level 5 that raises its level 3 shows alone, or as the two together (Jeremy, playtest 3, Dec 14).
+        Assert.Equal(["+100% genes and drain", $"Faded motes give the core {Tuning.HubFadedGenes5:0%}"], Hubs.Path(NodeKind.Lab).CompleteLines());
+        Assert.Equal(["+100% growth", "+3 fruit slots"], Hubs.Path(NodeKind.Grove).CompleteLines());
     }
 
     [Fact]

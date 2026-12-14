@@ -143,7 +143,7 @@ public class HomePathTests
         Assert.Equal(4, Hubs.Path(NodeKind.WildHome).Costs.Sum());
         Assert.Equal(108, Hubs.TotalPoints);
         // The panel's complete lines.
-        Assert.Equal(["−40% drain", "+1 Berry", "+1 Berry"], Hubs.Path(NodeKind.Home).CompleteLines());
+        Assert.Equal(["−40% drain", "+2 Berries"], Hubs.Path(NodeKind.Home).CompleteLines());
         Assert.Equal(["+3 Berries", "Homes −7.5% drain", "+1 Berry"], Hubs.Path(NodeKind.WildHome).CompleteLines());
         Assert.Equal(["+30% wisdom near it", "Homes −7.5% drain", "Reach from 3 links to 4"], Hubs.Path(NodeKind.Shrine).CompleteLines());
     }

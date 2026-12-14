@@ -29,6 +29,9 @@ public sealed record HubMilestone(int Level, string Text)
     public float BudGrow { get; init; } = 1;
     public float StoreAdd { get; init; } // power store added flat, after the multipliers (the stem's, Nov 3)
     public float LeafGen { get; init; } // power made, and sent on, once all its leaves are out (the Lichen's, Nov 3)
+    // Where it takes over the path's earlier milestones (a level 5 that raises its level 3): the complete path's one
+    // line for them all, in their place (Jeremy, playtest 3, Dec 14: "where the 5 is an enhancement of 3 only show the 5").
+    public string? Whole { get; init; }
 }
 
 // A kind's path in the Hub's panel: each level's cost in points (so its number of levels), what every level gives
@@ -43,7 +46,8 @@ public sealed record HubPath(NodeKind Kind, int[] Costs, string PerLevel, HubEff
     public HubMilestone? MilestoneAt(int level) => Milestones.FirstOrDefault(m => m.Level == level);
 
     // What the whole path gives once complete (Jeremy, Nov 7), a line each: every level's share times the levels (the
-    // shares add up: "+20% transfer" five times is "+100% transfer"), then every milestone.
+    // shares add up: "+20% transfer" five times is "+100% transfer"), then every milestone, but where a later one has a
+    // Whole line, that line alone in place of it and those before it.
     public IReadOnlyList<string> CompleteLines()
     {
         var lines = PerLevel.Split("; ").Select(part =>
@@ -53,7 +57,9 @@ public sealed record HubPath(NodeKind Kind, int[] Costs, string PerLevel, HubEff
                     .ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
             return total.EndsWith(" link") ? total + "s" : total.EndsWith(" Berry") ? total[..^1] + "ies" : total;
         }).ToList();
-        lines.AddRange(Milestones.Select(m => m.Text));
+        int last = Array.FindLastIndex(Milestones, m => m.Whole != null);
+        if (last >= 0) lines.Add(Milestones[last].Whole!);
+        lines.AddRange(Milestones.Skip(last + 1).Select(m => m.Text));
         return lines;
     }
 }
@@ -102,15 +108,15 @@ public static class Hubs
                 new HubMilestone(5, "Power gen 50-100% with stored power, instead of 0-100%") { OutputFloor = 0.5f }),
             Path(grove, Basic, "+20% growth", [new(grove, HubAxis.Blobs, 0.2f)],
                 new HubMilestone(3, "+1 fruit slot") { Fruits = 1 },
-                new HubMilestone(5, "+2 fruit slots") { Fruits = 2 }),
+                new HubMilestone(5, "+2 fruit slots") { Fruits = 2, Whole = "+3 fruit slots" }),
             Path(lab, Basic, "+20% genes and drain", [new(lab, HubAxis.Blobs, 0.2f), new(lab, HubAxis.Upkeep, 0.2f)],
                 new HubMilestone(3, $"Faded motes give the core {Tuning.HubFadedGenes3:0%}"),
-                new HubMilestone(5, $"Faded motes give the core {Tuning.HubFadedGenes5:0%}")),
+                new HubMilestone(5, $"Faded motes give the core {Tuning.HubFadedGenes5:0%}") { Whole = $"Faded motes give the core {Tuning.HubFadedGenes5:0%}" }),
             // The Home's (the 7g design, Jeremy, Dec 10): its drain down a share of its base a level, and a Berry at
             // each milestone (3, 4, 5). No growth, and nothing of the skill map's crawler stats.
             Path(NodeKind.Home, Basic, $"−{Tuning.HomeUpkeepCut * 100:0.#}% drain", [new(NodeKind.Home, HubAxis.Upkeep, -Tuning.HomeUpkeepCut)],
                 new HubMilestone(3, "+1 Berry") { Fruits = 1 },
-                new HubMilestone(5, "+1 Berry") { Fruits = 1 }),
+                new HubMilestone(5, "+1 Berry") { Fruits = 1, Whole = "+2 Berries" }),
 
             Path(NodeKind.Amplifier, Short, "+10% chance to double a mote's value; core +20% power gen",
                 CorePower(NodeKind.Amplifier, HubAxis.Chance, 0.1f),

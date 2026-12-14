@@ -278,8 +278,9 @@ public partial class HubPanel : FloatingWindow
             }
             // What the next level gives: its milestone, or each level's share.
             int max = row.Path.MaxLevel;
-            // (Complete: everything the path now gives, a line each; Jeremy, Nov 7.)
-            row.Detail.Text = level >= max ? "Complete:\n" + string.Join("\n", row.Path.CompleteLines())
+            // (Complete: everything the path now gives, a line each; Jeremy, Nov 7. No "Complete:" heading since playtest 3,
+            // Dec 14: it took too much room, and Max on the button says it.)
+            row.Detail.Text = level >= max ? string.Join("\n", row.Path.CompleteLines())
                 : row.Path.MilestoneAt(level + 1) is { } next ? $"Next: {next.Text}" : $"Next: {row.Path.PerLevel}";
             // (The row's line may be clipped: the tooltip has the whole of it, then the path's milestones.)
             string tip = level >= max ? row.Milestones : $"{row.Detail.Text}.\n{row.Milestones}";
