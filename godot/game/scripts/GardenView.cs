@@ -671,7 +671,7 @@ public partial class GardenView : Node2D
     }
 
     // A catch-up under way (Main.StartCatchUp): a ring round the core filling clockwise from the top with the time
-    // grown, on a faint track on a soft dark edge as the hover ring, and a panel under it saying so.
+    // grown, on a faint track on a soft dark edge as the hover ring, and a panel in the middle of the plant saying so.
     StyleBoxFlat? catchUpPanel;
 
     void DrawCatchingUp()
@@ -685,7 +685,7 @@ public partial class GardenView : Node2D
             markLayer.DrawArc(core, r, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * done, Math.Max(3, (int)(64 * done)),
                 UiStyle.Text, 3, true);
 
-        // A big panel under the ring, at screen size (Jeremy, playtest 3, Dec 13: "big popup with text 'catching up'"):
+        // A big panel over the plant, at screen size (Jeremy, playtest 3, Dec 13: "big popup with text 'catching up'"):
         // "Catching up" in large type, and how far through it is.
         float k = GetViewport().GetCanvasTransform().X.Length(); // screen pixels per garden unit
         var titleFont = UiStyle.SemiBold;
@@ -696,11 +696,14 @@ public partial class GardenView : Node2D
         var noteExtent = UiStyle.Medium.GetStringSize(note, HorizontalAlignment.Left, -1, noteSize);
         float padX = UiStyle.Px(24), padY = UiStyle.Px(16), gap = UiStyle.Px(4);
         var box = new Vector2(Mathf.Max(titleExtent.X, noteExtent.X) + 2 * padX, titleExtent.Y + gap + noteExtent.Y + 2 * padY);
-        markLayer.DrawSetTransform(core + new Vector2(0, r + 8 / k), 0, new Vector2(1 / k, 1 / k));
-        markLayer.DrawStyleBox(catchUpPanel ??= UiStyle.Panel(), new Rect2(-box.X / 2, 0, box.X, box.Y));
-        markLayer.DrawString(titleFont, new Vector2(-titleExtent.X / 2, padY + titleFont.GetAscent(titleSize)), title,
+        // Centred on the middle of the plant (Jeremy, Dec 14: "in the middle of the plant, not under the core").
+        var (min, max) = garden.Bounds();
+        markLayer.DrawSetTransform((V(min) + V(max)) / 2, 0, new Vector2(1 / k, 1 / k));
+        float top = -box.Y / 2;
+        markLayer.DrawStyleBox(catchUpPanel ??= UiStyle.Panel(), new Rect2(-box.X / 2, top, box.X, box.Y));
+        markLayer.DrawString(titleFont, new Vector2(-titleExtent.X / 2, top + padY + titleFont.GetAscent(titleSize)), title,
             HorizontalAlignment.Left, -1, titleSize, UiStyle.Text);
-        markLayer.DrawString(UiStyle.Medium, new Vector2(-noteExtent.X / 2, padY + titleExtent.Y + gap + UiStyle.Medium.GetAscent(noteSize)),
+        markLayer.DrawString(UiStyle.Medium, new Vector2(-noteExtent.X / 2, top + padY + titleExtent.Y + gap + UiStyle.Medium.GetAscent(noteSize)),
             note, HorizontalAlignment.Left, -1, noteSize, UiStyle.TextDim);
         markLayer.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
     }
