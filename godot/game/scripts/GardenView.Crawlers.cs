@@ -303,31 +303,39 @@ public partial class GardenView
         float alpha = Ghosted ? GhostAlpha : 1;
         foreach (var l in loose)
             AddCarried(l.Fruit, l.At, l.Scale, alpha * (1 - BackIn(Mathf.Clamp(l.Age / DropSeconds, 0, 1))));
+        // A Shaman performing Execute is drawn last, over its victim (alive or dying) and everyone else (Jeremy,
+        // playtest 3, Dec 14: "the shaman should always be on a higher z-layer than the target").
         foreach (var body in bodies.Values)
-        {
-            if (!body.Placed) continue;
-            if (CrawlerHalos) crawlerHalos.AddRound(body.At, HaloRadius * 2 / 0.9f, HaloTint);
-            // Blessed (a Shaman's Bless): a subtle white pulse round it, about once a second, while it lasts
-            // (Jeremy, playtest 3, Dec 13).
-            if (body.Crawler.Blessed > 0)
-            {
-                float beat = 0.5f + 0.5f * Mathf.Sin((float)(Time.GetTicksMsec() / 1000.0) * Mathf.Tau * BlessPulsesPerSecond);
-                crawlerHalos.AddRound(body.At, bodyRadius * (3f + 1.2f * beat), new Color(1, 1, 1, 0.22f * beat * alpha));
-            }
-            if (body.Fruit != null) AddCarried(body.Fruit, body.FruitAt, body.FruitScale, alpha);
-            AddBody(body.At, body.Tint, alpha, body.Crawler.Type.Kind);
-        }
+            if (body.Command != CommandKind.Execute) AddLiving(body, alpha);
         foreach (var body in dyingNow)
         {
             // (The old animateDie: to black, and out, over a second.)
             float t = Mathf.Clamp(body.Dead / DieSeconds, 0, 1);
             AddBody(body.At, body.From.Lerp(Colors.Black, t), alpha * (1 - t), body.Crawler.Type.Kind);
         }
+        foreach (var body in bodies.Values)
+            if (body.Command == CommandKind.Execute) AddLiving(body, alpha);
         crawlerHalos.Draw(crawlerLayer, Textures.Disc);
         foreach (var (shape, batch) in carried) batch.Draw(crawlerLayer, Textures.Shape(shape));
         crawlerBodies.Draw(crawlerLayer, Textures.Shape(Shape.Circle));
         DrawCrawlerRing(HoveredCrawler);
         if (SelectedCrawler != HoveredCrawler) DrawCrawlerRing(SelectedCrawler);
+    }
+
+    // A living crawler's halo, blessing pulse, carried fruit and body.
+    void AddLiving(Body body, float alpha)
+    {
+        if (!body.Placed) return;
+        if (CrawlerHalos) crawlerHalos.AddRound(body.At, HaloRadius * 2 / 0.9f, HaloTint);
+        // Blessed (a Shaman's Bless): a subtle white pulse round it, about once a second, while it lasts
+        // (Jeremy, playtest 3, Dec 13).
+        if (body.Crawler.Blessed > 0)
+        {
+            float beat = 0.5f + 0.5f * Mathf.Sin((float)(Time.GetTicksMsec() / 1000.0) * Mathf.Tau * BlessPulsesPerSecond);
+            crawlerHalos.AddRound(body.At, bodyRadius * (3f + 1.2f * beat), new Color(1, 1, 1, 0.22f * beat * alpha));
+        }
+        if (body.Fruit != null) AddCarried(body.Fruit, body.FruitAt, body.FruitScale, alpha);
+        AddBody(body.At, body.Tint, alpha, body.Crawler.Type.Kind);
     }
 
     // A body: its dark edge (so it reads over a light window too), the tinted body, and a small glint, up and to the
