@@ -183,7 +183,8 @@ public class ShamanTests
         Assert.Equal(1, colony.ShamanBuffs);
     }
 
-    // Execute: the player flags a crawler (final); the Shaman seeks it, it trembles where it is, and dies Executed.
+    // Execute: the player flags a crawler (final); the Shaman follows it, it finishes its job and then waits to be
+    // executed (Jeremy, playtest 3, Dec 14), and dies Executed.
     [Fact]
     public void TheShamanSeeksAndExecutesAFlaggedCrawler()
     {
@@ -203,13 +204,22 @@ public class ShamanTests
         Assert.Equal(100, execute.Weight(shaman, colony));
 
         colony.SetCommand(shaman, CommandKind.Execute);
-        Assert.Equal(CommandKind.GetExecuted, victim.Command);
+        Assert.Equal(CommandKind.Ponder, victim.Command); // it carries on with its job
         Assert.Same(victim, shaman.Victim);
         Assert.Equal(0, execute.Weight(colony.Spawn(garden.Core, CrawlerTypes.Shaman), colony)); // no other Shaman goes
-        Live(garden, 2 / shaman.Speed - 0.5);
+        Live(garden, 2 / shaman.Speed + 3);
+        Assert.Same(b, shaman.At); // it came, and waits on the victim's part
         Assert.False(victim.Dead);
-        Assert.Same(b, victim.At); // it trembled where it stood
-        Live(garden, Tuning.ShamanCastSeconds + 1.5);
+        Assert.Equal(CommandKind.Ponder, victim.Command);
+
+        // Its job done, it takes GetExecuted (red) and waits where it is.
+        victim.Plan.Clear();
+        victim.Phase = null;
+        colony.Stand(victim, 0.1, null);
+        Live(garden, 0.2);
+        Assert.Equal(CommandKind.GetExecuted, victim.Command);
+        Assert.True(colony.ExecutionerNear(victim));
+        Live(garden, Tuning.ShamanCastSeconds + Tuning.ExecuteWaitSeconds + 1.5);
         Assert.True(victim.Dead);
         Assert.Equal(DeathCause.Executed, victim.Cause);
         Assert.Equal(1, colony.Executions);
@@ -229,6 +239,9 @@ public class ShamanTests
         var victim = colony.Spawn(b, CrawlerTypes.Crawler);
         garden.FlagCrawler(victim);
         colony.SetCommand(shaman, CommandKind.Execute);
+        victim.Plan.Clear(); // (its job ends: its next pick)
+        victim.Phase = null;
+        Live(garden, 0.1);
         Assert.Equal(CommandKind.GetExecuted, victim.Command);
         Hold(colony, shaman);
         Live(garden, 1.5);
@@ -236,6 +249,27 @@ public class ShamanTests
         Assert.False(victim.Dead);
         Assert.True(victim.Flagged);
         Assert.Equal(100, Command.All[CommandKind.Execute].Weight(shaman, colony));
+    }
+
+    // The victim trembles only while its Shaman is within 2 links (Jeremy, playtest 3, Dec 14).
+    [Fact]
+    public void TheExecutionerIsNearWithinTwoLinks()
+    {
+        var garden = Line(out var a, out _, out var lab);
+        var colony = garden.Colony;
+        colony.Grant(Skill.Shaman);
+        colony.Grant(Skill.Execute);
+        var shaman = colony.Spawn(garden.Core, CrawlerTypes.Shaman);
+        var victim = colony.Spawn(lab, CrawlerTypes.Crawler);
+        Hold(colony, victim);
+        garden.FlagCrawler(victim);
+        Assert.False(colony.ExecutionerNear(victim)); // no Shaman after it yet
+        colony.SetCommand(shaman, CommandKind.Execute);
+        Hold(colony, shaman);
+        shaman.Victim = victim; // (held, but still after it)
+        Assert.False(colony.ExecutionerNear(victim)); // 3 links
+        shaman.At = a;
+        Assert.True(colony.ExecutionerNear(victim)); // 2 links
     }
 
     [Fact]

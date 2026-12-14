@@ -216,7 +216,9 @@ public partial class GardenView
         }
         // Frustrated: a small tremble on top of its quick loops (the old jitter), so it reads as upset, not busy.
         // A victim trembles where it waits, and a Shaman casting Bless shakes a little (7e; the old vibrate).
-        if (command is CommandKind.Frustrated or CommandKind.GetExecuted or CommandKind.Bless)
+        // (A victim only once its Shaman is within ExecuteTrembleLinks: Jeremy, playtest 3, Dec 14.)
+        if (command is CommandKind.Frustrated or CommandKind.Bless
+            || command == CommandKind.GetExecuted && garden.Colony.ExecutionerNear(c))
             at += new Vector2((float)GD.RandRange(-0.8, 0.8), (float)GD.RandRange(-0.8, 0.8));
         body.At = at;
         body.Placed = true;

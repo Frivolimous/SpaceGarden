@@ -529,7 +529,10 @@ public static class Tuning
     // in ShamanCastSeconds, as a Buffer's mote would.
     public static readonly double[] ShamanBuffWeights = [60, 60, 40, 20];
     // Execute (Jeremy, Dec 10): weighs ShamanExecuteWeight while a flagged crawler waits that no other Shaman is after.
-    // It walks to it (the victim trembles where it is), takes ShamanCastSeconds to perform it, loops back and rests
-    // ShamanRestSeconds (the old 2000/60 ticks).
-    public const double ShamanExecuteWeight = 100, ShamanRestSeconds = 0.55;
+    // It follows it a link at a time (Jeremy, playtest 3, Dec 14: the victim finishes its job first, then gets
+    // executed), checking again every ExecuteWaitSeconds while it waits on the victim's part; takes ShamanCastSeconds to
+    // perform it, loops back and rests ShamanRestSeconds (the old 2000/60 ticks). The victim trembles only while its
+    // Shaman is within ExecuteTrembleLinks links of it.
+    public const double ShamanExecuteWeight = 100, ShamanRestSeconds = 0.55, ExecuteWaitSeconds = 0.5;
+    public const int ExecuteTrembleLinks = 2;
 }

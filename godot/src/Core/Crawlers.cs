@@ -760,10 +760,12 @@ sealed class BuffCommand : Command
 }
 
 // Execute (grey; the Shaman's; DESIGN.md, Decided Dec 4: Execute; Jeremy, Dec 10: weight ShamanExecuteWeight while a
-// flagged crawler waits that no other Shaman is after). The Shaman seeks the nearest one: it trembles where it stands
-// (GetExecuted) while the Shaman walks to it, the Shaman takes ShamanCastSeconds to perform it, the victim dies
-// (Executed: its health −100, as the old code, and the colony's rule kills it), and the Shaman loops back and rests
-// ShamanRestSeconds. A Shaman that turns to anything else lets its victim go (Colony.SetCommand).
+// flagged crawler waits that no other Shaman is after). The Shaman picks the nearest one and follows it a link at a
+// time; the victim carries on with its job, and only when it next picks does it take GetExecuted and wait where it is
+// (Colony.Pick; Jeremy, playtest 3, Dec 14). On the victim's part, the Shaman waits for that (ExecuteWaitSeconds at a
+// time), then takes ShamanCastSeconds to perform it, the victim dies (Executed: its health −100, as the old code, and
+// the colony's rule kills it), and the Shaman loops back and rests ShamanRestSeconds. A Shaman that turns to anything
+// else lets its victim go (Colony.SetCommand).
 sealed class ExecuteCommand : Command
 {
     public override CommandKind Kind => CommandKind.Execute;
@@ -784,14 +786,24 @@ sealed class ExecuteCommand : Command
             return;
         }
         var victim = WaitingAt(path.Count == 0 ? crawler.At : path[^1])!;
-        colony.SetCommand(victim, CommandKind.GetExecuted);
         crawler.Victim = victim;
         victim.Executioner = crawler;
-        colony.Walk(crawler, path, 1, () =>
+        Follow(crawler, victim, colony);
+    }
+
+    // A link toward the victim, or on its part a wait until it has taken GetExecuted, then the execution.
+    static void Follow(Crawler crawler, Crawler victim, Colony colony)
+    {
+        if (victim.Dead || crawler.Victim != victim)
         {
-            if (victim.Dead || victim.At != crawler.At)
+            crawler.Victim = null;
+            return;
+        }
+        if (victim.At == crawler.At)
+        {
+            if (victim.Command != CommandKind.GetExecuted)
             {
-                crawler.Victim = null;
+                colony.Stand(crawler, Tuning.ExecuteWaitSeconds, () => Follow(crawler, victim, colony));
                 return;
             }
             colony.Stand(crawler, Tuning.ShamanCastSeconds, () =>
@@ -803,12 +815,21 @@ sealed class ExecuteCommand : Command
                 colony.Executions++;
                 colony.Loop(crawler, 1, () => colony.Stand(crawler, Tuning.ShamanRestSeconds, null));
             });
-        });
+            return;
+        }
+        if (colony.FindPath(crawler.At, n => n == victim.At) is not { Count: > 0 } path)
+        {
+            crawler.Victim = null;
+            colony.Frustrate(crawler, CommandKind.Execute);
+            return;
+        }
+        colony.Walk(crawler, path.GetRange(0, 1), 1, () => Follow(crawler, victim, colony));
     }
 }
 
-// Get Executed (red; the old GetExecutedCommand): set only by a Shaman coming to execute it. It trembles where it stands,
-// a second at a time, while that Shaman is still after it; let go, it picks again. Never rolled.
+// Get Executed (red; the old GetExecutedCommand): never rolled; picked by a crawler a Shaman is after, when its job ends
+// (Colony.Pick). It waits where it stands, a second at a time, while that Shaman is still after it (trembling once the
+// Shaman is within ExecuteTrembleLinks: Colony.ExecutionerNear); let go, it picks again.
 sealed class GetExecutedCommand : Command
 {
     public override CommandKind Kind => CommandKind.GetExecuted;
@@ -1340,6 +1361,8 @@ public sealed class Colony
 
     internal CommandKind Pick(Crawler c)
     {
+        // A Shaman is after it: its job done, it waits to be executed (Jeremy, playtest 3, Dec 14).
+        if (HuntedBy(c) != null) return CommandKind.GetExecuted;
         var kinds = CommandsOf(c.Type).ToList();
         if (c.Health < EatBelow(c) && kinds.Contains(CommandKind.Eat)) return CommandKind.Eat;
         var weights = kinds.Select(k => Math.Max(0, Command.All[k].Weight(c, this))).ToList();
@@ -1354,6 +1377,14 @@ public sealed class Colony
         }
         return kinds[weights.FindLastIndex(w => w > 0)];
     }
+
+    // The Shaman after this crawler now, if any.
+    internal static Crawler? HuntedBy(Crawler c) =>
+        c.Executioner is { Dead: false } shaman && shaman.Victim == c ? shaman : null;
+
+    // Whether the Shaman after this crawler is within ExecuteTrembleLinks links of it (the view trembles it then).
+    public bool ExecutionerNear(Crawler c) =>
+        HuntedBy(c) is { } shaman && FindPath(shaman.At, n => n == c.At) is { } path && path.Count <= Tuning.ExecuteTrembleLinks;
 
     // Each command's chance of being picked next (for tests and the card): its share of the total weight.
     public Dictionary<CommandKind, double> Chances(Crawler c)
