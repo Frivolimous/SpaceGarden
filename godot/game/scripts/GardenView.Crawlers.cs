@@ -200,6 +200,13 @@ public partial class GardenView
                 float f = (float)Math.Clamp((k.Elapsed + since) / k.Seconds, 0, 1);
                 at += new Vector2(0, -6 * Mathf.Abs(Mathf.Sin(f * Mathf.Pi * 2)));
             }
+            // Dance: a hop a second on the core for as long as it dances (DESIGN.md, Built in 7d: "hops on it 7 times,
+            // a second each"; it had no animation, Jeremy, playtest 3, Dec 14).
+            if (k.Command == CommandKind.Dance && k.Kind == PhaseKind.Stand && k.Seconds > 0)
+            {
+                float t = (float)Math.Clamp(k.Elapsed + since, 0, k.Seconds);
+                at += new Vector2(0, -6 * Mathf.Abs(Mathf.Sin(t * Mathf.Pi)));
+            }
         }
         // Frustrated: a small tremble on top of its quick loops (the old jitter), so it reads as upset, not busy.
         // A victim trembles where it waits, and a Shaman casting Bless shakes a little (7e; the old vibrate).
