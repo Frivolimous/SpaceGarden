@@ -196,7 +196,7 @@ public class ShamanTests
         Hold(colony, victim);
         Assert.False(colony.CanFlag(victim)); // not before Execute
         colony.Grant(Skill.Execute);
-        Assert.False(colony.CanFlag(shaman)); // never a Shaman
+        Assert.True(colony.CanFlag(shaman)); // a Shaman too (it executes itself: playtest 3, Dec 14)
         var execute = Command.All[CommandKind.Execute];
         Assert.Equal(0, execute.Weight(shaman, colony));
         Assert.True(garden.FlagCrawler(victim));
@@ -249,6 +249,38 @@ public class ShamanTests
         Assert.False(victim.Dead);
         Assert.True(victim.Flagged);
         Assert.Equal(100, Command.All[CommandKind.Execute].Weight(shaman, colony));
+    }
+
+    // A flagged Shaman (Jeremy, playtest 3, Dec 14): no other Shaman seeks it; its job done, it turns red (GetExecuted),
+    // takes the cast's time and dies Executed by its own hand.
+    [Fact]
+    public void AFlaggedShamanExecutesItself()
+    {
+        var garden = Line(out _, out var b, out _);
+        var colony = garden.Colony;
+        colony.Grant(Skill.Shaman);
+        colony.Grant(Skill.Execute);
+        var other = colony.Spawn(garden.Core, CrawlerTypes.Shaman);
+        Hold(colony, other);
+        var shaman = colony.Spawn(b, CrawlerTypes.Shaman);
+        Hold(colony, shaman);
+        Assert.True(colony.CanFlag(shaman));
+        Assert.True(garden.FlagCrawler(shaman));
+        Assert.Equal(0, Command.All[CommandKind.Execute].Weight(other, colony)); // no Shaman seeks it
+        Live(garden, 1);
+        Assert.Equal(CommandKind.Ponder, shaman.Command); // its job first
+
+        shaman.Plan.Clear();
+        shaman.Phase = null;
+        Live(garden, 0.1);
+        Assert.Equal(CommandKind.GetExecuted, shaman.Command);
+        Assert.True(colony.ExecutionerNear(shaman)); // it trembles
+        Assert.Equal("Sepuku", CommandLook.Action(shaman));
+        Live(garden, Tuning.ShamanCastSeconds + 0.5);
+        Assert.True(shaman.Dead);
+        Assert.Equal(DeathCause.Executed, shaman.Cause);
+        Assert.Equal(1, colony.Executions);
+        Assert.Same(b, shaman.At);
     }
 
     // The victim trembles only while its Shaman is within 2 links (Jeremy, playtest 3, Dec 14).

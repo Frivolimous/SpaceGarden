@@ -203,9 +203,11 @@ public static class CommandLook
 
     // What it's doing, as the card and the list say it: the command's name, or with a cause the old tooltip's "by X"
     // ("Frustrated by Eat"; "Frustrated by Eat (path cut)" when a part on its path was cut).
+    // A Shaman executing itself says "Sepuku" (Jeremy, playtest 3, Dec 14, his spelling).
     public static string Action(Crawler crawler) =>
         crawler.Command == CommandKind.Frustrated && crawler.FrustratedBy is { } by
             ? $"Frustrated by {Name(by)}{(crawler.FrustratedStepping ? " (path cut)" : "")}"
+            : crawler.Command == CommandKind.GetExecuted && Colony.SelfExecutes(crawler) ? "Sepuku"
             : Name(crawler.Command);
 
     // "Loves to Wander".
@@ -771,7 +773,7 @@ sealed class ExecuteCommand : Command
     public override CommandKind Kind => CommandKind.Execute;
 
     internal static bool Waiting(Crawler shaman, Crawler c) =>
-        c.Flagged && !c.Dead && !c.ExecuteDue && c != shaman
+        c.Flagged && !c.Dead && !c.ExecuteDue && c != shaman && c.Type.Kind != CrawlerKind.Shaman // (a Shaman executes itself)
         && (c.Executioner is not { } other || other == shaman || other.Dead || other.Victim != c);
 
     public override double Weight(Crawler crawler, Colony colony) =>
@@ -835,9 +837,27 @@ sealed class GetExecutedCommand : Command
     public override CommandKind Kind => CommandKind.GetExecuted;
     public override double Weight(Crawler crawler, Colony colony) => 0;
 
-    public override void Start(Crawler crawler, Colony colony) => colony.Stand(crawler, 1, () =>
+    public override void Start(Crawler crawler, Colony colony)
     {
-        if (crawler.ExecuteDue || crawler.Executioner is { Dead: false } shaman && shaman.Victim == crawler) Start(crawler, colony);
+        // A flagged Shaman: it takes ShamanCastSeconds where it stands, then dies Executed, by its own hand.
+        if (Colony.SelfExecutes(crawler) && !crawler.ExecuteDue)
+        {
+            colony.Stand(crawler, Tuning.ShamanCastSeconds, () =>
+            {
+                if (crawler.Dead) return;
+                crawler.Health = -100;
+                crawler.ExecuteDue = true;
+                colony.Executions++;
+                Wait(crawler, colony);
+            });
+            return;
+        }
+        Wait(crawler, colony);
+    }
+
+    static void Wait(Crawler crawler, Colony colony) => colony.Stand(crawler, 1, () =>
+    {
+        if (crawler.ExecuteDue || crawler.Executioner is { Dead: false } shaman && shaman.Victim == crawler) Wait(crawler, colony);
         else crawler.Executioner = null;
     });
 }
@@ -1191,9 +1211,11 @@ public sealed class Colony
 
     // Whether the player can flag a crawler for Execute: with Execute owned, one not flagged yet, and not a Shaman (no
     // Shaman would seek it but another).
-    public bool CanFlag(Crawler c) => Owns(Skill.Execute) && !c.Flagged && !c.Dead && c.Type.Kind != CrawlerKind.Shaman;
+    // (A Shaman too, since playtest 3, Dec 14: it executes itself; see GetExecutedCommand.)
+    public bool CanFlag(Crawler c) => Owns(Skill.Execute) && !c.Flagged && !c.Dead;
 
-    // Flags it (final: there is no un-flagging); a Shaman seeks it next time it picks (see ExecuteCommand).
+    // Flags it (final: there is no un-flagging); a Shaman seeks it next time it picks (see ExecuteCommand), or a flagged
+    // Shaman executes itself once its job ends.
     public bool Flag(Crawler c)
     {
         if (!CanFlag(c)) return false;
@@ -1362,7 +1384,7 @@ public sealed class Colony
     internal CommandKind Pick(Crawler c)
     {
         // A Shaman is after it: its job done, it waits to be executed (Jeremy, playtest 3, Dec 14).
-        if (HuntedBy(c) != null) return CommandKind.GetExecuted;
+        if (HuntedBy(c) != null || SelfExecutes(c)) return CommandKind.GetExecuted;
         var kinds = CommandsOf(c.Type).ToList();
         if (c.Health < EatBelow(c) && kinds.Contains(CommandKind.Eat)) return CommandKind.Eat;
         var weights = kinds.Select(k => Math.Max(0, Command.All[k].Weight(c, this))).ToList();
@@ -1382,8 +1404,13 @@ public sealed class Colony
     internal static Crawler? HuntedBy(Crawler c) =>
         c.Executioner is { Dead: false } shaman && shaman.Victim == c ? shaman : null;
 
-    // Whether the Shaman after this crawler is within ExecuteTrembleLinks links of it (the view trembles it then).
-    public bool ExecutionerNear(Crawler c) =>
+    // A flagged Shaman: no other Shaman seeks it; its job done, it turns red and executes itself (Jeremy, playtest 3,
+    // Dec 14).
+    internal static bool SelfExecutes(Crawler c) => c.Flagged && c.Type.Kind == CrawlerKind.Shaman;
+
+    // Whether the Shaman after this crawler is within ExecuteTrembleLinks links of it (the view trembles it then); a
+    // Shaman executing itself always trembles.
+    public bool ExecutionerNear(Crawler c) => SelfExecutes(c) ||
         HuntedBy(c) is { } shaman && FindPath(shaman.At, n => n == c.At) is { } path && path.Count <= Tuning.ExecuteTrembleLinks;
 
     // Each command's chance of being picked next (for tests and the card): its share of the total weight.
