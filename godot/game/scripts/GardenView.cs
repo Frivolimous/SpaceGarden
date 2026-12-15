@@ -1348,10 +1348,14 @@ public static class Textures
                 p.DistanceTo(new Vector2(0, 0.3f)) <= 0.66f
                 || InPolygon(mitre, p)
                 || p.DistanceTo(new Vector2(0, -0.86f)) <= 0.14f,
-            // The Elite's body ("elite = rook?"): a tower with three merlons on top.
+            // The Elite's body: a plain rounded rectangle, a little taller than wide (Jeremy, playtest 3, Dec 15: "more
+            // simple, just a rounded rect"; first a rook with merlons).
             SpaceGarden.Core.Shape.Rook => p =>
-                Mathf.Abs(p.X) <= 0.72f && p.Y >= -0.5f && p.Y <= 0.95f
-                || p.Y >= -0.95f && p.Y < -0.5f && (Mathf.Abs(p.X) <= 0.17f || Mathf.Abs(p.X) >= 0.42f && Mathf.Abs(p.X) <= 0.72f),
+            {
+                const float halfW = 0.72f, halfH = 0.9f, corner = 0.32f;
+                var q = new Vector2(Mathf.Max(Mathf.Abs(p.X) - (halfW - corner), 0), Mathf.Max(Mathf.Abs(p.Y) - (halfH - corner), 0));
+                return Mathf.Abs(p.X) <= halfW && Mathf.Abs(p.Y) <= halfH && q.Length() <= corner;
+            },
             _ => p => R(p) <= 1,
         };
     }
