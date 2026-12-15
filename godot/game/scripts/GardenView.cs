@@ -1351,11 +1351,11 @@ public static class Textures
                 float touch = tip + d * cos * cos; // where the cone meets the disc
                 return p.Y >= tip && p.Y <= touch && Mathf.Abs(p.X) <= (p.Y - tip) * sin / cos;
             },
-            // The Elite's body: a plain rounded rectangle, a little taller than wide (Jeremy, playtest 3, Dec 15: "more
+            // The Elite's body: a plain rounded square (Jeremy, playtest 3, Dec 15: "more
             // simple, just a rounded rect"; first a rook with merlons).
             SpaceGarden.Core.Shape.Rook => p =>
             {
-                const float halfW = 0.72f, halfH = 0.9f, corner = 0.5f; // (Dec 15: "more rounded"; was 0.32)
+                const float halfW = 0.85f, halfH = 0.85f, corner = 0.5f; // (Dec 15: square, "slightly larger"; "more rounded", was 0.32; first 0.72 × 0.9)
                 var q = new Vector2(Mathf.Max(Mathf.Abs(p.X) - (halfW - corner), 0), Mathf.Max(Mathf.Abs(p.Y) - (halfH - corner), 0));
                 return Mathf.Abs(p.X) <= halfW && Mathf.Abs(p.Y) <= halfH && q.Length() <= corner;
             },
