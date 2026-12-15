@@ -21,6 +21,16 @@ public partial class FloatingWindow : PanelContainer
     // Hub points, wisdom), else its usual dim.
     protected void NoteFull(Color? full) => Note.LabelSettings.FontColor = full ?? Dim;
 
+    // A spend screen's gauge (Jeremy, playtest 3, Dec 14: "gauges on each spend screen to show current/max"): a bar
+    // across the window under its header, in place of the divider, filled to the balance's share of its cap in its
+    // colour (in steps for a small whole cap, as Hub points). Shown from the first call.
+    protected void NoteGauge(double value, double cap, Color ink)
+    {
+        gauge.Visible = true;
+        divider.Visible = false;
+        gauge.Set(value, cap, ink);
+    }
+
     // "1,600 / 4,500": a balance and its cap.
     protected static string OfCap(double value, double cap) => $"{UiStyle.Num(Math.Floor(value))} / {UiStyle.Num(Math.Floor(cap))}";
     HBoxContainer Bar = null!;
@@ -117,6 +127,7 @@ public partial class FloatingWindow : PanelContainer
         };
 
         // A divider across the window, then the page in its padding.
+        frame.AddChild(gauge = new HeaderGauge { Visible = false });
         frame.AddChild(divider = UiStyle.Divider());
         Column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill };
         Column.AddThemeConstantOverride("separation", BodyGap);
@@ -142,6 +153,7 @@ public partial class FloatingWindow : PanelContainer
     VBoxContainer frame = null!;
     HBoxContainer notes = null!;
     ColorRect divider = null!;
+    HeaderGauge gauge = null!;
     MarginContainer body = null!;
     // Over the whole window, outside its layout: for what sits on a corner (the Almanac's grip).
     protected Control Overlay = null!;
@@ -586,5 +598,46 @@ public partial class ConfirmPanel : PanelContainer
         if (!IsOpen || e is not InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false }) return;
         GetViewport().SetInputAsHandled();
         Close();
+    }
+}
+
+// The bar under a spend screen's header (FloatingWindow.NoteGauge): its track, and the share filled, in steps for a
+// whole cap of 12 or less.
+public partial class HeaderGauge : Control
+{
+    double value, cap;
+    Color ink;
+
+    public HeaderGauge()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        CustomMinimumSize = new Vector2(0, Mathf.Max(2, UiStyle.Px(3)));
+    }
+
+    public void Set(double value, double cap, Color ink)
+    {
+        if (value == this.value && cap == this.cap && ink == this.ink) return;
+        (this.value, this.cap, this.ink) = (value, cap, ink);
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        var size = Size;
+        double share = cap > 0 ? Math.Clamp(value / cap, 0, 1) : 0;
+        if (cap > 0 && cap <= 12 && cap % 1 == 0)
+        {
+            int steps = (int)cap;
+            float gap = Mathf.Max(1, UiStyle.Px(2));
+            float w = (size.X - gap * (steps - 1)) / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                var rect = new Rect2(i * (w + gap), 0, w, size.Y);
+                DrawRect(rect, i < Math.Floor(value) ? ink : UiStyle.Track);
+            }
+            return;
+        }
+        DrawRect(new Rect2(Vector2.Zero, size), UiStyle.Track);
+        if (share > 0) DrawRect(new Rect2(0, 0, (float)(size.X * share), size.Y), ink);
     }
 }

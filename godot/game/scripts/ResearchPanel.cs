@@ -293,6 +293,7 @@ public partial class ResearchPanel : FloatingWindow
         double cap = garden.GeneCap;
         Note.Text = $"{OfCap(garden.GeneBalance, cap)} genes";
         NoteFull(garden.GeneBalance >= cap ? UiStyle.Gene : null);
+        NoteGauge(garden.GeneBalance, cap, UiStyle.Gene);
         rate.Text = $"(+{PerSecond(perSecond)}/s)";
         foreach (var (track, card) in cards)
         {
