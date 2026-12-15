@@ -111,7 +111,7 @@ public static class Hubs
                 new HubMilestone(5, "+2 fruit slots") { Fruits = 2, Whole = "+3 fruit slots" }),
             Path(lab, Basic, "+20% genes and drain", [new(lab, HubAxis.Blobs, 0.2f), new(lab, HubAxis.Upkeep, 0.2f)],
                 new HubMilestone(3, $"Faded motes give the core {Tuning.HubFadedGenes3:0%}"),
-                new HubMilestone(5, $"Faded motes give the core {Tuning.HubFadedGenes5:0%}") { Whole = $"Faded motes give the core {Tuning.HubFadedGenes5:0%}" }),
+                new HubMilestone(5, $"Faded motes give the core {Tuning.HubFadedGenes5:0%}") { Whole = $"Faded motes: {Tuning.HubFadedGenes5:0%} to core" }),
             // The Home's (the 7g design, Jeremy, Dec 10): its drain down a share of its base a level, and a Berry at
             // each milestone (3, 4, 5). No growth, and nothing of the skill map's crawler stats.
             Path(NodeKind.Home, Basic, $"−{Tuning.HomeUpkeepCut * 100:0.#}% drain", [new(NodeKind.Home, HubAxis.Upkeep, -Tuning.HomeUpkeepCut)],
