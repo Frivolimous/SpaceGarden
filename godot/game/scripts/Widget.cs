@@ -305,7 +305,12 @@ public partial class Widget : Node
             ShowView(HeatView.None);
         };
         crawlersWindow.Hovered += c => listHover = c;
-        crawlersWindow.Picked += c => SelectCrawler(c);
+        // Tapped in the list: selected, and a pulse goes out from it in the garden so it can be found (Jeremy, playtest 3, Dec 13).
+        crawlersWindow.Picked += c =>
+        {
+            SelectCrawler(c);
+            main.View.PulseCrawler(c);
+        };
         crawlersWindow.SkillMapPressed += ToggleSkillMap;
         toolbarLayer.AddChild(almanac);
         toolbarLayer.AddChild(research);

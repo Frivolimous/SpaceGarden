@@ -42,6 +42,16 @@ public partial class GardenView
     readonly List<Loose> loose = new(); // fruit let go: dropped (fading) or eaten (gone already)
     double crawlerNow; // the colony time drawn now (a step behind its clock)
     float ringAlpha;
+    // A crawler tapped in the Crawlers list: rings go out from it for PulseSeconds (Jeremy, playtest 3, Dec 13).
+    Crawler? pulsed;
+    double pulseStart;
+    const float PulseSeconds = 1.2f;
+
+    public void PulseCrawler(Crawler crawler)
+    {
+        pulsed = crawler;
+        pulseStart = Time.GetTicksMsec() / 1000.0;
+    }
 
     // A pose as the rules left it at a moment: where it stood (or how far along which link), the phase it was in and
     // how far through, what it was doing and carrying.
@@ -322,6 +332,28 @@ public partial class GardenView
         crawlerBodies.Draw(crawlerLayer, Textures.Shape(Shape.Circle));
         DrawCrawlerRing(HoveredCrawler);
         if (SelectedCrawler != HoveredCrawler) DrawCrawlerRing(SelectedCrawler);
+        DrawPulse();
+    }
+
+    // Two rings, half a pulse apart, growing from the tapped crawler and fading.
+    void DrawPulse()
+    {
+        if (pulsed == null) return;
+        float age = (float)(Time.GetTicksMsec() / 1000.0 - pulseStart);
+        if (age > PulseSeconds || !bodies.TryGetValue(pulsed, out var body) || !body.Placed)
+        {
+            if (age > PulseSeconds) pulsed = null;
+            return;
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            float t = (age - i * PulseSeconds * 0.3f) / (PulseSeconds * 0.7f);
+            if (t < 0 || t > 1) continue;
+            float r = bodyRadius + 3 + 26 * t;
+            float a = (1 - t) * (1 - t);
+            crawlerLayer.DrawArc(body.At, r, 0, Mathf.Tau, 40, new Color(0, 0, 0, 0.3f * a), 3.5f, true);
+            crawlerLayer.DrawArc(body.At, r, 0, Mathf.Tau, 40, UiStyle.Text with { A = 0.9f * a }, 1.5f, true);
+        }
     }
 
     // A living crawler's halo, blessing pulse, carried fruit and body.
