@@ -83,21 +83,22 @@ public static class SkillMap
 
     public static SkillNode Node(Skill id) => Nodes[(int)id];
 
-    // The sketch's edges (it wins over the doc's list, which misses the Ponder, Sturdy and Dance chains), undirected.
+    // The sketch's edges (it wins over the doc's list, which misses the Ponder, Sturdy and Dance chains), undirected;
+    // Dance and Tend swapped since (Jeremy, playtest 3, Dec 13), so the hub touches Dance and Tend Refresh hangs off Tend.
     public static readonly IReadOnlyList<(Skill A, Skill B)> Edges =
     [
-        (Skill.Crawlers, Skill.Research), (Skill.Crawlers, Skill.Power), (Skill.Crawlers, Skill.Tend), (Skill.Crawlers, Skill.Breed),
+        (Skill.Crawlers, Skill.Research), (Skill.Crawlers, Skill.Power), (Skill.Crawlers, Skill.Dance), (Skill.Crawlers, Skill.Breed),
         (Skill.Research, Skill.Research2), (Skill.Research2, Skill.Research3),
         (Skill.Research, Skill.Ponder), (Skill.Research, Skill.Wisdom),
         (Skill.Ponder, Skill.Ponder2), (Skill.Ponder2, Skill.Ponder3),
         (Skill.Ponder, Skill.IdleToPonder), (Skill.Ponder, Skill.Sturdy1),
-        (Skill.Sturdy1, Skill.Sturdy2), (Skill.Sturdy2, Skill.Sturdy3), (Skill.Sturdy1, Skill.Dance),
-        (Skill.Dance, Skill.Dance2), (Skill.Dance2, Skill.Dance3), (Skill.Dance, Skill.Power),
+        (Skill.Sturdy1, Skill.Sturdy2), (Skill.Sturdy2, Skill.Sturdy3), (Skill.Sturdy1, Skill.Tend),
+        (Skill.Tend, Skill.Tend2), (Skill.Tend2, Skill.Tend3), (Skill.Tend, Skill.Power),
         (Skill.Power, Skill.Power2), (Skill.Power2, Skill.Power3), (Skill.Power, Skill.Elite),
         (Skill.Elite, Skill.EliteSpeed), (Skill.Elite, Skill.EliteHealth),
         (Skill.EliteSpeed, Skill.ExtraElite), (Skill.EliteHealth, Skill.ExtraElite), (Skill.Elite, Skill.Speed1),
-        (Skill.Speed1, Skill.Speed2), (Skill.Speed2, Skill.Speed3), (Skill.Speed1, Skill.Tend),
-        (Skill.Tend, Skill.Tend2), (Skill.Tend2, Skill.Tend3), (Skill.Tend, Skill.TendRefresh), (Skill.Tend, Skill.Eating1),
+        (Skill.Speed1, Skill.Speed2), (Skill.Speed2, Skill.Speed3), (Skill.Speed1, Skill.Dance),
+        (Skill.Dance, Skill.Dance2), (Skill.Dance2, Skill.Dance3), (Skill.Dance, Skill.Eating1), (Skill.Tend, Skill.TendRefresh),
         (Skill.Breed, Skill.Breed2), (Skill.Breed, Skill.Eating1), (Skill.Breed, Skill.Longevity1),
         (Skill.Eating1, Skill.Eating2), (Skill.Eating2, Skill.Eating3),
         (Skill.Longevity1, Skill.Longevity2), (Skill.Longevity2, Skill.Longevity3), (Skill.Longevity1, Skill.Shaman),

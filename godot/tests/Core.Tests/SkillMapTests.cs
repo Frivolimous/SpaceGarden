@@ -35,7 +35,7 @@ public class SkillMapTests
     {
         var sketch = new Dictionary<Skill, Skill[]>
         {
-            [Skill.Crawlers] = [Skill.Research, Skill.Power, Skill.Tend, Skill.Breed],
+            [Skill.Crawlers] = [Skill.Research, Skill.Power, Skill.Dance, Skill.Breed],
             [Skill.Research] = [Skill.Crawlers, Skill.Research2, Skill.Ponder, Skill.Wisdom],
             [Skill.Research2] = [Skill.Research, Skill.Research3],
             [Skill.Research3] = [Skill.Research2],
@@ -43,29 +43,29 @@ public class SkillMapTests
             [Skill.Ponder2] = [Skill.Ponder, Skill.Ponder3],
             [Skill.Ponder3] = [Skill.Ponder2],
             [Skill.IdleToPonder] = [Skill.Ponder],
-            [Skill.Sturdy1] = [Skill.Ponder, Skill.Sturdy2, Skill.Dance],
+            [Skill.Sturdy1] = [Skill.Ponder, Skill.Sturdy2, Skill.Tend],
             [Skill.Sturdy2] = [Skill.Sturdy1, Skill.Sturdy3],
             [Skill.Sturdy3] = [Skill.Sturdy2],
-            [Skill.Dance] = [Skill.Sturdy1, Skill.Dance2, Skill.Power],
-            [Skill.Dance2] = [Skill.Dance, Skill.Dance3],
-            [Skill.Dance3] = [Skill.Dance2],
-            [Skill.Power] = [Skill.Crawlers, Skill.Dance, Skill.Power2, Skill.Elite],
+            [Skill.Tend] = [Skill.Sturdy1, Skill.Tend2, Skill.Power, Skill.TendRefresh],
+            [Skill.Tend2] = [Skill.Tend, Skill.Tend3],
+            [Skill.Tend3] = [Skill.Tend2],
+            [Skill.Power] = [Skill.Crawlers, Skill.Tend, Skill.Power2, Skill.Elite],
             [Skill.Power2] = [Skill.Power, Skill.Power3],
             [Skill.Power3] = [Skill.Power2],
             [Skill.Elite] = [Skill.Power, Skill.EliteSpeed, Skill.EliteHealth, Skill.Speed1],
             [Skill.EliteSpeed] = [Skill.Elite, Skill.ExtraElite],
             [Skill.EliteHealth] = [Skill.Elite, Skill.ExtraElite],
             [Skill.ExtraElite] = [Skill.EliteSpeed, Skill.EliteHealth],
-            [Skill.Speed1] = [Skill.Elite, Skill.Speed2, Skill.Tend],
+            [Skill.Speed1] = [Skill.Elite, Skill.Speed2, Skill.Dance],
             [Skill.Speed2] = [Skill.Speed1, Skill.Speed3],
             [Skill.Speed3] = [Skill.Speed2],
-            [Skill.Tend] = [Skill.Crawlers, Skill.Speed1, Skill.Tend2, Skill.TendRefresh, Skill.Eating1],
-            [Skill.Tend2] = [Skill.Tend, Skill.Tend3],
-            [Skill.Tend3] = [Skill.Tend2],
+            [Skill.Dance] = [Skill.Crawlers, Skill.Speed1, Skill.Dance2, Skill.Eating1],
+            [Skill.Dance2] = [Skill.Dance, Skill.Dance3],
+            [Skill.Dance3] = [Skill.Dance2],
             [Skill.TendRefresh] = [Skill.Tend],
             [Skill.Breed] = [Skill.Crawlers, Skill.Breed2, Skill.Eating1, Skill.Longevity1],
             [Skill.Breed2] = [Skill.Breed],
-            [Skill.Eating1] = [Skill.Tend, Skill.Breed, Skill.Eating2],
+            [Skill.Eating1] = [Skill.Dance, Skill.Breed, Skill.Eating2],
             [Skill.Eating2] = [Skill.Eating1, Skill.Eating3],
             [Skill.Eating3] = [Skill.Eating2],
             [Skill.Longevity1] = [Skill.Breed, Skill.Longevity2, Skill.Shaman],
@@ -89,7 +89,7 @@ public class SkillMapTests
 
     [Fact]
     public void TheHubTouchesTheFourFirstJobs() =>
-        Assert.Equal(new[] { Skill.Research, Skill.Power, Skill.Tend, Skill.Breed }.Order(), SkillMap.Neighbours(Skill.Crawlers).Order());
+        Assert.Equal(new[] { Skill.Research, Skill.Power, Skill.Dance, Skill.Breed }.Order(), SkillMap.Neighbours(Skill.Crawlers).Order());
 
     [Fact]
     public void EveryNodeIsReachableFromTheHub()
@@ -123,7 +123,7 @@ public class SkillMapTests
         Assert.Equal(0, state.Bought);
         // The first purchase is one of the hub's four jobs.
         var first = SkillMap.Nodes.Where(n => state.CanBuy(n.Id, wisdom)).Select(n => n.Id).Order();
-        Assert.Equal(new[] { Skill.Research, Skill.Power, Skill.Tend, Skill.Breed }.Order(), first);
+        Assert.Equal(new[] { Skill.Research, Skill.Power, Skill.Dance, Skill.Breed }.Order(), first);
         Assert.Null(state.Buy(Skill.Ponder, wisdom)); // not next to anything owned
         Assert.Null(state.Buy(Skill.Crawlers, wisdom)); // owned already
         Assert.Equal(wisdom - SkillMap.Cost(1), state.Buy(Skill.Research, wisdom)!.Value, 1e-6);

@@ -667,14 +667,14 @@ Jobs and upgrades are not bought with genes (Jeremy, Dec 4: a method unlike the 
 | Eating | I, II, III | 3 | **A full Berry +10 health points** each (65 to 75, 85, 95) (the sketch labels them II, III, IV; the first is Eating I) |
 | Longevity | I, II, III | 3 | **The drain −10%** each (×0.9, 0.8, 0.7) |
 
-**The graph** (the edges of the sketch). The hub touches Research, Power, Tend and Breed, so the first purchase is one of those four jobs. Four rings give a second route to the others:
-- Research to Ponder, Wisdom+; Ponder to Ponder II (then III), Idle to Ponder and Sturdy I; Sturdy I to Sturdy II (then III) and Dance; Dance to Dance II (then III).
-- Dance to Power, which goes on to Power II (then III) and to the Elite; the Elite to Elite Speed and Elite Health (both to Extra Elite) and to Speed I.
-- Speed I (then II, III) to Tend; Tend to Tend II (then III), Tend Refresh and Eating I.
+**The graph** (the edges of the sketch, with Dance and Tend swapped: Jeremy, playtest 3, Dec 13). The hub touches Research, Power, Dance and Breed, so the first purchase is one of those four jobs. Four rings give a second route to the others:
+- Research to Ponder, Wisdom+; Ponder to Ponder II (then III), Idle to Ponder and Sturdy I; Sturdy I to Sturdy II (then III) and Tend; Tend to Tend II (then III) and Tend Refresh.
+- Tend to Power, which goes on to Power II (then III) and to the Elite; the Elite to Elite Speed and Elite Health (both to Extra Elite) and to Speed I.
+- Speed I (then II, III) to Dance; Dance to Dance II (then III) and Eating I.
 - Breed to Breed II, Eating I (then II, III) and Longevity I (then II, III); Longevity I to the Shaman; the Shaman to Wisdom+, Buff, Execute and Bless II (then Extra Shaman).
 - Research to Research II (then III).
 
-So Ponder needs Research or Sturdy I, Dance needs Power or Sturdy I, and the Shaman needs Longevity I or Wisdom+. Job nodes are drawn in the command colours (purple Research and Ponder, gold Power and Dance, brown Tend, blue Breed, grey Shaman and Elite), the boosts in lighter tints of their branch. About 40 nodes fit a Hub-sized panel; legibility at widget size is the risk to test first.
+So Ponder needs Research or Sturdy I, Tend needs Power or Sturdy I, and the Shaman needs Longevity I or Wisdom+. Job nodes are drawn in the command colours (purple Research, pink-purple Ponder and pale yellow Dance as their crawlers since playtest 3, Dec 15, gold Power, brown Tend, blue Breed, grey Shaman and Elite), the boosts in lighter tints of their branch. About 40 nodes fit a Hub-sized panel; legibility at widget size is the risk to test first.
 
 **Prototype** (Dec 4, branch `claude/skillmap-proto-2bf0c9`, for Jeremy's review; not merged). The graph, the cost curve (`Tuning.SkillBaseCost` 120, a draft) and the buy rule are in `SkillMap.cs`, with tests; no effects. `SkillMapPanel.cs` draws the map from the sketch's coordinates (a few nudged so names don't collide) in a window about the Hub panel's width (about 680 × 920 px at 100%; at 130% its spacing shrinks to fit the screen, the nodes and words keep their size). Owned nodes are filled in the branch's colour, buyable ones ringed in it, locked ones dark; tapping or hovering one shows its name, effect and cost under the map. Three label styles to compare: names under the jobs and each chain's first node with II and III inside (the default), every name under its node, or short codes inside (Res, Pon, I→P). Opened only by the dev flag `--skillmap[=none|early|mid|late|all]` (with `--skillsel`, `--skillhover`, `--skilllabels`, `--wisdom`, `--wisdomrate`). Superseded Dec 10: the map is in play (see Built in 7d (the skill map)).
 

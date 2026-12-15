@@ -199,7 +199,8 @@ public partial class SkillGraph : Control
     }
 
     // Where each node sits in the sketch (docs/crawler-skill-map.png, 1077 × 1035 px), read off it by eye; a few nudged
-    // (Idle to Ponder, Sturdy I, and the Shaman's four) so their names don't collide.
+    // (Idle to Ponder, Sturdy I, and the Shaman's four) so their names don't collide. Dance and Tend swapped places,
+    // links and all, Tend Refresh going with Tend (Jeremy, playtest 3, Dec 13: "swap dance and tend").
     static readonly Dictionary<Skill, Vector2> Sketch = new()
     {
         [Skill.Crawlers] = new(468, 560),
@@ -207,12 +208,12 @@ public partial class SkillGraph : Control
         [Skill.Ponder] = new(352, 289), [Skill.Ponder2] = new(280, 229), [Skill.Ponder3] = new(210, 183),
         [Skill.IdleToPonder] = new(362, 172), [Skill.Wisdom] = new(279, 541),
         [Skill.Sturdy1] = new(462, 176), [Skill.Sturdy2] = new(520, 124), [Skill.Sturdy3] = new(586, 44),
-        [Skill.Dance] = new(540, 264), [Skill.Dance2] = new(628, 205), [Skill.Dance3] = new(710, 132),
+        [Skill.Tend] = new(540, 264), [Skill.Tend2] = new(628, 205), [Skill.Tend3] = new(710, 132),
         [Skill.Power] = new(562, 398), [Skill.Power2] = new(676, 338), [Skill.Power3] = new(783, 265),
         [Skill.Elite] = new(749, 435), [Skill.EliteSpeed] = new(897, 338), [Skill.EliteHealth] = new(912, 435),
         [Skill.ExtraElite] = new(1026, 316),
         [Skill.Speed1] = new(726, 575), [Skill.Speed2] = new(863, 575), [Skill.Speed3] = new(1008, 560),
-        [Skill.Tend] = new(655, 693), [Skill.Tend2] = new(786, 693), [Skill.Tend3] = new(932, 679), [Skill.TendRefresh] = new(780, 797),
+        [Skill.Dance] = new(655, 693), [Skill.Dance2] = new(786, 693), [Skill.Dance3] = new(932, 679), [Skill.TendRefresh] = new(651, 290),
         [Skill.Breed] = new(468, 712), [Skill.Breed2] = new(485, 827),
         [Skill.Eating1] = new(597, 771), [Skill.Eating2] = new(643, 856), [Skill.Eating3] = new(677, 944),
         [Skill.Longevity1] = new(350, 800), [Skill.Longevity2] = new(315, 884), [Skill.Longevity3] = new(244, 970),
@@ -259,13 +260,16 @@ public partial class SkillGraph : Control
         _ => BoostRadius,
     };
 
-    // Each branch's colour (the command colours; DESIGN.md): purple Research and Ponder, gold Power and Dance, brown
-    // Tend, blue Breed, grey Shaman and Elite. Jobs take its ink; boosts a lighter tint.
+    // Each branch's colour (the command colours; DESIGN.md): purple Research, gold Power, brown Tend, blue Breed, grey
+    // Shaman and Elite; Sturdy brown and Speed gold since Dance and Tend swapped. Ponder and Dance take their crawlers' colours, pink-purple and pale yellow (Jeremy, playtest 3,
+    // Dec 15). Jobs take its ink; boosts a lighter tint.
     static Color Hue(string group) => group switch
     {
-        "Research" or "Ponder" or "Idle to Ponder" or "Wisdom" => new Color(0x8A4FE0FF),
-        "Power" or "Dance" or "Sturdy" => new Color(0xC9A227FF),
-        "Tend" or "Tend Refresh" or "Speed" => new Color(0xA0582EFF),
+        "Ponder" or "Idle to Ponder" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Ponder)),
+        "Dance" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Dance)),
+        "Research" or "Wisdom" => new Color(0x8A4FE0FF),
+        "Power" or "Speed" => new Color(0xC9A227FF),
+        "Tend" or "Tend Refresh" or "Sturdy" => new Color(0xA0582EFF),
         "Breed" or "Eating" or "Longevity" => new Color(0x4466CCFF),
         "Crawlers" => new Color(0xB8BEC8FF),
         _ => new Color(0x9097A3FF), // the Shaman's and the Elite's
