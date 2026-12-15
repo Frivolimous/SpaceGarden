@@ -14,6 +14,11 @@ public partial class SkillMapPanel : FloatingWindow
     // under the jobs and each chain's first node, II and III inside the rest).
     public enum Labels { Mixed, Names, Short }
 
+    // Mock looks for the prettier map (--skillstyle, Dec 15, for Jeremy to pick from): Now (as it was), Lit (glowing
+    // owned nodes and lit paths), Vines (curved branch-coloured links over soft branch washes) or Tidy (flat rings).
+    public enum Looks { Now, Lit, Vines, Tidy }
+    public Looks Look { get; set; } = Looks.Now;
+
     // Buy pressed on a node the wisdom covers.
     public event Action<Skill>? BuyPressed;
 
@@ -21,6 +26,7 @@ public partial class SkillMapPanel : FloatingWindow
     static readonly SkillState None = new(); // (before a garden is shown)
     public SkillState State => garden?.Colony.Skills ?? None;
     double Wisdom => garden?.Colony.Wisdom ?? 0;
+    public double WisdomNow => Wisdom;
     public Labels LabelMode { get; set; } = Labels.Mixed;
 
     SkillGraph graph = null!;
@@ -318,23 +324,177 @@ public partial class SkillGraph : Control
         return null;
     }
 
+    // A soft round light: white at the middle fading evenly to nothing at the rim (alpha 1 − d / R), tinted when drawn.
+    static readonly Texture2D Soft = MakeSoft();
+
+    static Texture2D MakeSoft()
+    {
+        var gradient = new Gradient();
+        gradient.SetColor(0, new Color(1, 1, 1, 1));
+        gradient.SetColor(1, new Color(1, 1, 1, 0));
+        return new GradientTexture2D
+        {
+            Gradient = gradient, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(1, 0.5f), Width = 128, Height = 128,
+        };
+    }
+
+    // The soft lights laid on the ground this frame, so a name's patch can match the ground under it.
+    readonly List<(Vector2 C, float R, Color Colour)> washes = new();
+
+    void Wash(Vector2 c, float r, Color colour)
+    {
+        washes.Add((c, r, colour));
+        DrawTextureRect(Soft, new Rect2(c - new Vector2(r, r), new Vector2(2 * r, 2 * r)), false, colour);
+    }
+
+    Color Ground(Vector2 at) => washes.Aggregate(UiStyle.SurfaceOpaque,
+        (g, w) => g.Lerp(w.Colour with { A = 1 }, w.Colour.A * Mathf.Max(0, 1 - at.DistanceTo(w.C) / w.R)));
+
+    void Glow(Vector2 c, float r, Color colour) => Wash(c, r, colour);
+
+    // How many links each node lies from the hub, so a link knows which end is further out.
+    static readonly Dictionary<Skill, int> Depth = MakeDepth();
+
+    static Dictionary<Skill, int> MakeDepth()
+    {
+        var depth = new Dictionary<Skill, int> { [Skill.Crawlers] = 0 };
+        var queue = new Queue<Skill>([Skill.Crawlers]);
+        while (queue.Count > 0)
+        {
+            var at = queue.Dequeue();
+            foreach (var n in SkillMap.Neighbours(at))
+                if (depth.TryAdd(n, depth[at] + 1)) queue.Enqueue(n);
+        }
+        return depth;
+    }
+
+    // A link's points, inner end first: straight, or (Vines) a gentle curve that always bends the same way round the
+    // hub, so the branches swirl a little.
+    Vector2[] Path(Skill a, Skill b, bool curved)
+    {
+        if (Depth[a] > Depth[b]) (a, b) = (b, a);
+        Vector2 p = At(a), q = At(b);
+        if (!curved) return [p, q];
+        var d = q - p;
+        var ctrl = (p + q) / 2 + new Vector2(-d.Y, d.X) * 0.16f;
+        var points = new Vector2[17];
+        for (int i = 0; i <= 16; i++)
+        {
+            float t = i / 16f;
+            points[i] = p * (1 - t) * (1 - t) + ctrl * 2 * t * (1 - t) + q * t * t;
+        }
+        return points;
+    }
+
+    void Line(Vector2[] points, Color from, Color to, float width)
+    {
+        var colours = new Color[points.Length];
+        for (int i = 0; i < points.Length; i++) colours[i] = from.Lerp(to, points.Length == 1 ? 0 : i / (float)(points.Length - 1));
+        DrawPolylineColors(points, colours, width, true);
+    }
+
+    // The colour family a node belongs to (its branch's hue), for the Vines washes.
+    static readonly (Color Hue, Skill[] Nodes)[] Families = SkillMap.Nodes.Where(n => n.Kind != SkillKind.Hub)
+        .GroupBy(n => Hue(n.Group)).Select(g => (g.Key, g.Select(n => n.Id).ToArray())).ToArray();
+
+    public override void _Process(double delta)
+    {
+        // Lit: a node the wisdom covers breathes, so the map is redrawn while one shows (about 20 times a second).
+        if (panel.Look != SkillMapPanel.Looks.Lit || !IsVisibleInTree()) return;
+        if ((breathTick -= delta) > 0) return;
+        breathTick = 0.05;
+        if (panel.State.AnyAffordable(panel.WisdomNow)) QueueRedraw();
+    }
+
+    double breathTick;
+
     public override void _Draw()
     {
         var state = panel.State;
+        var look = panel.Look;
         float s = UiStyle.Scale;
+        washes.Clear();
+        double wisdom = panel.WisdomNow;
+        bool canPay = wisdom >= state.NextCost;
 
-        // Edges: bright between owned nodes, dimmer to a buyable one, faint among the locked.
+        // The ground: a faint pool of light round the hub (Lit), or each branch's own soft wash, stronger as more of it
+        // is learned (Vines).
+        if (look == SkillMapPanel.Looks.Lit)
+            Wash(At(Skill.Crawlers), Mathf.Max(Size.X, Size.Y) * 0.62f, new Color(1, 1, 1, 0.045f));
+        else if (look == SkillMapPanel.Looks.Vines)
+            foreach (var (hue, nodes) in Families)
+            {
+                var c = nodes.Aggregate(Vector2.Zero, (m, n) => m + At(n)) / nodes.Length;
+                float r = nodes.Max(n => At(n).DistanceTo(c)) + 34 * s;
+                float learned = nodes.Count(state.Owns) / (float)nodes.Length;
+                Wash(c, r, UiStyle.KindInk(hue) with { A = 0.06f + 0.12f * learned });
+            }
+
+        // Lit: the glows, under everything else: soft round owned nodes, breathing round one the wisdom covers.
+        if (look == SkillMapPanel.Looks.Lit)
+            foreach (var node in SkillMap.Nodes)
+            {
+                var c = At(node.Id);
+                float r = Radius(node);
+                if (node.Kind == SkillKind.Hub) Glow(c, r * 2.4f, UiStyle.Text with { A = 0.16f });
+                else if (state.Owns(node.Id)) Glow(c, r * 2.6f, Ink(node) with { A = 0.30f });
+                else if (canPay && state.CanReach(node.Id)) Glow(c, r * 2.6f, Ink(node) with { A = 0.10f + 0.22f * UiStyle.Breath() });
+            }
+
+        // Edges.
         foreach (var (a, b) in SkillMap.Edges)
         {
             bool ownA = state.Owns(a), ownB = state.Owns(b);
-            var colour = ownA && ownB ? UiStyle.Text with { A = 0.55f }
-                : ownA || ownB ? UiStyle.TextDim with { A = 0.45f }
-                : new Color(1, 1, 1, 0.16f);
-            DrawLine(At(a), At(b), colour, (ownA && ownB ? 2f : 1.5f) * s, true);
+            var (inner, outer) = Depth[a] <= Depth[b] ? (a, b) : (b, a);
+            Color inkIn = Ink(SkillMap.Node(inner)), inkOut = Ink(SkillMap.Node(outer));
+            switch (look)
+            {
+                case SkillMapPanel.Looks.Lit:
+                {
+                    var path = Path(a, b, false);
+                    if (ownA && ownB)
+                    {
+                        Line(path, inkIn with { A = 0.16f }, inkOut with { A = 0.16f }, 7 * s);
+                        Line(path, inkIn, inkOut, 2.2f * s);
+                    }
+                    else if (ownA || ownB)
+                    {
+                        var open = ownA ? b : a;
+                        var from = At(ownA ? a : b);
+                        DrawDashedLine(from, At(open), Ink(SkillMap.Node(open)) with { A = 0.6f }, 1.5f * s, 4 * s, true, true);
+                    }
+                    else DrawLine(path[0], path[1], new Color(1, 1, 1, 0.10f), 1 * s, true);
+                    break;
+                }
+                case SkillMapPanel.Looks.Vines:
+                {
+                    var path = Path(a, b, true);
+                    if (ownA && ownB) Line(path, inkIn with { A = 0.95f }, inkOut with { A = 0.95f }, 2.6f * s);
+                    else if (ownA || ownB) Line(path, inkIn with { A = 0.5f }, inkOut with { A = 0.5f }, 1.8f * s);
+                    else Line(path, inkIn with { A = 0.18f }, inkOut with { A = 0.18f }, 1.4f * s);
+                    break;
+                }
+                case SkillMapPanel.Looks.Tidy:
+                {
+                    if (ownA && ownB) DrawLine(At(a), At(b), inkOut, 2.5f * s, true);
+                    else if (ownA || ownB) DrawLine(At(a), At(b), Ink(SkillMap.Node(ownA ? b : a)) with { A = 0.5f }, 1.5f * s, true);
+                    else DrawLine(At(a), At(b), new Color(1, 1, 1, 0.10f), 1 * s, true);
+                    break;
+                }
+                default:
+                {
+                    var colour = ownA && ownB ? UiStyle.Text with { A = 0.55f }
+                        : ownA || ownB ? UiStyle.TextDim with { A = 0.45f }
+                        : new Color(1, 1, 1, 0.16f);
+                    DrawLine(At(a), At(b), colour, (ownA && ownB ? 2f : 1.5f) * s, true);
+                    break;
+                }
+            }
         }
 
         // Names, over the edges and under the nodes: on the node's side with no edge (below if it can), each on a
-        // patch of the panel's colour, so a line never runs through a word.
+        // patch of the ground's colour, so a line never runs through a word.
         var mode = panel.LabelMode;
         var nameFont = UiStyle.Medium;
         int nameSize = UiStyle.SizeSmall;
@@ -344,43 +504,164 @@ public partial class SkillGraph : Control
             if (node.Kind == SkillKind.Hub || !Named(node, mode)) continue;
             var box = NameBox(node, nameFont, nameSize, placed);
             placed.Add(box);
-            DrawRect(box.Grow(1 * s), UiStyle.SurfaceOpaque);
+            DrawRect(box.Grow(1 * s), Ground(box.GetCenter()));
             bool owned = state.Owns(node.Id), open = state.CanReach(node.Id);
             var colour = owned ? UiStyle.Text : open ? UiStyle.TextDim : UiStyle.TextFaint;
             DrawString(nameFont, box.Position + new Vector2(0, nameFont.GetAscent(nameSize)), node.Name, HorizontalAlignment.Left, -1, nameSize, colour);
         }
 
         var font = UiStyle.SemiBold;
+        float breath = UiStyle.Breath();
         foreach (var node in SkillMap.Nodes)
         {
             var c = At(node.Id);
             float r = Radius(node);
             var ink = Ink(node);
             bool owned = state.Owns(node.Id), open = state.CanReach(node.Id);
+            bool hub = node.Kind == SkillKind.Hub;
             Color text;
-            if (owned)
+            switch (look)
             {
-                DrawCircle(c, r + 1.5f * s, UiStyle.DiscShadow, true, -1, true);
-                DrawCircle(c, r, ink, true, -1, true);
-                text = UiStyle.OnFill;
+                case SkillMapPanel.Looks.Lit when hub:
+                    DrawCircle(c, r, UiStyle.SurfaceRaised, true, -1, true);
+                    DrawArc(c, r - 1 * s, 0, Mathf.Tau, 48, UiStyle.Text with { A = 0.85f }, 2 * s, true);
+                    text = UiStyle.Text;
+                    break;
+                case SkillMapPanel.Looks.Lit:
+                    if (owned)
+                    {
+                        DrawCircle(c, r, ink, true, -1, true);
+                        text = UiStyle.OnFill;
+                    }
+                    else if (open)
+                    {
+                        DrawCircle(c, r, UiStyle.SurfaceRaised.Lerp(ink, 0.14f), true, -1, true);
+                        DrawArc(c, r - 1 * s, 0, Mathf.Tau, 40, ink, 2 * s, true);
+                        text = ink;
+                    }
+                    else
+                    {
+                        DrawCircle(c, r, UiStyle.SurfaceSunken, true, -1, true);
+                        DrawArc(c, r - 0.5f * s, 0, Mathf.Tau, 40, UiStyle.Edge, 1 * s, true);
+                        text = UiStyle.TextFaint;
+                    }
+                    break;
+                case SkillMapPanel.Looks.Vines when hub:
+                {
+                    // A flower: a petal toward each of the four first jobs, in its colour, round a pale heart.
+                    foreach (var n in SkillMap.Neighbours(Skill.Crawlers))
+                    {
+                        var dir = (At(n) - c).Normalized();
+                        var petal = Ink(SkillMap.Node(n));
+                        DrawSetTransform(c + dir * r * 0.78f, dir.Angle(), new Vector2(1.3f, 0.7f));
+                        DrawCircle(Vector2.Zero, r * 0.42f, state.Owns(n) ? petal : UiStyle.SurfaceRaised.Lerp(petal, 0.35f), true, -1, true);
+                        DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+                    }
+                    DrawCircle(c, r * 0.5f, UiStyle.SurfaceRaised, true, -1, true);
+                    DrawArc(c, r * 0.5f - 0.75f * s, 0, Mathf.Tau, 40, UiStyle.Text with { A = 0.7f }, 1.5f * s, true);
+                    text = UiStyle.Text;
+                    break;
+                }
+                case SkillMapPanel.Looks.Vines:
+                    if (owned)
+                    {
+                        DrawCircle(c, r + 1.5f * s, UiStyle.DiscShadow, true, -1, true);
+                        DrawCircle(c, r, ink, true, -1, true);
+                        DrawArc(c, r - 2.5f * s, 0, Mathf.Tau, 40, Colors.White with { A = 0.35f }, 1 * s, true);
+                        text = UiStyle.OnFill;
+                    }
+                    else if (open)
+                    {
+                        DrawCircle(c, r, UiStyle.SurfaceRaised.Lerp(ink, 0.22f), true, -1, true);
+                        DrawArc(c, r - 1 * s, 0, Mathf.Tau, 40, ink, 2 * s, true);
+                        text = ink;
+                    }
+                    else
+                    {
+                        DrawCircle(c, r, UiStyle.SurfaceSunken, true, -1, true);
+                        DrawArc(c, r - 0.5f * s, 0, Mathf.Tau, 40, ink with { A = 0.35f }, 1 * s, true);
+                        text = UiStyle.TextFaint;
+                    }
+                    break;
+                case SkillMapPanel.Looks.Tidy when hub:
+                    r = 22 * s;
+                    DrawCircle(c, r, UiStyle.SurfaceRaised, true, -1, true);
+                    DrawArc(c, r - 1 * s, 0, Mathf.Tau, 48, UiStyle.Text with { A = 0.6f }, 2 * s, true);
+                    text = UiStyle.Text;
+                    break;
+                case SkillMapPanel.Looks.Tidy:
+                    if (owned)
+                    {
+                        DrawCircle(c, r, ink, true, -1, true);
+                        text = UiStyle.OnFill;
+                    }
+                    else if (open)
+                    {
+                        DrawCircle(c, r, UiStyle.SurfaceOpaque, true, -1, true);
+                        DrawArc(c, r - 1 * s, 0, Mathf.Tau, 40, ink, 2 * s, true);
+                        if (!Inside(node, mode)) DrawCircle(c, 2.5f * s, ink, true, -1, true);
+                        text = ink;
+                    }
+                    else
+                    {
+                        DrawCircle(c, r, UiStyle.SurfaceOpaque, true, -1, true);
+                        DrawArc(c, r - 0.5f * s, 0, Mathf.Tau, 40, UiStyle.Edge, 1 * s, true);
+                        text = UiStyle.TextFaint;
+                    }
+                    break;
+                default:
+                    if (owned)
+                    {
+                        DrawCircle(c, r + 1.5f * s, UiStyle.DiscShadow, true, -1, true);
+                        DrawCircle(c, r, ink, true, -1, true);
+                        text = UiStyle.OnFill;
+                    }
+                    else if (open)
+                    {
+                        DrawCircle(c, r, UiStyle.SurfaceRaised.Lerp(ink, 0.28f), true, -1, true);
+                        DrawArc(c, r - 1 * s, 0, Mathf.Tau, 40, ink, 2 * s, true);
+                        text = ink;
+                    }
+                    else
+                    {
+                        DrawCircle(c, r, UiStyle.SurfaceRaised, true, -1, true);
+                        DrawArc(c, r - 0.5f * s, 0, Mathf.Tau, 40, UiStyle.Edge, 1 * s, true);
+                        text = UiStyle.TextFaint;
+                    }
+                    break;
             }
-            else if (open)
-            {
-                DrawCircle(c, r, UiStyle.SurfaceRaised.Lerp(ink, 0.28f), true, -1, true);
-                DrawArc(c, r - 1 * s, 0, Mathf.Tau, 40, ink, 2 * s, true);
-                text = ink;
-            }
-            else
-            {
-                DrawCircle(c, r, UiStyle.SurfaceRaised, true, -1, true);
-                DrawArc(c, r - 0.5f * s, 0, Mathf.Tau, 40, UiStyle.Edge, 1 * s, true);
-                text = UiStyle.TextFaint;
-            }
+            if (hub && look == SkillMapPanel.Looks.Vines) r *= 1.15f;
             if (node.Id == selected) DrawArc(c, r + 3.5f * s, 0, Mathf.Tau, 40, UiStyle.Accent, 1.6f * s, true);
             else if (node.Id == Hovered) DrawArc(c, r + 3.5f * s, 0, Mathf.Tau, 40, UiStyle.Text with { A = 0.7f }, 1.6f * s, true);
 
-            if (node.Kind == SkillKind.Hub) Centred(font, UiStyle.SizeSmall, node.Name, c, text);
+            if (hub && look == SkillMapPanel.Looks.Vines) { }
+            else if (hub) Centred(font, look == SkillMapPanel.Looks.Tidy ? UiStyle.SizeLabel : UiStyle.SizeSmall, node.Name, c, text);
             else if (Inside(node, mode)) Centred(font, UiStyle.SizeLabel, node.Short, c, text);
+        }
+
+        if (look == SkillMapPanel.Looks.Tidy) Legend();
+    }
+
+    // Tidy: a key in the bottom-right corner: learned, can learn, locked.
+    void Legend()
+    {
+        float s = UiStyle.Scale;
+        var font = UiStyle.Medium;
+        int size = UiStyle.SizeSmall;
+        var ink = UiStyle.TextDim;
+        (string Word, int Kind)[] items = [("Learned", 0), ("Can learn", 1), ("Locked", 2)];
+        float x = Size.X - 4 * s, y = Size.Y - 10 * s;
+        foreach (var (word, kind) in items.AsEnumerable().Reverse())
+        {
+            float w = font.GetStringSize(word, HorizontalAlignment.Left, -1, size).X;
+            x -= w;
+            DrawString(font, new Vector2(x, y + font.GetAscent(size) / 2 - 1 * s), word, HorizontalAlignment.Left, -1, size, ink);
+            x -= 12 * s;
+            var c = new Vector2(x, y);
+            if (kind == 0) DrawCircle(c, 5 * s, UiStyle.Text, true, -1, true);
+            else if (kind == 1) DrawArc(c, 4.5f * s, 0, Mathf.Tau, 24, UiStyle.Text, 1.6f * s, true);
+            else DrawArc(c, 4.5f * s, 0, Mathf.Tau, 24, UiStyle.Edge, 1 * s, true);
+            x -= 18 * s;
         }
     }
 
