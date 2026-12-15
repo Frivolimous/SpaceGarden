@@ -11,6 +11,7 @@ public partial class CrawlerList : MarginContainer
 {
     const double RefreshSeconds = 0.25;
     const int MaxRows = 12;
+    static readonly Color ShamanInk = Colors.White, EliteInk = new(0xF2C14EFF);
     const string MarkTip = "Mark this crawler for the Shaman to execute. You can take it back until a Shaman starts the job.";
     const string UnmarkTip = "Take the mark back. No Shaman has started the job yet.";
 
@@ -140,7 +141,7 @@ public partial class CrawlerList : MarginContainer
         {
             if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
             row.AcceptEvent();
-            if (row.Crawler is { Dead: false } crawler) Picked?.Invoke(crawler);
+            if (row.Crawler is { Dead: false } crawler) Picked?.Invoke(crawler); // (Widget selects it and pulses it)
         };
         column.AddChild(row);
         rows.Add(row);
@@ -190,8 +191,14 @@ public partial class CrawlerList : MarginContainer
             row.Visible = true;
             row.Crawler = c;
             row.Type.Text = Card.CrawlerName(c.Type.Kind);
-            // A crawler flagged for Execute (7e): its type in Danger.
-            row.Type.LabelSettings.FontColor = c.Flagged ? UiStyle.Danger : UiStyle.TextDim;
+            // A crawler flagged for Execute (7e): its type in Danger. A Shaman's in white and an Elite's in gold, so the
+            // special crawlers stand out (Jeremy, playtest 3, Dec 13 and 15).
+            row.Type.LabelSettings.FontColor = c.Flagged ? UiStyle.Danger : c.Type.Kind switch
+            {
+                CrawlerKind.Shaman => ShamanInk,
+                CrawlerKind.Elite => EliteInk,
+                _ => UiStyle.TextDim,
+            };
             row.Blessed.Modulate = c.Blessed > 0 ? Colors.White : Colors.Transparent;
             row.Health.Text = Card.HealthText(c.Health);
             row.Health.LabelSettings.FontColor = Card.HealthInk(c.Health);
