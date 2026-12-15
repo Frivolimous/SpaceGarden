@@ -20,7 +20,7 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
   No Godot splash at launch (`application/boot_splash/show_image` off, its background transparent). Only one running
   copy gets the hotkey (a second logs a warning).
 - **Rest the pointer** on a part to ring it; nothing else shows. **Tap** it (click without dragging) for its toolbar
-  (grow a stem, generator, lab or grove from it, or plant a seedling or the Hub, their buttons shown only while one can be planted, on parts with room for branches; the kind growing there now has a
+  (grow a stem, generator, lab or grove from it, or plant a Bloomling or the Hub, their buttons shown only while one can be planted, on parts with room for branches; the kind growing there now has a
   pulsing outline (tap it to cancel that bud, or another kind's button to change the bud to that kind, starting over; either takes a second tap: the first says "Tap again to cancel" or "Tap again to switch types"), and a part with every link taken shows "Links full" in their place; prune it and everything beyond
   it; and Unhook if it's tied to a pot or trellis) and its **card**: its name, power, and its own numbers
   (two columns, "Drain 6.0/s", "Genes 12/min", what's
@@ -107,8 +107,8 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
   and a new garden starts.
 - **Upgrade tracks** (step 5b, `Garden.Buy`, `Garden.Next`, costs in `Tuning` under Research): genes reaching the
   core fill the gene balance, and the Expansions panel spends it. Stems (+1 cap each, 26 upgrades to 30 stems),
-  Generators (+1 cap each, 9 to 10) and the Core track (the wildflower limit, a second core link, seedling slots
-  and the Hub, in a fixed order). The wildflower limit (5d), seedling slots (5c) and the Hub
+  Generators (+1 cap each, 9 to 10) and the Core track (the wildflower limit, a second core link, Bloomling slots
+  and the Hub, in a fixed order). The wildflower limit (5d), Bloomling slots (5c) and the Hub
   (its own step) have their mechanics. The levels bought are saved (`GardenSave.Research`); a 5a
   save without them keeps its caps and reads them as upgrades bought. The shaping tools come from the garden's
   size instead (`Tuning.ToolsAtSize`): a Gravity Pot at the start, a Trellis at 15, a second pot at 25, a Gravity
@@ -127,18 +127,18 @@ Run `sg.bat` (builds, then launches; option 5 opens the editor). `dotnet test` r
   includes two new kinds: glow (white, sending buff blobs at a quarter of a Buffer's rate) and wood. The part's card
   shows its quirk under its name (and how long an Ember or Comet Bloom has left); the garden card a "Wildflowers:
   1 / 2" line once there's a limit. All wildflowers draw from one atlas texture in one batch per layer.
-- **Seedlings and evolutions** (step 5c, `src/Core/Evolutions.cs` and `Garden.cs`, numbers in `Tuning` under
-  Seedlings; DESIGN.md, Seedlings and evolutions): plant a seedling from a part's toolbar while a seedling slot is
+- **Bloomlings and evolutions** (step 5c, `src/Core/Evolutions.cs` and `Garden.cs`, numbers in `Tuning` under
+  Bloomlings; DESIGN.md, Bloomlings and evolutions): plant a Bloomling from a part's toolbar while a Bloomling slot is
   free (1 to start, more in the Core track). It only takes power in (no upkeep, no transfer, a heavy power weight),
   and its fill is its progress: full at 200, it waits: tap it for a half ring of three evolutions (each its flower's
   shape in its role hue; the one under the pointer says what it does and the wildflower it blooms into). Choosing
   raises its store to the target: 1,000 for the first, then ×5 for each later one. Full again, it blooms with a
   burst of light: the effect applies for good, the wildflower limit (and its flower's base cap, where it takes that
-  slot) rises by 1, the seedling becomes its wildflower (the Almanac's Evolutions tab lists them
+  slot) rises by 1, the Bloomling becomes its wildflower (the Almanac's Evolutions tab lists them
   all, with their levels and when each was chosen). The ten
   evolutions and their levels are data (`Evolutions.All`); repeats ("More Power II") come once the garden has five,
-  each adding level I's effect again (Build your Core ×1.5, ×2, ×2.5); Long Stemmed is offered only then. Power reaching a seedling within 5 links of a Nebula Bloom counts twice. Pruning a
-  seedling after its choice leaves the evolution waiting for the next one planted. The card shows a seedling's
+  each adding level I's effect again (Build your Core ×1.5, ×2, ×2.5); Long Stemmed is offered only then. Power reaching a Bloomling within 5 links of a Nebula Bloom counts twice. Pruning a
+  Bloomling after its choice leaves the evolution waiting for the next one planted. The card shows a Bloomling's
   evolution and its power against its target; the journal its choice and bloom; the away note its bloom.
 - **The Hub** (`src/Core/Hubs.cs` and `Garden.cs`, numbers in `Tuning` under The Hub; DESIGN.md, The Hub): once
   bought in the Core track, plant it from a part's toolbar (one at a time; it never grows wild). A teal-green scalloped dodecagon
@@ -223,9 +223,9 @@ up to N, as if they had reached the core), `--wildlimit=N` (set the wildflower l
 wildflowers at once, each on a new stem from the core, whatever their lock and the caps, every part full;
 `--wild=all` lays out one of each round the middle of the screen: with `--scale=2 --labels` it's the sheet of their
 looks), `--unlockwild[=KIND,...]` (unlocks any Evolution kinds; none since Nov 3), `--evolve=NAME[,NAME]`
-(choose and bloom those evolutions at once, by name: `SecondPath` or `second-path`), `--seedling` (plant a seedling at
+(choose and bloom those evolutions at once, by name: `SecondPath` or `second-path`), `--bloomling` (plant a Bloomling at
 once), `--seedfill=N` (set its power, planting one if there is none: full at 200 brings its choice), `--choose=N`
-(each waiting seedling takes its Nth offer), `--bloom` (fill each chosen seedling, so it blooms with its burst), `--tap=seedling` (tap it: its choice menu open, the first card showing), `--tap=home` (the first Home tapped: its card and toolbar, with the skill-map button, step 7d), `--hub` (plant the Hub at once, bought if it wasn't), `--home` (buy the Home Node and grow a Home with its 3 Berries at once, step 7a), `--crawlers=N[,HEALTH]` (step 7c: N crawlers at once, a Home grown for each as `--home` does, stems first where no part has a free link, past the caps; HEALTH starts them there, e.g. `0.45` to watch them eat at once), `--jobs=JOB[,JOB]` or `--jobs=all` (step 7d: the crawlers learn those jobs at once, `research`, `power`, `breed`, `dance`, `tend` and `ponder`, as the skill map will teach them; not only for screenshots: with `--profile=NAME` they are saved and stay learned; ignored in exports, as every dev flag), `--shaman` and `--elite` (step 7e: grants the node, and Buff and Execute for the Shaman, and one is born at the first Home, else the core), `--flag` (step 7e: Execute granted, the first base crawler flagged, so a Shaman seeks it), `--hubpoints=N` (give it N points), `--hubbuy=KIND[,KIND]` (buy a level of each kind named, e.g. `Lab,Lab,Stem`), `--hubpanel` (tap it: its card and panel open; e.g. `--fresh --grove --hub --hubpoints=9 --hubbuy=Lab,Stem --hubpanel`), `--skillmap[=PRESET]` (step 7d: opens the crawlers' skill map, first granting the colony PRESET's nodes unpaid: none (the default), early, mid, late or all; with `--profile=NAME` they are saved; with `--skillsel=NODE` or `--skillhover=NODE`, e.g. `Ponder2`, `--skilllabels=mixed|names|short`, and `--wisdom=N`, the colony's wisdom), `--almanac=evolutions` (the Almanac at its Evolutions tab), `--scale=N`
+(each waiting Bloomling takes its Nth offer), `--bloom` (fill each chosen Bloomling, so it blooms with its burst), `--tap=bloomling` (tap it: its choice menu open, the first card showing), `--tap=home` (the first Home tapped: its card and toolbar, with the skill-map button, step 7d), `--hub` (plant the Hub at once, bought if it wasn't), `--home` (buy the Home Node and grow a Home with its 3 Berries at once, step 7a), `--crawlers=N[,HEALTH]` (step 7c: N crawlers at once, a Home grown for each as `--home` does, stems first where no part has a free link, past the caps; HEALTH starts them there, e.g. `0.45` to watch them eat at once), `--jobs=JOB[,JOB]` or `--jobs=all` (step 7d: the crawlers learn those jobs at once, `research`, `power`, `breed`, `dance`, `tend` and `ponder`, as the skill map will teach them; not only for screenshots: with `--profile=NAME` they are saved and stay learned; ignored in exports, as every dev flag), `--shaman` and `--elite` (step 7e: grants the node, and Buff and Execute for the Shaman, and one is born at the first Home, else the core), `--flag` (step 7e: Execute granted, the first base crawler flagged, so a Shaman seeks it), `--hubpoints=N` (give it N points), `--hubbuy=KIND[,KIND]` (buy a level of each kind named, e.g. `Lab,Lab,Stem`), `--hubpanel` (tap it: its card and panel open; e.g. `--fresh --grove --hub --hubpoints=9 --hubbuy=Lab,Stem --hubpanel`), `--skillmap[=PRESET]` (step 7d: opens the crawlers' skill map, first granting the colony PRESET's nodes unpaid: none (the default), early, mid, late or all; with `--profile=NAME` they are saved; with `--skillsel=NODE` or `--skillhover=NODE`, e.g. `Ponder2`, `--skilllabels=mixed|names|short`, and `--wisdom=N`, the colony's wisdom), `--almanac=evolutions` (the Almanac at its Evolutions tab), `--scale=N`
 (the plant's scale, past the Size setting's range), `--labels` (each wildflower's name beside it), `--fpslog` (prints
 the frame rate, per-frame process, physics and renderer CPU/GPU time, and draw calls four times a second).
 

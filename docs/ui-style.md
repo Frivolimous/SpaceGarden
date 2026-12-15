@@ -163,7 +163,7 @@ glyph strokes and button fills.
 | Lab | `#9370E0` | `#B39BE9` |
 | Grove | `#E07000` | `#E99B4D` |
 | Hub | `#2ED89A` | `#6DE4B8` |
-| Seedling | `#B4F08C` | `#CBF5AF` |
+| Bloomling | `#B4F08C` | `#CBF5AF` |
 | Expansions "Core" track (`CoreGrey` `#C7C7DE`) | n/a | `#D8D8E8` |
 
 A wildflower uses the ink of its base hue; the white passive kinds use `Text`. The white kinds (the passive ones,
@@ -419,7 +419,7 @@ for the core menu's slot label, the prune confirm, and any future label that sit
 ### 3.10 Almanac
 - Day heading: `FontLabel` in `Accent` ("DAY 4"), 16 px above (8 for the first), 4 px below.
 - Entry: time in `FontSmall` `TextFaint` in a 40 px right-aligned column, 10 px, text in `FontBody`. Line colours:
-  plain `Text`; genes and purchases `Gene`; tools `Tool`; evolutions and blooms Seedling ink; discoveries `Accent`.
+  plain `Text`; genes and purchases `Gene`; tools `Tool`; evolutions and blooms Bloomling ink; discoveries `Accent`.
 - Codex and Evolution cards: `Raised()` with no tint, two per row, both cards in a row the same height. Glyph 14 px,
   8 px, name in `FontBodyStrong` in the kind's ink; description `FontBody` `Text`; date `FontSmall` `TextFaint`
   pinned to the bottom of the card.
@@ -533,7 +533,7 @@ menu discs, `ToolButton`s with no tooltip text, showed a small empty tooltip bes
   The "300 more" progress pill in the button's place is a good idea.
 - **The line icons** are consistent and legible at 30 px.
 - **Fade-only motion** suits something that sits beside work for hours.
-- **The alert rings** ask quietly. Colour-coding them to what waits (purple genes, teal Hub, green seedling) works.
+- **The alert rings** ask quietly. Colour-coding them to what waits (purple genes, teal Hub, green Bloomling) works.
 - **The Almanac journal's colour-coded lines** make a long list scannable.
 - **Ambient** does what it says and needs nothing from this pass.
 
@@ -621,7 +621,7 @@ Biggest visible gain for the least risk: nothing moves, every surface gets the n
 4. **[look] Replace the duplicated colours.** Ink / Dim copies → `Text`, `TextDim`, `TextFaint` (0.9 → `Text`;
    0.6, 0.55, 0.5 → `TextDim`; 0.25 and disabled → `TextFaint`). Title tint, Active/lit, Beckon gold, Discovery
    gold, High → `Accent`. All gene purples including `Card.GeneInk` → `Gene`. Low and `ConfirmButton.Alarm` →
-   `Danger`. `Almanac.EvolutionInk` → `KindInk(seedling)`. Hub hue ink → `KindInk(hub)`. Card headings and every
+   `Danger`. `Almanac.EvolutionInk` → `KindInk(bloomling)`. Hub hue ink → `KindInk(hub)`. Card headings and every
    kind-coloured text → `KindInk(hue)`. `ResearchPanel.Back` and `HubPanel.Back` → `Raised(ink)`.
 5. **[look] Theme the Settings menu and tooltips** exactly as 3.11: `UiStyle.BuildTheme()` assigned to the root in
    `Main.cs` or `Widget.cs` start-up; the six generated 16 px textures; `Transparent` and `TransparentBg` on the
@@ -694,7 +694,7 @@ What the player sees every time they look at the garden.
 22. **[look] Tutorial** (`Main.cs` or wherever the tutorial panel is built), as 3.12: `Accent @ 0.50` border,
     `FontLabel` heading, 5 px step dots, real SemiBold title, Primary Continue.
 23. **[look] Alert and selection ring colours from tokens** (`GardenView.cs`): core ring `Gene`, Hub ring
-    `KindInk(hub)`, seedling ring `KindInk(seedling)`, selection ring `Text`. Shapes and timing unchanged.
+    `KindInk(hub)`, Bloomling ring `KindInk(bloomling)`, selection ring `Text`. Shapes and timing unchanged.
 
 ### Batch 5: Jeremy's feedback (Nov 13)
 
