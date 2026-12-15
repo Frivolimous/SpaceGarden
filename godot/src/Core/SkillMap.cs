@@ -44,9 +44,10 @@ public static class SkillMap
         Job(Skill.Ponder, "Ponder", "Ponder", "Pon", "Learn Ponder: a crawler stands and thinks, for bonus wisdom"),
         Boost(Skill.Ponder2, "Ponder", "Ponder II", "II", "Pondering gives 40% more wisdom"),
         Boost(Skill.Ponder3, "Ponder", "Ponder III", "III", "Pondering gives 40% more wisdom again (+80% in all)"),
-        Job(Skill.Power, "Power", "Power", "Pow", "Learn Power: crawlers carry Watts to seedlings and low parts"),
-        Boost(Skill.Power2, "Power", "Power II", "II", "A Wattkeeper's charge gives 5% more (+35%)"),
-        Boost(Skill.Power3, "Power", "Power III", "III", "A Wattkeeper's charge gives 5% more again (+40%)"),
+        // (Named Power, its crawlers Wattkeepers, until playtest 3, Dec 15: Jeremy, "use charge everywhere".)
+        Job(Skill.Power, "Charge", "Charge", "Cha", $"Learn Charge: crawlers carry Watts to a part and charge it: for {Tuning.CrawlerChargeSeconds / 60:0} minutes it holds and works at up to {1 + Tuning.CrawlerChargeBonus:0%} of its power"),
+        Boost(Skill.Power2, "Charge", "Charge II", "II", $"A charge gives 5% more (up to {1 + Tuning.CrawlerChargeBonus + Tuning.SkillChargeStep:0%})"),
+        Boost(Skill.Power3, "Charge", "Charge III", "III", $"A charge gives 5% more again (up to {1 + Tuning.CrawlerChargeBonus + 2 * Tuning.SkillChargeStep:0%})"),
         Job(Skill.Dance, "Dance", "Dance", "Dan", "Learn Dance: crawlers hop on the core to fill it"),
         Boost(Skill.Dance2, "Dance", "Dance II", "II", "A dance spreads 25% more of the core's gen (75%)"),
         Boost(Skill.Dance3, "Dance", "Dance III", "III", "A dance spreads 25% more of the core's gen again (100%)"),

@@ -22,7 +22,7 @@ public class SkillMapTests
         var counts = SkillMap.Nodes.Where(n => n.Kind != SkillKind.Hub).GroupBy(n => n.Group).ToDictionary(g => g.Key, g => g.Count());
         var table = new Dictionary<string, int>
         {
-            ["Research"] = 3, ["Ponder"] = 3, ["Power"] = 3, ["Dance"] = 3, ["Tend"] = 3, ["Breed"] = 2, ["Shaman"] = 2,
+            ["Research"] = 3, ["Ponder"] = 3, ["Charge"] = 3, ["Dance"] = 3, ["Tend"] = 3, ["Breed"] = 2, ["Shaman"] = 2,
             ["Buff"] = 1, ["Execute"] = 1, ["Extra Shaman"] = 1, ["Elite"] = 3, ["Extra Elite"] = 1, ["Tend Refresh"] = 1,
             ["Idle to Ponder"] = 1, ["Wisdom"] = 1, ["Sturdy"] = 3, ["Speed"] = 3, ["Eating"] = 3, ["Longevity"] = 3,
         };

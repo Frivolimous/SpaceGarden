@@ -199,7 +199,13 @@ public static class CommandLook
         _ => 0xCCCCCC, // Execute's grey
     };
 
-    public static string Name(CommandKind kind) => kind == CommandKind.GetExecuted ? "Get executed" : kind.ToString();
+    // (Power shows as "Charge": Jeremy, playtest 3, Dec 15.)
+    public static string Name(CommandKind kind) => kind switch
+    {
+        CommandKind.GetExecuted => "Get executed",
+        CommandKind.Power => "Charge",
+        _ => kind.ToString(),
+    };
 
     // What it's doing, as the card and the list say it: the command's name, or with a cause the old tooltip's "by X"
     // ("Frustrated by Eat"; "Frustrated by Eat (path cut)" when a part on its path was cut).

@@ -268,7 +268,7 @@ public partial class SkillGraph : Control
         "Ponder" or "Idle to Ponder" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Ponder)),
         "Dance" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Dance)),
         "Research" or "Wisdom" => new Color(0x8A4FE0FF),
-        "Power" or "Speed" => new Color(0xC9A227FF),
+        "Charge" or "Speed" => new Color(0xC9A227FF),
         "Tend" or "Tend Refresh" or "Sturdy" => new Color(0xA0582EFF),
         "Breed" or "Eating" or "Longevity" => new Color(0x4466CCFF),
         "Crawlers" => new Color(0xB8BEC8FF),
