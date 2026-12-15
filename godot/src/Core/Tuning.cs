@@ -271,7 +271,7 @@ public static class Tuning
     // each cost rounded to the nearest so many genes, never below one.)
     public static double HubPointPower = 0.77, HubPointRound = 1_000;
     // The most Hub points held to spend (Jeremy, playtest 3, Dec 12). Not const: tests may lift it.
-    public static int HubPointCap = 5; // (Jeremy, playtest 3, Dec 13; first 3, Dec 12)
+    public static int HubPointCap = 4; // (Jeremy, playtest 3, Dec 15; 5 on Dec 13, first 3, Dec 12)
 
     public static double HubPointCost(int earned)
     {

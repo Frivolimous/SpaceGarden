@@ -77,6 +77,8 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
 
 - **An Execute mark can be taken back until the Shaman starts** (Jeremy, Dec 14: "allow cancel an execution until shaman starts the job"). A second click on the red ✕ in the Crawlers list unmarks the crawler, as long as no Shaman has chosen it yet (a marked Shaman: until it takes Get Executed itself). After that the ✕ stops answering. `Colony.CanUnflag`/`Unflag` (Crawlers.cs), `Garden.UnflagCrawler` (an "Unflagged" log event), `CrawlerList` toggles; test `ShamanTests.AMarkCanBeTakenBackUntilTheShamanStarts`. Commit: (this one).
 
+- **The Hub point cap is 4** (balance; Jeremy, Dec 15: "max hub points to 4"). `Tuning.HubPointCap` 5 → 4 (Tuning.cs 274); `DESIGN.md` updated. Commit: (this one).
+
 ## For the tuning pass
 
 - **`FoodGateTests.AStableGardenFeedsItsCrawlersThroughThreeDaysAway` sits on its edge** (found with the Lichen overflow fix). In the stable garden (seed 1, three Homes in the far labs' places, 72 h caught up), the crawlers ate **39.7 Berries a crawler-hour** before the fix, right on the demand of 39.6 (`Demand()`: the drain × 3,600 ÷ a full Berry's 65 health points). The bound is 0.9–1.2 × demand, 35.6–47.5.
