@@ -110,10 +110,10 @@ public static class SkillMap
 
     public static IReadOnlyList<Skill> Neighbours(Skill id) => neighbours[id];
 
-    // The nth purchase's cost in wisdom (n from 1): c × 1.025^(n−1) × n^0.77, the Hub point curve's shape. Every node
-    // costs the same, so the order doesn't change the total.
-    public static double Cost(int n, double? baseCost = null) =>
-        (baseCost ?? Tuning.SkillBaseCost) * Math.Pow(Tuning.SkillGrowth, n - 1) * Math.Pow(n, Tuning.SkillPower);
+    // The nth purchase's cost in wisdom (n from 1): 2 × n³, at least 5 (Tuning.SkillCostScale, SkillCostPower,
+    // SkillMinCost). Every node costs the same, so the order doesn't change the total.
+    public static double Cost(int n) =>
+        Math.Max(Tuning.SkillMinCost, Tuning.SkillCostScale * Math.Pow(n, Tuning.SkillCostPower));
 }
 
 // A colony's purchases on the map, in the order bought (the hub is owned from the start and isn't one). The rules

@@ -102,16 +102,16 @@ public class SkillMapTests
         Assert.Equal(42, seen.Count);
     }
 
-    // DESIGN.md: for 41 nodes the whole map costs about 800 × c, and the last node about 47 × c.
+    // The nth purchase costs 2 × n³, at least 5 (Jeremy, playtest 3, Dec 15): about 6 h for the 17th and a day for
+    // the 27th at ~1,600 wisdom an hour; the whole map, 41 purchases, 2 × (41 × 42 / 2)² wisdom.
     [Fact]
-    public void FortyOnePurchasesCostAbout800TimesTheBase()
+    public void ThePurchasesCostTwiceTheirNumberCubed()
     {
-        double total = Enumerable.Range(1, 41).Sum(n => SkillMap.Cost(n, 1));
-        Assert.Equal(799.57, total, 0.01);
-        Assert.Equal(47, SkillMap.Cost(41, 1), 0.5);
-        Assert.Equal(1, SkillMap.Cost(1, 1), 1e-9);
-        Assert.Equal(120, Tuning.SkillBaseCost); // the draft: 2 crawler-hours
-        Assert.Equal(120, SkillMap.Cost(1), 1e-9);
+        Assert.Equal(5, SkillMap.Cost(1), 1e-9);
+        Assert.Equal(16, SkillMap.Cost(2), 1e-9);
+        Assert.Equal(9_826, SkillMap.Cost(17), 1e-9);
+        Assert.Equal(39_366, SkillMap.Cost(27), 1e-9);
+        Assert.Equal(1_482_645, Enumerable.Range(1, 41).Sum(SkillMap.Cost), 1e-6);
     }
 
     [Fact]
@@ -144,11 +144,11 @@ public class SkillMapTests
     {
         var state = new SkillState();
         Assert.True(state.CanReach(Skill.Breed));
-        Assert.False(state.CanBuy(Skill.Breed, 119));
-        Assert.False(state.AnyAffordable(119));
-        Assert.Null(state.Buy(Skill.Breed, 119));
-        Assert.True(state.AnyAffordable(120));
-        Assert.Equal(0, state.Buy(Skill.Breed, 120)!.Value, 1e-9);
+        Assert.False(state.CanBuy(Skill.Breed, 4));
+        Assert.False(state.AnyAffordable(4));
+        Assert.Null(state.Buy(Skill.Breed, 4));
+        Assert.True(state.AnyAffordable(5));
+        Assert.Equal(0, state.Buy(Skill.Breed, 5)!.Value, 1e-9);
     }
 
     // Buying the whole map in any order that the rule allows spends the same; then nothing is left to buy.
@@ -165,7 +165,7 @@ public class SkillMapTests
             wisdom = state.Buy(open[rng.Next(open.Count)].Id, wisdom)!.Value;
         }
         double spent = 1e9 - wisdom;
-        Assert.Equal(799.57 * Tuning.SkillBaseCost, spent, 1.5);
+        Assert.Equal(1_482_645, spent, 1e-3);
         Assert.Equal(spent, state.Spent, 1e-3);
         Assert.False(state.AnyAffordable(1e12));
     }
@@ -185,20 +185,20 @@ public class SkillMapTests
     [Fact]
     public void TheGardenBuysANodeWithTheColonysWisdom()
     {
-        var garden = WithWisdom(200);
+        var garden = WithWisdom(20);
         var colony = garden.Colony;
         Assert.True(colony.Owns(Skill.Crawlers));
         Assert.False(colony.Owns(Skill.Research));
         Assert.False(garden.BuySkill(Skill.Ponder)); // not next to one owned
         Assert.True(garden.BuySkill(Skill.Research));
         Assert.True(colony.Owns(Skill.Research));
-        Assert.Equal(200 - SkillMap.Cost(1), colony.Wisdom, 1e-9);
-        Assert.Equal(200, colony.WisdomEarned); // earned is a lifetime total: spending leaves it
+        Assert.Equal(20 - SkillMap.Cost(1), colony.Wisdom, 1e-9);
+        Assert.Equal(20, colony.WisdomEarned); // earned is a lifetime total: spending leaves it
         var line = garden.Tracking.Journal.Last();
         Assert.Equal(JournalKind.Learned, line.Kind);
         Assert.Equal("Skill learned: Research", line.Text);
         int lines = garden.Tracking.Journal.Count;
-        Assert.False(garden.BuySkill(Skill.Ponder)); // 80 left: short of the second node's cost
+        Assert.False(garden.BuySkill(Skill.Ponder)); // 15 left: short of the second node's 16
         Assert.False(colony.Owns(Skill.Ponder));
         Assert.Equal(lines, garden.Tracking.Journal.Count);
     }
@@ -207,9 +207,9 @@ public class SkillMapTests
     [Fact]
     public void TheAlertWaitsOnEnoughWisdom()
     {
-        var garden = WithWisdom(119);
+        var garden = WithWisdom(4);
         Assert.False(garden.Colony.SkillAffordable);
-        garden.Colony.Wisdom = 120;
+        garden.Colony.Wisdom = 5;
         Assert.True(garden.Colony.SkillAffordable);
         Assert.True(garden.BuySkill(Skill.Breed));
         Assert.False(garden.Colony.SkillAffordable); // the next costs more

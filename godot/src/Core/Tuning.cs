@@ -493,11 +493,11 @@ public static class Tuning
     public const double CrawlerPonderWeight = 10, CrawlerPonderSeconds = 10;
     public const double CrawlerWisdomPerMinute = 1, CrawlerPonderWisdomPerMinute = 0.5;
 
-    // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; see SkillMap.Cost). A draft: the base
-    // cost c in wisdom, 2 crawler-hours (a living crawler earns 1 wisdom a minute), to be tuned in the sim. The nth
-    // purchase costs c × SkillGrowth^(n−1) × n^SkillPower.
-    public static double SkillBaseCost = 120;
-    public const double SkillGrowth = 1.025, SkillPower = 0.77;
+    // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; see SkillMap.Cost). The nth purchase
+    // costs SkillCostScale × n^SkillCostPower wisdom, never under SkillMinCost (Jeremy, playtest 3, Dec 15: "2 × n³",
+    // so that at ~20 crawlers, ~1,600 wisdom an hour, the 17th takes about 6 h and the 27th about a day, as a Hub point
+    // and a core unlock do; was 120 × 1.025^(n−1) × n^0.77, under an hour a skill there).
+    public const double SkillCostScale = 2, SkillCostPower = 3, SkillMinCost = 5;
 
     // What the skill map's nodes give (Jeremy, Dec 10; DESIGN.md, Built in 7d (the skill effects)). A chain's levels
     // add on the base, as the Hub's paths do (II and III: twice the step). Research II, III: a Note's genes +15% each.
