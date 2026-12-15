@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Globalization;
 using System.Text;
 
@@ -62,7 +63,7 @@ public sealed class Tracking
             if (found) Log(JournalKind.Discovery, $"Wildflower discovered: {spec.Name}");
         }
         else if (spec.Kind == NodeKind.Hub) First("grew:Hub", "First Hub grown");
-        else if (!spec.IsFruit) First($"grew:{spec.Kind}", $"First {spec.Name.ToLowerInvariant()} emerged");
+        else if (!spec.IsFruit) First($"grew:{spec.Kind}", $"First {spec.ProseName} emerged");
         if (parts <= MostParts) return;
         foreach (var milestone in PartMilestones)
             if (MostParts < milestone && parts >= milestone) Log(JournalKind.Milestone, $"The garden reached {milestone} parts");
@@ -94,15 +95,15 @@ public sealed class Tracking
     // ==== PLAYTEST LOG ==== \\
     // A balancing aid (Jeremy, Nov 4, after the first playtest), exported beside the journal and never shown in the game:
     // what the player did and what the garden went through, as the pacing run reports it. Events: every purchase and Hub
-    // level, the game hidden and shown, seedlings from emerging to bloom, every prune, the garden starving and
+    // level, the game hidden and shown, Bloomlings from emerging to bloom, every prune, the garden starving and
     // recovering. Snapshots: the garden as each hour of its age ends (see Garden.SnapshotNow).
 
     public readonly List<LogEntry> Events = new();
     public readonly List<Snapshot> Snapshots = new();
-    // The flowers bloomed from seedlings (by part id), so a prune can tell them from wild ones grown passively.
+    // The flowers bloomed from Bloomlings (by part id), so a prune can tell them from wild ones grown passively.
     public readonly HashSet<int> BloomedIds = new();
-    // Each seedling growing (by part id): when it emerged, the garden's stored power then, and the lowest since.
-    public readonly Dictionary<int, SeedlingWatch> Seedlings = new();
+    // Each Bloomling growing (by part id): when it emerged, the garden's stored power then, and the lowest since.
+    public readonly Dictionary<int, BloomlingWatch> Bloomlings = new();
     // Since when the garden has been starving (its labs low on power), if it is.
     public double? StarvingSince;
 
@@ -111,13 +112,13 @@ public sealed class Tracking
 
     // A part's name with its article, lower case: "a lab", "an Ember".
     public static string Named(NodeSpec spec) =>
-        $"{Article(spec.Name).ToLowerInvariant()} {(spec.IsWild || spec.Kind == NodeKind.Hub ? spec.Name : spec.Name.ToLowerInvariant())}";
+        $"{Article(spec.Name).ToLowerInvariant()} {spec.ProseName}";
 
     // ==== SAVES ==== \\
 
     public TrackingSave ToSave() => new(Age, new(Grown), Pruned, PassiveBuds, MostParts, History.ToSave(),
         Journal.ToList(), Firsts.ToList(), MostMainNodes, new(Discovered), new(EndedCount), Events.ToList(),
-        Snapshots.ToList(), BloomedIds.ToList(), new(Seedlings), StarvingSince,
+        Snapshots.ToList(), BloomedIds.ToList(), new(Bloomlings), StarvingSince,
         CrawlersFound.Count > 0 ? new(CrawlersFound) : null);
 
     public static Tracking FromSave(TrackingSave? save)
@@ -133,22 +134,28 @@ public sealed class Tracking
         tracking.History.Load(save.History);
         // (The Lumber Grove is the Orchard since Dec 10, the 7g design: its old journal lines read the new name.)
         tracking.Journal.AddRange(save.Journal.Select(e => e.Text.Contains("Lumber Grove")
-            ? e with { Text = e.Text.Replace("a Lumber Grove", "an Orchard").Replace("Lumber Grove", "Orchard") } : e));
-        tracking.Firsts.UnionWith(save.Firsts);
+            ? e with { Text = e.Text.Replace("a Lumber Grove", "an Orchard").Replace("Lumber Grove", "Orchard") } : e)
+            // (And the seedling is the Bloomling since Dec 15: its old lines, and its first, read the new name.)
+            .Select(e => e.Text.Contains("seedling", StringComparison.OrdinalIgnoreCase) ? e with { Text = Bloomling(e.Text) } : e));
+        tracking.Firsts.UnionWith(save.Firsts.Select(key => key == "grew:Seedling" ? "grew:Bloomling" : key));
         // A save from before step 5d has no discoveries: the kinds it grew count as found at its start.
         if (save.Discovered != null) foreach (var (kind, age) in save.Discovered) tracking.Discovered[kind] = age;
         else foreach (var kind in save.Grown.Keys.Append(NodeKind.Core)) tracking.Discovered[kind] = 0;
         foreach (var (kind, count) in save.Ended ?? []) tracking.EndedCount[kind] = count;
         // (The playtest log since Nov 4.)
-        tracking.Events.AddRange(save.Events ?? []);
+        tracking.Events.AddRange((save.Events ?? []).Select(e => e.Kind == "Seedling" ? e with { Kind = "Bloomling" } : e));
         tracking.Snapshots.AddRange(save.Snapshots ?? []);
         tracking.BloomedIds.UnionWith(save.BloomedIds ?? []);
-        foreach (var (id, watch) in save.Seedlings ?? []) tracking.Seedlings[id] = watch;
+        foreach (var (id, watch) in save.Bloomlings ?? []) tracking.Bloomlings[id] = watch;
         tracking.StarvingSince = save.StarvingSince;
         // (Crawler types found since step 7f; an older save's crawlers are found as it loads: see Garden.FromSave.)
         foreach (var (kind, age) in save.CrawlersFound ?? []) tracking.CrawlersFound[kind] = age;
         return tracking;
     }
+
+    // A line from before the Bloomling rename (Dec 15) with the new name: "First seedling emerged" reads "First Bloomling
+    // emerged".
+    static string Bloomling(string text) => text.Replace("seedling", "Bloomling").Replace("Seedling", "Bloomling");
 
     // ==== EXPORT ==== \\
     // A debug aid (the Developer menu, --export): plain CSV, which any spreadsheet opens. Ages in hours, to chart.
@@ -190,8 +197,8 @@ public sealed class Tracking
         Row("kinds_discovered", Discovered.Count);
         Row("wild_flowers_ended", EndedCount.Values.Sum());
         Row("evolutions_chosen", garden.Evolved.Count);
-        Row("seedlings_bloomed", garden.Blooms);
-        Row("seedling_slots", garden.Capacity.Seedlings);
+        Row("bloomlings_bloomed", garden.Blooms);
+        Row("bloomling_slots", garden.Capacity.Bloomlings);
         Row("hub_genes", garden.HubGenes);
         Row("hub_points_earned", garden.HubPointsEarned);
         Row("hub_levels", garden.HubLevelsBought);
@@ -289,8 +296,8 @@ public sealed class Tracking
 
 // Unlock is the old unlock track's (before step 5b), kept so older journals still read; Purchase is a core link or the
 // Hub bought, Tool a shaping tool gained from the garden's size; Discovery a wild flower kind's first appearance, Ended
-// a wild flower whose life cycle ended it (step 5d); Chosen and Bloomed an evolution chosen for a seedling, and its
-// seedling bloomed (step 5c); Learned a node of the crawlers' skill map bought (step 7d).
+// a wild flower whose life cycle ended it (step 5d); Chosen and Bloomed an evolution chosen for a Bloomling, and its
+// Bloomling bloomed (step 5c); Learned a node of the crawlers' skill map bought (step 7d).
 public enum JournalKind { Planted, First, Unlock, Milestone, Purchase, Tool, Discovery, Ended, Chosen, Bloomed, Respec, Learned }
 
 // One moment in the Almanac: when (the garden's age), what sort, and what happened.
@@ -421,11 +428,11 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
         var lines = new List<string>();
         var highlighted = new List<int>();
 
-        // Seedlings bloomed first (step 5c): "A seedling bloomed: Second Path, now a Tendril."
+        // Bloomlings bloomed first (step 5c): "A Bloomling bloomed: Second Path, now a Tendril."
         var bloomed = garden.Evolved.Where(e => e.Bloomed && e.BloomedAt >= mark.Age).OrderBy(e => e.BloomedAt)
             .Select(e => $"{e.Name}, now {Tracking.Article(Name(e.Spec.Becomes)).ToLowerInvariant()} {Name(e.Spec.Becomes)}")
             .ToList();
-        if (bloomed.Count > 0) lines.Add($"{(bloomed.Count == 1 ? "A seedling" : $"{bloomed.Count} seedlings")} bloomed: {string.Join("; ", bloomed)}.");
+        if (bloomed.Count > 0) lines.Add($"{(bloomed.Count == 1 ? "A Bloomling" : $"{bloomed.Count} Bloomlings")} bloomed: {string.Join("; ", bloomed)}.");
 
         var grew = Enum.GetValues<NodeKind>()
             .Select(k => (Kind: k, Count: tracking.Grown.GetValueOrDefault(k) - mark.Grown.GetValueOrDefault(k)))
@@ -435,7 +442,7 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
         int parts = basic.Sum(g => g.Count);
         if (parts > 0)
         {
-            var kinds = basic.Select(g => Count(g.Count, NodeSpecs.All[g.Kind].Name.ToLowerInvariant())).ToList();
+            var kinds = basic.Select(g => Count(g.Count, NodeSpecs.All[g.Kind].ProseName)).ToList();
             lines.Add($"{(parts == 1 ? "A new part" : $"{parts} new parts")} grew: {List(kinds)}.");
         }
         int fruit = grew.Where(g => !NodeSpecs.All[g.Kind].IsWild && NodeSpecs.All[g.Kind].IsFruit).Sum(g => g.Count);
@@ -542,11 +549,11 @@ public sealed record AwayNote(double Seconds, IReadOnlyList<string> Lines, IRead
 
 public sealed record HistorySave(List<Sample> Minutes, List<Sample> Hours, List<Sample> Days, Sample Open);
 
-// One playtest log event: when (the garden's age), what sort ("Purchase", "Shown", "Seedling", "Prune", ...), and what.
+// One playtest log event: when (the garden's age), what sort ("Purchase", "Shown", "Bloomling", "Prune", ...), and what.
 public sealed record LogEntry(double Age, string Kind, string Text);
 
-// A seedling growing, for its bloom's line: when it emerged, the garden's stored power then, and the lowest since.
-public sealed record SeedlingWatch(double Since, float Start, float Low);
+// A Bloomling growing, for its bloom's line: when it emerged, the garden's stored power then, and the lowest since.
+public sealed record BloomlingWatch(double Since, float Start, float Low);
 
 // The garden as an hour of its age ended: genes, the Hub's, parts, the caps against what's grown (stems and generators
 // grown or forming, their wild stand-ins too), the labs' average fill, stored power, and power gen and drain as if full
@@ -563,5 +570,10 @@ public sealed record Snapshot(double Age, double Genes, double Balance, double H
 public sealed record TrackingSave(double Age, Dictionary<NodeKind, int> Grown, int Pruned, int PassiveBuds, int MostParts,
     HistorySave History, List<JournalEntry> Journal, List<string> Firsts, int MostMainNodes = 0,
     Dictionary<NodeKind, double>? Discovered = null, Dictionary<NodeKind, int>? Ended = null, List<LogEntry>? Events = null,
-    List<Snapshot>? Snapshots = null, List<int>? BloomedIds = null, Dictionary<int, SeedlingWatch>? Seedlings = null,
-    double? StarvingSince = null, Dictionary<CrawlerKind, double>? CrawlersFound = null);
+    List<Snapshot>? Snapshots = null, List<int>? BloomedIds = null, Dictionary<int, BloomlingWatch>? Bloomlings = null,
+    double? StarvingSince = null, Dictionary<CrawlerKind, double>? CrawlersFound = null)
+{
+    // (Bloomlings was Seedlings before the Bloomling rename, Dec 15: an older save's is read under its old key.)
+    [JsonPropertyName("Seedlings"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, BloomlingWatch>? OldSeedlings { get => null; init { if (value != null) Bloomlings ??= value; } }
+}

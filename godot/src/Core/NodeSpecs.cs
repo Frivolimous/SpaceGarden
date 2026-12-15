@@ -7,7 +7,7 @@ public enum NodeKind
     Amplifier, Resistor, Tendril, BigStem, Pulsar, TwinStar, Ember, Orchard, SeedPod, WildLab, Lichen,
     Buffer, CometBloom, Moonflower, NebulaBloom,
     Berries, Glow, // more fruit: Berries (once wood, Dec 4; the Orchard's and the Home's), and the wild flowers' glow
-    Seedling, // planted by hand, it blooms into its evolution's wild flower (step 5c)
+    Bloomling, // planted by hand, it blooms into its evolution's wild flower (step 5c)
     Hub, // planted by hand once bought, one at a time: catches genes for points of its own (see Hubs.cs)
     Home, // step 7a: a basic flower once the core track's Home Node is bought; it bears Berries, the crawlers' food
     Shrine, WildHome, // the 7g design (Jeremy, Dec 10): the Home's wild kinds, after it so older saves keep their numbers
@@ -19,7 +19,7 @@ public enum Shape
 {
     Circle, Triangle, Square, Pentagon, Hexagon,
     Plus, Minus, Trefoil, Quatrefoil, Star5, Star10, Flame, Star8, Oval, Star6, Lobes6, Burst8, Gear, Rose, Swirl,
-    Sprout, // the seedling's (step 5c)
+    Sprout, // the Bloomling's (step 5c)
     Wheel, // the Hub's
     Sparkle, Cluster, // the Shrine's and the Wild Home's (7g)
     Bishop, Rook, // the Shaman's and the Elite's bodies (playtest 3, Dec 15)
@@ -71,6 +71,8 @@ public sealed record NodeSpec(NodeKind Kind)
     // Set on a wild flower (null on the basic kinds).
     public WildSpec? Wild { get; init; }
     public bool IsWild => Wild != null;
+    // Its name in a sentence: lower case ("a lab"), but a wild flower's, the Hub's and the Bloomling's as they are.
+    public string ProseName => IsWild || Kind is NodeKind.Hub or NodeKind.Bloomling ? Name : Name.ToLowerInvariant();
     // A Home or one of its wild kinds (the Shrine, the Wild Home: 7g): each counts as a Home for crawlers being born.
     public bool IsHome => Kind == NodeKind.Home || Wild?.Base == NodeKind.Home;
 
@@ -126,9 +128,9 @@ public sealed record NodeSpec(NodeKind Kind)
     public bool BlocksBlobs { get; init; }
     public int EmergeBurst { get; init; }
     public float WildBoost { get; init; }
-    // SeedlingBoost: power reaching a seedling within Tuning.NebulaReach links of it counts this many times (a Nebula
+    // BloomlingBoost: power reaching a Bloomling within Tuning.NebulaReach links of it counts this many times (a Nebula
     // Bloom's; not stacking).
-    public float SeedlingBoost { get; init; }
+    public float BloomlingBoost { get; init; }
 
     public bool IsFruit => MaxLinks == 0;
     public float InverseMass => 1 / Mass;
@@ -164,7 +166,7 @@ public static class NodeSpecs
     // The wild flower kinds that can grow, in the table's order (not the retired Nebula Bloom).
     public static readonly IReadOnlyList<NodeSpec> Wild = All.Values.Where(s => s.IsWild && !s.Retired).OrderBy(s => s.Kind).ToList();
 
-    // Where the Almanac's Codex lists a kind (Jeremy, Dec 1): the plant's frame (the core, stems, seedlings and the Hub),
+    // Where the Almanac's Codex lists a kind (Jeremy, Dec 1): the plant's frame (the core, stems, Bloomlings and the Hub),
     // the basic flowers (groves, labs, generators, Homes), the wildflowers, then fruit.
     public static CodexSection SectionOf(NodeSpec spec) =>
         spec.IsFruit ? CodexSection.Fruit
@@ -264,12 +266,12 @@ public static class NodeSpecs
             },
         };
         foreach (var spec in WildFlowers.All(all)) all[spec.Kind] = spec;
-        // A seedling (DESIGN.md, Seedlings and evolutions): a small flower at the end of a branch, planted by hand, that
+        // A Bloomling (DESIGN.md, Bloomlings and evolutions): a small flower at the end of a branch, planted by hand, that
         // only takes power in (no upkeep, and no transfer to send any on), heavy so its neighbours favour it. Its store
         // is the choice's; once an evolution is chosen, the evolution's target (see PlantNode.Store).
-        all[NodeKind.Seedling] = new(NodeKind.Seedling)
+        all[NodeKind.Bloomling] = new(NodeKind.Bloomling)
         {
-            Name = "Seedling", Description = "Must be manually planted. Choose an evolution then, when its power reaches maximum, it activates the evolution and transforms into a wildflower.",
+            Name = "Bloomling", Description = "Must be manually planted. Choose an evolution then, when its power reaches maximum, it activates the evolution and transforms into a wildflower.",
             Radius = 11, Mass = 1.5f, Force = 1.5f, MaxLinks = 1, Shape = Shape.Sprout, Rgb = 0xB4F08C,
             PowerStore = NodeBase.PowerStore, PowerPerSecond = 0, PowerWeight = 1.5f, // (weight: Jeremy, Dec 1, kept after play; 1.2 from Nov 4)
             PowerTransferPerSecond = 0,

@@ -171,9 +171,9 @@ static class WildFlowers
         };
         // Retired (Jeremy, Nov 3): it no longer grows; one in an older garden keeps working.
         yield return Wild(passive, NodeKind.NebulaBloom, "Nebula Bloom", Shape.Swirl, 0xF4EEFA, WildUnlock.Start,
-            "No longer grows. Power reaching a seedling within 5 links counts double.\nFruit: 3 Glows", "Retired: no longer grows.") with
+            "No longer grows. Power reaching a Bloomling within 5 links counts double.\nFruit: 3 Glows", "Retired: no longer grows.") with
         {
-            MaxFruits = 3, SeedlingBoost = Tuning.NebulaFill, Retired = true,
+            MaxFruits = 3, BloomlingBoost = Tuning.NebulaFill, Retired = true,
         };
     }
 }

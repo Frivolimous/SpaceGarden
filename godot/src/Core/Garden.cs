@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Numerics;
 
 namespace SpaceGarden.Core;
@@ -170,7 +171,7 @@ public sealed class Garden
     public bool FruitBorrowsPush = true;
 
     readonly Random rng;
-    // Which kind a wild bud grows into, and a seedling's offers: dice of their own, so the Nth of each comes out alike
+    // Which kind a wild bud grows into, and a Bloomling's offers: dice of their own, so the Nth of each comes out alike
     // whatever happened between (the pacing runs compare gardens that differ only in a cost).
     readonly Random wildDice, offerDice;
     readonly Dictionary<PlantNode, Link> linkToParent = new();
@@ -180,7 +181,7 @@ public sealed class Garden
     readonly List<PlantNode> sending = new(); // flowers with a blob ready, this economy step
     readonly List<PlantNode> budding = new(); // parts whose bud grew whole on its own, this economy step
     readonly List<PlantNode> ending = new(); // wild flowers whose life cycle ends this economy step
-    readonly List<PlantNode> blooming = new(); // seedlings that bloom this economy step
+    readonly List<PlantNode> blooming = new(); // Bloomlings that bloom this economy step
     readonly List<(PlantNode From, PlantNode To, float Power)> transfers = new(); // clumps of power moving, this economy step
     readonly Random looks = new(); // for what's only shown (when a flash shows), so the garden's own dice match a catch-up
     long ticks;
@@ -334,8 +335,8 @@ public sealed class Garden
     {
         if (node.Spec.IsFruit && node.Parent != null) node = node.Parent;
         if (!CanSproutFrom(node, kind)) return false;
-        // (A seedling never grows wild: it blooms into one. Nor does the Hub. A Home may since 7g: a Shrine or a Wild Home.)
-        node.Forming = NodeSpecs.All[kind].IsWild || kind is NodeKind.Seedling or NodeKind.Hub ? kind
+        // (A Bloomling never grows wild: it blooms into one. Nor does the Hub. A Home may since 7g: a Shrine or a Wild Home.)
+        node.Forming = NodeSpecs.All[kind].IsWild || kind is NodeKind.Bloomling or NodeKind.Hub ? kind
             : GrowsWild(node, kind, passive: false, CountKinds());
         node.Growth = 0;
         node.FormingLook = 0;
@@ -478,12 +479,12 @@ public sealed class Garden
             var parent = root.Parent!;
             if (!Nodes.Contains(parent) || Nodes.Count + nodes.Count > Tuning.MaxNodes) return false;
             if (root.Spec.IsFruit ? parent.Fruits.Count >= parent.MaxFruits : !parent.CanBranch) return false;
-            // A seedling comes back with its slot (its evolution's, if it was waiting for it and no other seedling has
+            // A Bloomling comes back with its slot (its evolution's, if it was waiting for it and no other Bloomling has
             // taken it up since).
             if (nodes.Any(n => n.Evolution is { } e && (!Evolved.Contains(e) || Nodes.Any(o => o.Evolution == e))))
                 return false;
-            int seedlings = nodes.Count(n => n.IsSeedling || n.Forming == NodeKind.Seedling);
-            if (seedlings > 0 && SeedlingsUsed + seedlings > Capacity.Seedlings) return false;
+            int bloomlings = nodes.Count(n => n.IsBloomling || n.Forming == NodeKind.Bloomling);
+            if (bloomlings > 0 && BloomlingsUsed + bloomlings > Capacity.Bloomlings) return false;
             // A Hub comes back only if no other has been planted since.
             int hubs = nodes.Count(n => n.IsHub || n.Forming == NodeKind.Hub);
             if (hubs > 0 && CountOf(NodeKind.Hub) + hubs > Capacity.Hubs) return false;
@@ -816,7 +817,7 @@ public sealed class Garden
     // whether their kind can grow yet (see CanGrowWild), and their base's cap if they take its slot.
     bool HasRoomFor(NodeKind kind, Counts counts)
     {
-        if (kind == NodeKind.Seedling) return SeedlingsUsed < Capacity.Seedlings;
+        if (kind == NodeKind.Bloomling) return BloomlingsUsed < Capacity.Bloomlings;
         if (kind == NodeKind.Hub) return CountOf(NodeKind.Hub) < Capacity.Hubs; // one at a time, once bought
         if (kind == NodeKind.Home) return HomeUnlocked; // no cap of its own, once the Home Node is bought (step 7a)
         if (NodeSpecs.All[kind].IsWild && (counts.Wild >= Capacity.WildFlowers || !CanGrowWild(kind))) return false;
@@ -1036,13 +1037,13 @@ public sealed class Garden
         };
         node.MaxLinks = parent == null ? Capacity.CoreLinks : spec.MaxLinks + node.Boost.Links;
         Nodes.Add(node);
-        // A new seedling takes up an evolution left waiting by one pruned before it bloomed.
-        if (spec.Kind == NodeKind.Seedling && !loading) node.Evolution = Waiting.FirstOrDefault();
-        if (spec.Kind == NodeKind.Seedling && !loading)
+        // A new Bloomling takes up an evolution left waiting by one pruned before it bloomed.
+        if (spec.Kind == NodeKind.Bloomling && !loading) node.Evolution = Waiting.FirstOrDefault();
+        if (spec.Kind == NodeKind.Bloomling && !loading)
         {
             float stored = StoredPower();
-            Tracking.Seedlings[node.Id] = new(Tracking.Age, stored, stored);
-            Tracking.Event("Seedling", (node.Evolution is { } waiting ? $"Emerged, taking up {waiting.Name}" : "Emerged")
+            Tracking.Bloomlings[node.Id] = new(Tracking.Age, stored, stored);
+            Tracking.Event("Bloomling", (node.Evolution is { } waiting ? $"Emerged, taking up {waiting.Name}" : "Emerged")
                 + $" at depth {node.Depth}, {Near(node, n => IsBudOf(n.Spec.Kind, NodeKind.Generator))} generators and {Near(node, IsGeneFlower)} labs"
                 + $" within {LogReach} links; {GardenState()}");
         }
@@ -1165,9 +1166,9 @@ public sealed class Garden
             // (A part sending in TransferSplits shares, a Tendril, sends its first share now, the rest below.)
             else if (SendTo(node, node.Power - fed) is { } to) transfers.Add((node, to, Clump(node) / node.Spec.TransferSplits));
             // A part with no transfer (a Lichen) sends on only what it holds past its cap, as a charge ends
-            // (Jeremy, playtest 3, Dec 12: "overflow only"), at Tuning.OverflowPerSecond. Not a seedling: it only takes
+            // (Jeremy, playtest 3, Dec 12: "overflow only"), at Tuning.OverflowPerSecond. Not a Bloomling: it only takes
             // power in.
-            else if (Clump(node) <= 0 && node.Spec.Kind != NodeKind.Seedling
+            else if (Clump(node) <= 0 && node.Spec.Kind != NodeKind.Bloomling
                 && node.Power - fed - PowerCap(node) is var excess && excess > 1e-4f && OverflowTo(node) is { } spill)
                 transfers.Add((node, spill, Math.Min(excess, Tuning.OverflowPerSecond * (float)seconds)));
         }
@@ -1181,7 +1182,7 @@ public sealed class Garden
                     transfers.Add((node, to, Clump(node) / node.Spec.TransferSplits));
             MoveClumps(seconds);
         }
-        CheckSeedlings();
+        CheckBloomlings();
         if (trackTraffic) ExpireTraffic();
         if (Colony.Crawlers.Count > 0) Colony.Update(seconds);
         Tracking.Age += seconds;
@@ -1198,7 +1199,7 @@ public sealed class Garden
         foreach (var (from, to, clump) in transfers)
         {
             from.Power -= clump;
-            to.Power += clump * to.SeedBoost; // (power reaching a seedling near a Nebula Bloom counts double)
+            to.Power += clump * to.SeedBoost; // (power reaching a Bloomling near a Nebula Bloom counts double)
             if (!ShowBlobs) continue;
             var link = linkToParent[to.Parent == from ? to : from];
             link.FlowsToTarget = link.Target == to;
@@ -1217,7 +1218,7 @@ public sealed class Garden
     // Where a part sends a clump of power this step, if anywhere (the original's attemptTransferPower): once it's
     // has a whole clump to spare, to the neighbour (not fruit) with the lowest fill for its weight among those it may feed
     // (see Feeds; fills past full count as full; an Ember's counted against its PowerCap, so it isn't fed past it and
-    // sends on what's over it). A part with no transfer rate (a seedling) sends nothing. A
+    // sends on what's over it). A part with no transfer rate (a Bloomling) sends nothing. A
     // Pulsar's burst (see EconomyStep) needs only somewhere to go.
     PlantNode? SendTo(PlantNode node, float spare, bool burst = false)
     {
@@ -1823,16 +1824,16 @@ public sealed class Garden
         return budding.Count;
     }
 
-    // ==== SEEDLINGS AND EVOLUTIONS ==== \\
-    // DESIGN.md, Seedlings and evolutions. A seedling is planted by hand (never passively) where a seedling slot is
+    // ==== BLOOMLINGS AND EVOLUTIONS ==== \\
+    // DESIGN.md, Bloomlings and evolutions. A Bloomling is planted by hand (never passively) where a Bloomling slot is
     // free. It only takes power in, from its neighbours (no upkeep, no transfer of its own). Full, it waits for the
     // player to choose one of the evolutions it offers; that raises its store to the evolution's target, and full again
-    // it blooms: the effect applies for good and the seedling becomes the evolution's wild flower (the Almanac lists
+    // it blooms: the effect applies for good and the Bloomling becomes the evolution's wild flower (the Almanac lists
     // the evolutions from Evolved). A slot stays used once its evolution is chosen, so each slot is one evolution:
     // the slots are counted from Evolved.
 
     // The evolutions chosen, in the order chosen, bloomed or still growing: the garden's record of them (the
-    // Almanac's list) and its seedling slots used.
+    // Almanac's list) and its Bloomling slots used.
     public readonly List<Evolution> Evolved = new();
     // Smart Particles' level: how often a blob's step avoids a dead end (see Wanders): 0 until it blooms.
     public float SmartChance { get; private set; }
@@ -1841,27 +1842,27 @@ public sealed class Garden
 
     public int Blooms => Evolved.Count(e => e.Bloomed);
 
-    // Evolutions chosen whose seedling was pruned before it bloomed: the next seedling to emerge takes one up, starting
+    // Evolutions chosen whose Bloomling was pruned before it bloomed: the next Bloomling to emerge takes one up, starting
     // empty (see Add).
     public IEnumerable<Evolution> Waiting => Evolved.Where(e => !e.Bloomed && !Nodes.Any(n => n.Evolution == e));
 
-    // Seedling slots used: every evolution chosen, every seedling yet to choose, and every
-    // seedling bud forming; less the evolutions waiting, whose slots the next seedlings planted take up.
-    public int SeedlingsUsed
+    // Bloomling slots used: every evolution chosen, every Bloomling yet to choose, and every
+    // Bloomling bud forming; less the evolutions waiting, whose slots the next Bloomlings planted take up.
+    public int BloomlingsUsed
     {
         get
         {
             int used = Evolved.Count - Waiting.Count();
             foreach (var n in Nodes)
             {
-                if (n.IsSeedling && n.Evolution == null) used++;
-                if (n.Forming == NodeKind.Seedling) used++;
+                if (n.IsBloomling && n.Evolution == null) used++;
+                if (n.Forming == NodeKind.Bloomling) used++;
             }
             return used;
         }
     }
 
-    public int FreeSeedlingSlots => Math.Max(0, Capacity.Seedlings - SeedlingsUsed);
+    public int FreeBloomlingSlots => Math.Max(0, Capacity.Bloomlings - BloomlingsUsed);
 
     // How many times an evolution has been chosen (bloomed or not): its next level is one more.
     public int Taken(EvolutionKind kind) => Evolved.Count(e => e.Kind == kind);
@@ -1870,7 +1871,7 @@ public sealed class Garden
     // each one chosen before it (1,000, 5,000, 25,000 ...).
     public double NextTarget => Tuning.FirstBloom * Math.Pow(Tuning.BloomGrowth, Evolved.Count);
 
-    // The evolutions a seedling can offer now: each up to its repeat limit (counting those still growing), and none a
+    // The evolutions a Bloomling can offer now: each up to its repeat limit (counting those still growing), and none a
     // second time until the garden has RepeatsAfter evolutions; a Late one (Long Stemmed) not at all until then.
     public List<EvolutionKind> Offerable()
     {
@@ -1897,33 +1898,33 @@ public sealed class Garden
         return offers;
     }
 
-    // Each economy step: the seedlings within NebulaReach links of a Nebula Bloom take in power at its SeedlingBoost.
+    // Each economy step: the Bloomlings within NebulaReach links of a Nebula Bloom take in power at its BloomlingBoost.
     void MarkNebulous()
     {
         bool any = false;
         foreach (var n in Nodes)
         {
-            if (n.IsSeedling) n.SeedBoost = 1;
-            any |= n.Spec.SeedlingBoost > 0;
+            if (n.IsBloomling) n.SeedBoost = 1;
+            any |= n.Spec.BloomlingBoost > 0;
         }
         if (!any) return;
-        foreach (var nebula in Nodes.Where(n => n.Spec.SeedlingBoost > 0).ToList())
+        foreach (var nebula in Nodes.Where(n => n.Spec.BloomlingBoost > 0).ToList())
             foreach (var n in Within(nebula, Tuning.NebulaReach))
-                if (n.IsSeedling) n.SeedBoost = Math.Max(n.SeedBoost, HubAt(NodeKind.NebulaBloom, 3) ? Tuning.HubNebulaFill : nebula.Spec.SeedlingBoost);
+                if (n.IsBloomling) n.SeedBoost = Math.Max(n.SeedBoost, HubAt(NodeKind.NebulaBloom, 3) ? Tuning.HubNebulaFill : nebula.Spec.BloomlingBoost);
     }
 
-    // After each economy step's transfers: a seedling that's full (its power at its store) rolls the evolutions it offers,
+    // After each economy step's transfers: a Bloomling that's full (its power at its store) rolls the evolutions it offers,
     // the first time, and waits for the player's choice; one full of its chosen evolution's target blooms.
-    void CheckSeedlings()
+    void CheckBloomlings()
     {
         foreach (var node in Nodes)
         {
-            if (!node.IsSeedling || node.Power < node.Store - 1e-3f) continue;
+            if (!node.IsBloomling || node.Power < node.Store - 1e-3f) continue;
             if (node.Evolution != null) blooming.Add(node);
             else if (node.Offers == null)
             {
                 node.Offers = RollOffers();
-                Tracking.Event("Seedling", $"Offers: {string.Join(", ", node.Offers.Select(k => Evolutions.All[k].Name))}");
+                Tracking.Event("Bloomling", $"Offers: {string.Join(", ", node.Offers.Select(k => Evolutions.All[k].Name))}");
             }
         }
         if (blooming.Count == 0) return;
@@ -1931,18 +1932,18 @@ public sealed class Garden
         blooming.Clear();
     }
 
-    // The player picks one of a waiting seedling's offers (DESIGN.md, Tending commands: "Select evolution"): its store
+    // The player picks one of a waiting Bloomling's offers (DESIGN.md, Tending commands: "Select evolution"): its store
     // rises to NextTarget (so it fills on from where it is), and the journal notes it. Returns whether it was chosen.
-    public bool Choose(PlantNode seedling, EvolutionKind kind)
+    public bool Choose(PlantNode bloomling, EvolutionKind kind)
     {
-        if (!seedling.Choosing || !seedling.Offers!.Contains(kind) || !Nodes.Contains(seedling)
+        if (!bloomling.Choosing || !bloomling.Offers!.Contains(kind) || !Nodes.Contains(bloomling)
             || Taken(kind) >= Evolutions.All[kind].MaxLevel)
             return false;
         var evolution = new Evolution { Kind = kind, Level = Taken(kind) + 1, Target = NextTarget, ChosenAt = Tracking.Age };
         Evolved.Add(evolution);
-        Tracking.Event("Seedling", $"Chose {evolution.Name} (target {evolution.Target:#,0} power); {GardenState()}");
-        seedling.Evolution = evolution;
-        seedling.Offers = null;
+        Tracking.Event("Bloomling", $"Chose {evolution.Name} (target {evolution.Target:#,0} power); {GardenState()}");
+        bloomling.Evolution = evolution;
+        bloomling.Offers = null;
         Tracking.Log(JournalKind.Chosen, $"Evolution chosen: {evolution.Name}");
         return true;
     }
@@ -1951,15 +1952,15 @@ public sealed class Garden
     // The flowers that bloomed since the view last looked, for its flash (it empties this; a catch-up shows none).
     public readonly List<PlantNode> JustBloomed = new();
 
-    // A seedling full of its evolution's target blooms (see Apply): it becomes the evolution's wild flower where it
+    // A Bloomling full of its evolution's target blooms (see Apply): it becomes the evolution's wild flower where it
     // stands (full, from the power it held).
-    void Bloom(PlantNode seedling)
+    void Bloom(PlantNode bloomling)
     {
-        var evolution = seedling.Evolution!;
+        var evolution = bloomling.Evolution!;
         Apply(evolution);
         Tracking.Log(JournalKind.Bloomed, BloomedText(evolution));
-        var flower = Replace(seedling, evolution.Spec.Becomes);
-        LogBloom(seedling, evolution, flower);
+        var flower = Replace(bloomling, evolution.Spec.Becomes);
+        LogBloom(bloomling, evolution, flower);
         if (ShowBlobs) JustBloomed.Add(flower);
     }
 
@@ -2006,7 +2007,7 @@ public sealed class Garden
 
     // Respec (Jeremy, Nov 3): a bloomed evolution taken back. Its effect and the caps it raised go (Apply in reverse;
     // the garden may be left over a cap, and stays so until the player prunes), an unlock goes if no other bloomed
-    // evolution of its kind remains, and it leaves the record, freeing its seedling slot for a new seedling (whose
+    // evolution of its kind remains, and it leaves the record, freeing its Bloomling slot for a new Bloomling (whose
     // bloom target falls back a step, as the record is shorter). Later levels of its kind step down a level. Its
     // flower stays as it is. Returns whether it was taken back.
     public bool Respec(Evolution evolution)
@@ -2032,7 +2033,7 @@ public sealed class Garden
         int level = 1;
         foreach (var e in Evolved.Where(e => e.Kind == evolution.Kind)) e.Level = level++;
         Tracking.Log(JournalKind.Respec, $"Evolution taken back: {evolution.Name}");
-        Tracking.Event("Seedling", $"Took back {evolution.Name}");
+        Tracking.Event("Bloomling", $"Took back {evolution.Name}");
         UpdateBoosts();
         return true;
     }
@@ -2132,8 +2133,8 @@ public sealed class Garden
         }
     }
 
-    // Swaps a part for one of another kind where it stands (a seedling blooming): the same parent, place, motion,
-    // power (up to the new store) and tie. (A seedling has nothing growing from it to carry over.)
+    // Swaps a part for one of another kind where it stands (a Bloomling blooming): the same parent, place, motion,
+    // power (up to the new store) and tie. (A Bloomling has nothing growing from it to carry over.)
     PlantNode Replace(PlantNode old, NodeKind kind)
     {
         var parent = old.Parent!;
@@ -2153,31 +2154,31 @@ public sealed class Garden
         return node;
     }
 
-    // Dev aid (--seedling) and screenshots: a seedling grown at once on the deepest part with a free link, a slot added
+    // Dev aid (--bloomling) and screenshots: a Bloomling grown at once on the deepest part with a free link, a slot added
     // if none is free. Null if no part has room.
-    public PlantNode? PlantSeedling()
+    public PlantNode? PlantBloomling()
     {
         var parent = Nodes.Where(n => n.CanBranch && !n.Spec.IsFruit).MaxBy(n => n.Depth);
         if (parent == null || Nodes.Count >= Tuning.MaxNodes) return null;
-        if (FreeSeedlingSlots == 0) Capacity = Capacity with { Seedlings = SeedlingsUsed + 1 };
-        return AddBranch(parent, NodeKind.Seedling);
+        if (FreeBloomlingSlots == 0) Capacity = Capacity with { Bloomlings = BloomlingsUsed + 1 };
+        return AddBranch(parent, NodeKind.Bloomling);
     }
 
-    // Dev aid (--seedfill=N): a seedling's power set to N (up to its store): full, it offers its evolutions, or with one
+    // Dev aid (--seedfill=N): a Bloomling's power set to N (up to its store): full, it offers its evolutions, or with one
     // chosen it blooms now.
-    public void FillSeedling(PlantNode seedling, float power)
+    public void FillBloomling(PlantNode bloomling, float power)
     {
-        seedling.Power = Math.Min(power, seedling.Store);
-        CheckSeedlings();
+        bloomling.Power = Math.Min(power, bloomling.Store);
+        CheckBloomlings();
     }
 
-    // Dev aid (--evolve=NAME): an evolution chosen and bloomed at once, as a seedling's would be (its effect and
+    // Dev aid (--evolve=NAME): an evolution chosen and bloomed at once, as a Bloomling's would be (its effect and
     // caps, a slot added if none is free), its flower grown on the deepest part with a free link, if one has. Returns
     // the evolution, or null if it's at its repeat limit.
     public Evolution? EvolveNow(EvolutionKind kind)
     {
         if (Taken(kind) >= Evolutions.All[kind].MaxLevel) return null;
-        if (FreeSeedlingSlots == 0) Capacity = Capacity with { Seedlings = SeedlingsUsed + 1 };
+        if (FreeBloomlingSlots == 0) Capacity = Capacity with { Bloomlings = BloomlingsUsed + 1 };
         var evolution = new Evolution { Kind = kind, Level = Taken(kind) + 1, Target = NextTarget, ChosenAt = Tracking.Age };
         Evolved.Add(evolution);
         Tracking.Log(JournalKind.Chosen, $"Evolution chosen: {evolution.Name}");
@@ -2413,7 +2414,7 @@ public sealed class Garden
     {
         UpgradeKind.WildFlower => "Wildflower slot",
         UpgradeKind.CoreLink => "Core link",
-        UpgradeKind.Seedling => "Seedling slot",
+        UpgradeKind.Bloomling => "Bloomling slot",
         UpgradeKind.Hub => "Hub",
         UpgradeKind.Home => "Home Node",
         _ => $"{kind} cap",
@@ -2426,43 +2427,43 @@ public sealed class Garden
         _ => CoreBought,
     };
 
-    // A prune: the part cut (a wildflower bloomed from a seedling or grown wild; a seedling filling, offering or growing
+    // A prune: the part cut (a wildflower bloomed from a Bloomling or grown wild; a Bloomling filling, offering or growing
     // its evolution) and what went with it.
     void LogPrune(List<PlantNode> removed)
     {
         var root = removed[0];
         string what = Tracking.Named(root.Spec);
         if (root.Spec.IsWild) what += Tracking.BloomedIds.Contains(root.Id) ? " (bloomed)" : " (grew wild)";
-        if (root.IsSeedling) what += root.Evolution is { } e ? $" (growing {e.Name})" : root.Offers != null ? " (offering)" : " (filling)";
+        if (root.IsBloomling) what += root.Evolution is { } e ? $" (growing {e.Name})" : root.Offers != null ? " (offering)" : " (filling)";
         var beyond = removed.Skip(1).Where(n => !n.Spec.IsFruit).GroupBy(n => n.Spec.Name).OrderByDescending(g => g.Count())
             .Select(g => g.Count() == 1 ? Tracking.Named(g.First().Spec) : $"{g.Count()} {g.Key}s").ToList();
         int fruit = removed.Skip(1).Count(n => n.Spec.IsFruit);
         if (beyond.Count > 0) what += $", with {string.Join(", ", beyond)}";
         if (fruit > 0) what += $"{(beyond.Count > 0 ? " and" : ", with")} {fruit} fruit";
         Tracking.Event("Prune", what);
-        foreach (var node in removed) Tracking.Seedlings.Remove(node.Id);
+        foreach (var node in removed) Tracking.Bloomlings.Remove(node.Id);
     }
 
-    // A seedling bloomed: how long it took, and how low the garden's stored power fell while it grew.
-    void LogBloom(PlantNode seedling, Evolution evolution, PlantNode flower)
+    // A Bloomling bloomed: how long it took, and how low the garden's stored power fell while it grew.
+    void LogBloom(PlantNode bloomling, Evolution evolution, PlantNode flower)
     {
         Tracking.BloomedIds.Add(flower.Id);
         string text = $"{evolution.Name} bloomed into {Tracking.Named(flower.Spec)}, {Tracking.AgeText(Tracking.Age - evolution.ChosenAt)} after choosing";
-        if (Tracking.Seedlings.Remove(seedling.Id, out var watch))
+        if (Tracking.Bloomlings.Remove(bloomling.Id, out var watch))
         {
             double took = Tracking.Age - watch.Since;
             text += $" and {Tracking.AgeText(took)} after emerging (drawing {(took > 0 ? evolution.Target / took : 0):0.#}/s on average);"
                 + $" stored power fell to {watch.Low:#,0} at its lowest ({(watch.Start > 0 ? watch.Low / watch.Start : 1):0%} of the"
                 + $" {watch.Start:#,0} as it emerged)";
         }
-        Tracking.Event("Seedling", $"{text}; {GardenState()}");
+        Tracking.Event("Bloomling", $"{text}; {GardenState()}");
     }
 
-    // How many main parts within LogReach links of a seedling are of a sort (for its emerging line).
+    // How many main parts within LogReach links of a Bloomling are of a sort (for its emerging line).
     const int LogReach = 3;
     static int Near(PlantNode node, Func<PlantNode, bool> sort) => Within(node, LogReach).Count(n => n != node && sort(n));
 
-    // The garden now, for a seedling's lines: stored power against what the parts can hold, the labs' fill, and the
+    // The garden now, for a Bloomling's lines: stored power against what the parts can hold, the labs' fill, and the
     // genes that reached the core in the last hour.
     string GardenState()
     {
@@ -2484,13 +2485,13 @@ public sealed class Garden
         $"{Tracking.Named(NodeSpecs.All[kind])} on {Tracking.Named(node.Spec)} (depth {node.Depth + 1})"
         + (node.Forming is { } forming && forming != kind ? $", growing wild as {Tracking.Named(NodeSpecs.All[forming])}" : "");
 
-    // After each economy step: the seedlings' lowest stored power, the garden starving or recovering, and a snapshot as
+    // After each economy step: the Bloomlings' lowest stored power, the garden starving or recovering, and a snapshot as
     // each hour of the garden's age ends.
     void WatchForLog(double seconds, float stored)
     {
-        if (Tracking.Seedlings.Count > 0)
-            foreach (var id in Tracking.Seedlings.Keys.ToList())
-                if (Tracking.Seedlings[id] is var watch && stored < watch.Low) Tracking.Seedlings[id] = watch with { Low = stored };
+        if (Tracking.Bloomlings.Count > 0)
+            foreach (var id in Tracking.Bloomlings.Keys.ToList())
+                if (Tracking.Bloomlings[id] is var watch && stored < watch.Low) Tracking.Bloomlings[id] = watch with { Low = stored };
         float fills = 0;
         int labs = 0;
         foreach (var node in Nodes)
@@ -3139,7 +3140,7 @@ public sealed class Garden
 
     // A version 9 save from before the tracks (step 5a) raised its caps on the old unlock track: they're kept, read as
     // the stem and generator upgrades bought, and a second core link as the core track bought up to it (so its wild
-    // flower slot comes too). Its seedling slot is the start's.
+    // flower slot comes too). Its Bloomling slot is the start's.
     void ReadOldTrack()
     {
         StemsBought = Math.Clamp(Capacity.Stems - Tuning.StartStemCap, 0, Tuning.StemCosts.Length);
@@ -3148,7 +3149,7 @@ public sealed class Garden
         Capacity = Capacity with
         {
             WildFlowers = Tuning.StartWildFlowers + (CoreBought > 0 ? 1 : 0),
-            Seedlings = Tuning.StartSeedlings,
+            Bloomlings = Tuning.StartBloomlings,
             Hubs = 0,
         };
     }
@@ -3156,12 +3157,16 @@ public sealed class Garden
 
 // The limits on growth (DESIGN.md, Capacity): how many stems and generators the garden may have, how many links the
 // core has, and how many of each shaping tool may be placed. Labs and other flowers are uncapped; free links and power
-// limit them. The wild flower limit (5d), seedling slots (5c) and Hubs (one planted at a time once bought) have their
+// limit them. The wild flower limit (5d), Bloomling slots (5c) and Hubs (one planted at a time once bought) have their
 // mechanics. Upgrades bought and evolutions bloomed raise these, and the garden's size the shaping tools.
 public sealed record Capacity(int Stems, int Generators, int CoreLinks, int Pots = Tuning.StartPotCap, int Trellises = 0,
-    int Wells = 0, int WildFlowers = Tuning.StartWildFlowers, int Seedlings = Tuning.StartSeedlings, int Hubs = 0,
+    int Wells = 0, int WildFlowers = Tuning.StartWildFlowers, int Bloomlings = Tuning.StartBloomlings, int Hubs = 0,
     int Sways = 0)
 {
+    // (Bloomlings was Seedlings before the Bloomling rename, Dec 15: an older save's is read under its old key.)
+    [JsonPropertyName("Seedlings"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? OldSeedlings { get => null; init { if (value is int slots) Bloomlings = slots; } }
+
     public static readonly Capacity Start = new(Tuning.StartStemCap, Tuning.StartGeneratorCap, Tuning.StartCoreLinks);
     public static readonly Capacity Unlimited = new(int.MaxValue, int.MaxValue, 2, 3, 3, 3); // stress tests (--parts)
 
@@ -3172,7 +3177,7 @@ public sealed record Capacity(int Stems, int Generators, int CoreLinks, int Pots
         UpgradeKind.Generator => this with { Generators = Add(Generators, 1) },
         UpgradeKind.CoreLink => this with { CoreLinks = Add(CoreLinks, 1) },
         UpgradeKind.WildFlower => this with { WildFlowers = Add(WildFlowers, 1) },
-        UpgradeKind.Seedling => this with { Seedlings = Add(Seedlings, 1) },
+        UpgradeKind.Bloomling => this with { Bloomlings = Add(Bloomlings, 1) },
         UpgradeKind.Home => this, // (no cap: Garden.HomeUnlocked reads the track)
         _ => this with { Hubs = Add(Hubs, 1) },
     };
@@ -3193,25 +3198,25 @@ public sealed record Capacity(int Stems, int Generators, int CoreLinks, int Pots
 // The three upgrade tracks of the Research panel (DESIGN.md, Upgrade tracks), and what an upgrade raises by 1.
 public enum Track { Stems, Generators, Core }
 
-public enum UpgradeKind { Stem, Generator, WildFlower, CoreLink, Seedling, Hub, Home }
+public enum UpgradeKind { Stem, Generator, WildFlower, CoreLink, Bloomling, Hub, Home }
 
 // A track's next upgrade: what it raises and its cost in genes.
 public sealed record Upgrade(Track Track, UpgradeKind Kind, double Cost)
 {
     // As the Research panel and the garden card name it: "+1 stem", "Hub". The core track's first wildflower and
-    // seedling upgrades unlock them; the later ones raise the limit (Jeremy, Dec 1).
+    // Bloomling upgrades unlock them; the later ones raise the limit (Jeremy, Dec 1).
     public string Name => Kind switch
     {
         UpgradeKind.Stem => "+1 stem",
         UpgradeKind.Generator => "+1 generator",
         UpgradeKind.WildFlower => FirstOfKind ? "Unlock wildflowers" : "+1 max wildflowers",
         UpgradeKind.CoreLink => "+1 core link",
-        UpgradeKind.Seedling => FirstOfKind ? "Unlock seedlings" : "+1 max seedlings",
+        UpgradeKind.Bloomling => FirstOfKind ? "Unlock Bloomlings" : "+1 max Bloomlings",
         UpgradeKind.Home => "Home Node",
         _ => "Hub",
     };
 
-    // Whether it's the first of its kind on its track (the core track's first wildflower or seedling upgrade, which
+    // Whether it's the first of its kind on its track (the core track's first wildflower or Bloomling upgrade, which
     // unlocks them).
     bool FirstOfKind => Track == Track.Core && Tuning.CoreCosts.First(c => c.Kind == Kind).Cost == Cost;
 
@@ -3222,7 +3227,7 @@ public sealed record Upgrade(Track Track, UpgradeKind Kind, double Cost)
         UpgradeKind.Generator => "Increases the maximum number of generators you can grow.",
         UpgradeKind.WildFlower => "Wildflowers are rare, stronger kinds of flower. Any new bud may grow into one instead if available.",
         UpgradeKind.CoreLink => "Lets one more branch grow straight from the core.",
-        UpgradeKind.Seedling => "Each seedling unlocks a single powerful evolution.",
+        UpgradeKind.Bloomling => "Each Bloomling unlocks a single powerful evolution.",
         UpgradeKind.Home => "Unlocks Homes: flowers that grow Berries, food for the crawlers to come.",
         _ => "The Hub takes in genes for a different unlock path.",
     };
@@ -3234,7 +3239,7 @@ public sealed record ResearchSave(int Stems, int Generators, int Core, bool Home
 
 // (Saves from before step 3d also carry Pinned, from when parts could be pinned; it's ignored.)
 // (Life since step 5d: a wild flower's life cycle; saves from 5d to Nov 1 also carry a Pulsar's Charge, ignored.
-// Evolution and Offers since 5c: a seedling's evolution (an index into GardenSave.Evolutions, or -1), which sets its
+// Evolution and Offers since 5c: a Bloomling's evolution (an index into GardenSave.Evolutions, or -1), which sets its
 // store, and what it offers.)
 public sealed record NodeSave(int Id, NodeKind Kind, int ParentId, float X, float Y, float Power,
     float Blob = 0, NodeKind? Forming = null, float Growth = 0, double Life = 0,

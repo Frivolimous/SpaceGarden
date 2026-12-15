@@ -1,6 +1,6 @@
 namespace SpaceGarden.Core;
 
-// The evolutions (DESIGN.md, Seedlings and evolutions), in the table's order.
+// The evolutions (DESIGN.md, Bloomlings and evolutions), in the table's order.
 public enum EvolutionKind
 {
     BuildYourCore, SecondPath, LongStemmed, SmartParticles, RapidEvolution, MorePower, PulsarPower, TwinStars, BigStem,
@@ -101,7 +101,7 @@ public sealed record EvolutionLevel
         items.Count == 1 ? items[0] : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
 }
 
-// An evolution: its name, the wild flower its seedling becomes, its theme's role hue (its slot in the choice menu, its
+// An evolution: its name, the wild flower its Bloomling becomes, its theme's role hue (its slot in the choice menu, its
 // name in the Almanac), its effect at level I, its repeat limit (1: one-off), whether it's offered only once repeats
 // are (Late: Long Stemmed), and whether it's retired (never offered again; one already taken keeps its effect).
 public sealed record EvolutionSpec(EvolutionKind Kind, string Name, NodeKind Becomes, uint Rgb, EvolutionLevel Effect,
@@ -159,10 +159,10 @@ public static class Evolutions
     }
 }
 
-// An evolution chosen for a seedling (DESIGN.md, Seedlings and evolutions): which, at what level, its target (the
-// seedling's store from then on), when it was chosen, and whether it has bloomed and when (in the garden's age). A
-// seedling pruned before it blooms leaves its evolution waiting (and its slot): the next seedling to emerge takes it
-// up, starting empty as every new part does (see Garden, Seedlings).
+// An evolution chosen for a Bloomling (DESIGN.md, Bloomlings and evolutions): which, at what level, its target (the
+// Bloomling's store from then on), when it was chosen, and whether it has bloomed and when (in the garden's age). A
+// Bloomling pruned before it blooms leaves its evolution waiting (and its slot): the next Bloomling to emerge takes it
+// up, starting empty as every new part does (see Garden, Bloomlings).
 public sealed class Evolution
 {
     public EvolutionKind Kind;

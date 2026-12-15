@@ -240,8 +240,8 @@ public partial class Card : PanelContainer
         heading.LabelSettings.FontColor = UiStyle.KindInk(GardenView.Rgb(spec.Rgb));
         // A wildflower's quirk, under its name: what it trades for its effect.
         if (spec.Wild is { } wild) Note(ref used, wild.Quirk);
-        // A seedling's, the same way: how it blooms (Jeremy, Dec 1).
-        else if (node.IsSeedling) Note(ref used, "Fill your seedling to max power\nto activate its evolution.");
+        // A Bloomling's, the same way: how it blooms (Jeremy, Dec 1).
+        else if (node.IsBloomling) Note(ref used, "Fill your Bloomling to max power\nto activate its evolution.");
         Row(ref used, "Power", (Whole(stats.Power), PowerInk(stats.Power, stats.Store)), ($" / {Whole(stats.Store)}", Ink));
         // How fast it can send power on, joined to its Power gen or Drain on one row, the second rate in brackets
         // (ui-style.md 3.2: "Drain (sends) | 1.5/s (36/s)"): on every power maker, and on every part that can have 2
@@ -273,7 +273,7 @@ public partial class Card : PanelContainer
         // Links whenever the part can have two or more, whatever it has now: the same rule as Build mode's badges.
         if (stats.MaxLinks >= 2)
             Row(ref used, "Links", (UiStyle.Num(stats.Links), RoomInk(stats.Links, stats.MaxLinks)), (Of(stats.MaxLinks), Ink));
-        // A seedling's evolution, once chosen (its Power row is its progress: its store is the evolution's target).
+        // A Bloomling's evolution, once chosen (its Power row is its progress: its store is the evolution's target).
         if (stats.Evolution is { } evolution)
             Row(ref used, "Evolution", (evolution.Name, UiStyle.KindInk(GardenView.Rgb(evolution.Spec.Rgb))));
         // A wildflower that ends itself: how long it has left (an Ember burns out, a Comet Bloom withers).
@@ -296,9 +296,9 @@ public partial class Card : PanelContainer
             string when = HubPanel.NextPointIn(garden, speed, hubCountdown).Trim().TrimStart('(').TrimEnd(')');
             if (when != "") Note(ref used, when);
         }
-        // On the core: an evolution whose seedling was pruned before it bloomed, which the next one planted takes up.
+        // On the core: an evolution whose Bloomling was pruned before it bloomed, which the next one planted takes up.
         if (node == garden.Core && garden.Waiting.FirstOrDefault() is { } waiting)
-            Row(ref used, "Next seedling", waiting.Name);
+            Row(ref used, "Next Bloomling", waiting.Name);
         // (A Home's "Crawlers here" and "Berries (ripe)" rows, from 7c, are gone: Jeremy, playtest 3.)
         if (stats.Forming is { } kind)
         {
@@ -324,8 +324,8 @@ public partial class Card : PanelContainer
         heading.LabelSettings.FontColor = UiStyle.Accent;
         Row(ref used, "Power", (Whole(stats.PowerHeld), PowerInk(stats.PowerHeld, stats.PowerStore)),
             ($" / {Whole(stats.PowerStore)}", Ink));
-        // While seedlings grow: their power against their stores, summed (Jeremy, Oct 31).
-        if (stats.Seedlings > 0) Row(ref used, "Seedling", UiStyle.Num(stats.SeedlingPower, stats.SeedlingStore));
+        // While Bloomlings grow: their power against their stores, summed (Jeremy, Oct 31).
+        if (stats.Bloomlings > 0) Row(ref used, "Bloomling", UiStyle.Num(stats.BloomlingPower, stats.BloomlingStore));
         // Now (they follow the fills). Power gen's colour weighs what the garden makes against what it costs.
         // One row, the two rates weighed against each other joined by a colon (ui-style.md 3.2: brackets mark an
         // aside, as on the parts' "sends" rows): the state colour on the power gen alone.

@@ -18,6 +18,8 @@ public static class SaveJson
             new Legacy<Skill>(new() { ["Chieftain"] = Skill.Elite, ["ChiefSpeed"] = Skill.EliteSpeed,
                 ["ChiefHealth"] = Skill.EliteHealth, ["ExtraChief"] = Skill.ExtraElite }),
             new Legacy<CrawlerKind>(new() { ["Chieftain"] = CrawlerKind.Elite }),
+            // (The seedling became the Bloomling, Jeremy, Dec 15: its checklist items too.)
+            new Legacy<ChecklistItem>(new() { ["Seedlings"] = ChecklistItem.Bloomlings, ["Seedling"] = ChecklistItem.Bloomling }),
             new JsonStringEnumConverter(),
         },
     };
@@ -53,6 +55,7 @@ public static class SaveJson
         ["Berry"] = NodeKind.Watts,
         ["Wood"] = NodeKind.Berries,
         ["LumberGrove"] = NodeKind.Orchard, // (renamed Dec 10, the 7g design)
+        ["Seedling"] = NodeKind.Bloomling, // (renamed Dec 15, freeing "seedling" for the prestige plant)
     };
 
     public static NodeKind ParseKind(string name) =>

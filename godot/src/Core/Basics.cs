@@ -21,7 +21,7 @@ public static class Basics
         ("Fruit",
             "Smaller shapes that hang off of stems or flowers are called Fruit. On stems, leaves reduce the power drain while on Flowers, other kinds of fruit increase the part's output."),
         ("Genes and Expansions",
-            "Genes that reach your core can be spent to increase your stem or generator slots, give you new wildflowers or seedlings or unlock other more advanced mechanics. "
+            "Genes that reach your core can be spent to increase your stem or generator slots, give you new wildflowers or Bloomlings or unlock other more advanced mechanics. "
             + "Because gene motes wander randomly at each fork, placing labs as close as possible to your core gives your genes the highest chance of reaching your core."),
         ("Wildflowers",
             "While a wildflower slot is free, each new bud has a chance to grow wild. A bud you plant can become a wildflower of the selected kind. "
@@ -29,8 +29,8 @@ public static class Basics
         ("Pruning",
             "Whenever you want to reorganize your garden you can prune freely. Pruning frees any used slot, including wildflower slots. "
             + "If you get a wildflower you don't like, you can \"reroll\" the type or location by pruning and waiting for another flower to grow instead."),
-        ("Seedlings and evolutions",
-            "Plant your seedling in your garden then select an evolution type. Once your seedling's power fills the evolution will be permanently active, even if you prune the resulting wildflower. "
-            + "Be careful when planting your seedling! It requires a lot of power and a poorly placed seedling might wither an entire branch of your garden."),
+        ("Bloomlings and evolutions",
+            "Plant your Bloomling in your garden then select an evolution type. Once your Bloomling's power fills the evolution will be permanently active, even if you prune the resulting wildflower. "
+            + "Be careful when planting your Bloomling! It requires a lot of power and a poorly placed Bloomling might wither an entire branch of your garden."),
     ];
 }

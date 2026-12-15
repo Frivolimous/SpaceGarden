@@ -5,7 +5,7 @@ namespace SpaceGarden.Core.Tests;
 
 // Balance aids, run by hand (BALANCE=1). The wildflower test (Jeremy, Nov 4): at each stage of the game (its stem,
 // generator and core link unlocks), the best garden with no wildflower against the best garden built around one
-// wildflower of each kind, no seedlings or Hub. "Best" is a search: a layout is changed a part at a time (add, prune,
+// wildflower of each kind, no Bloomlings or Hub. "Best" is a search: a layout is changed a part at a time (add, prune,
 // change, move, insert a stem) and kept when it sends more genes, and no layout that would overload (cost more full
 // than it makes full) counts. Each layout is measured as a mature garden: every part's fruit out, no growth, an hour to
 // settle, then the genes reaching the core in the next hour.
@@ -14,7 +14,7 @@ public class BalanceTests
     const double Hour = 3600;
 
     // The stages: the unlocks of the pacing run's typical garden at about day 1, 2 and 3 (Nov 4: its stems and
-    // generators bought each day), with no seedling's evolutions (so the core keeps its 2 links).
+    // generators bought each day), with no Bloomling's evolutions (so the core keeps its 2 links).
     // Groves: how many groves a layout must have (a real garden keeps one to grow; Jeremy, Nov 4). Evolution: one bloomed
     // (its effect only: its caps are the stage's own, raised already). WildCount: how many of the wildflower a layout must
     // hold (Wild Bloom's two Lichens). Exchange: one slot may be traded, a generator's for a stem's or a stem's for a

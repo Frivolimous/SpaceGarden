@@ -175,7 +175,7 @@ public partial class Widget : Node
     readonly SkillMapPanel skillMap = new(); // the crawlers' skill map (7d), from a Home's toolbar or the Crawlers window
     readonly UndoPill undo = new();
     readonly CoreMenu coreMenu = new();
-    readonly EvolutionMenu evolutionMenu = new(); // a seedling's choice (see Tap)
+    readonly EvolutionMenu evolutionMenu = new(); // a Bloomling's choice (see Tap)
     readonly StatusIndicator tray = new();
     readonly ShapingBar shapingBar = new();
 
@@ -212,7 +212,7 @@ public partial class Widget : Node
     PlantNode? selected;
     Crawler? selectedCrawler; // a crawler tapped (in the garden or the list): its card shows (step 7c)
     const float CrawlerSlop = 2; // how far off a crawler's body a tap still takes it (garden units: they sit on parts)
-    bool selectedWasChoosing; // the selected part was a seedling waiting for its choice, last frame
+    bool selectedWasChoosing; // the selected part was a Bloomling waiting for its choice, last frame
     // Dev aids for --screenshot runs (see DevFlags): open a card, the core's menu, Ambient with the pointer on the core.
     bool devFlagsDone, devCoreHover, devTapped;
     bool pressed, dragging;
@@ -349,7 +349,7 @@ public partial class Widget : Node
         toolbar.SkillMapOpen = () => skillMap.IsOpen;
         toolbar.Offered = kind => kind switch
         {
-            NodeKind.Seedling => Garden.FreeSeedlingSlots > 0,
+            NodeKind.Bloomling => Garden.FreeBloomlingSlots > 0,
             NodeKind.Hub => Garden.CanPlantHub,
             NodeKind.Home => Garden.HomeUnlocked, // (from the core track's Home Node, step 7a)
             _ => true,
@@ -988,18 +988,18 @@ public partial class Widget : Node
             crawlersPending = !OpenBeside(crawlersWindow);
         }
         if (coreMenu.IsOpen) coreMenu.Follow(ToViewport(Garden.Core.Position) / Dpi, Garden.Core.Spec.Radius * ViewScale, viewport);
-        // A selected seedling that fills while it's selected offers its evolutions as it does, without another tap
+        // A selected Bloomling that fills while it's selected offers its evolutions as it does, without another tap
         // (Jeremy, Nov 3).
-        // (Only as it fills: closed by Escape or a click elsewhere, it stays closed until the seedling is tapped.)
+        // (Only as it fills: closed by Escape or a click elsewhere, it stays closed until the Bloomling is tapped.)
         bool choosing = selected is { Choosing: true } && partCard.Part == selected;
         if (choosing && !selectedWasChoosing && !evolutionMenu.IsOpen && Mode == DisplayMode.Active && Garden.Nodes.Contains(selected!))
             evolutionMenu.Open(Garden, selected!);
         selectedWasChoosing = choosing;
-        // A seedling's choice follows it, and goes once it's chosen, bloomed or pruned.
+        // A Bloomling's choice follows it, and goes once it's chosen, bloomed or pruned.
         if (evolutionMenu.IsOpen)
         {
-            if (evolutionMenu.Seedling is { } seedling && Garden.Nodes.Contains(seedling) && seedling.Choosing)
-                evolutionMenu.Follow(ToViewport(seedling.Position) / Dpi, seedling.Spec.Radius * ViewScale, viewport);
+            if (evolutionMenu.Bloomling is { } bloomling && Garden.Nodes.Contains(bloomling) && bloomling.Choosing)
+                evolutionMenu.Follow(ToViewport(bloomling.Position) / Dpi, bloomling.Spec.Radius * ViewScale, viewport);
             else evolutionMenu.Close();
         }
 
@@ -1018,7 +1018,7 @@ public partial class Widget : Node
             else
             {
                 bool below = (target == Garden.Core && coreMenu.IsOpen && coreMenu.Above)
-                    || (target == evolutionMenu.Seedling && evolutionMenu.IsOpen && evolutionMenu.Above);
+                    || (target == evolutionMenu.Bloomling && evolutionMenu.IsOpen && evolutionMenu.Above);
                 toolbar.Follow(ToViewport(target.Position) / Dpi, target.Spec.Radius * ViewScale, viewport, below);
                 toolbar.Refresh();
                 if (askPill.Visible)
@@ -1202,7 +1202,7 @@ public partial class Widget : Node
     // none), --inspect=core or --inspect=garden; --coremenu opens the core's menu (--coremenu=settings with that
     // slot's name showing); --tap=full or --tap=forming taps a stem with every link taken, or a part forming a bud
     // (starting a lab bud on a stem if none is), or --tap=spot the part the tutorial's step asks you to tap, its toolbar
-    // staying open, or --tap=seedling a seedling (its evolutions
+    // staying open, or --tap=bloomling a Bloomling (its evolutions
     // open if it waits for its choice, the first one's card showing); --almanac opens the Almanac (--almanac=codex or
     // =evolutions at that page), --research the Research panel (--research=hint with the Stems card's hint showing),
     // --hubpanel the Hub tapped (its card, toolbar and panel);
@@ -1238,7 +1238,7 @@ public partial class Widget : Node
         PlantNode? tapped = Value("tap") switch
         {
             "full" => Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem && n.Links >= n.MaxLinks && !n.FormingBud),
-            "seedling" => Garden.Nodes.FirstOrDefault(n => n.Choosing) ?? Garden.Nodes.FirstOrDefault(n => n.IsSeedling),
+            "bloomling" => Garden.Nodes.FirstOrDefault(n => n.Choosing) ?? Garden.Nodes.FirstOrDefault(n => n.IsBloomling),
             "home" => Garden.Nodes.FirstOrDefault(n => n.Spec.IsHome), // (its toolbar's skill-map button, 7d)
             "spot" => (Garden.Tutorial is { } t && Tutorial.Kind(t) is { } k ? Tutorial.Spot(Garden, k) : null)
                 ?? Garden.Nodes.FirstOrDefault(n => n.Spec.Kind == NodeKind.Stem), // the step's part (a stem still growing in: the first)
@@ -1375,7 +1375,7 @@ public partial class Widget : Node
                 }
                 // A press anywhere but the core (its own buttons take their clicks first) closes its menu.
                 if (pressNode != Garden.Core) CloseCoreMenu();
-                if (pressNode != evolutionMenu.Seedling) evolutionMenu.Close();
+                if (pressNode != evolutionMenu.Bloomling) evolutionMenu.Close();
                 // A potted part is locked: taking it takes its pot, in build mode or not (a tap still opens the part's
                 // toolbar).
                 if (pressNode?.TiedTo is { Kind: ShapingKind.Pot } held)
@@ -1446,7 +1446,7 @@ public partial class Widget : Node
         PartsTakeTaps ? null : main.View.CrawlerAt(at, CrawlerSlop);
 
     // A tapped part is selected (its card shows) and its toolbar opens. Tapping the selected part again closes both
-    // (the core: its menu too). A seedling waiting for its choice opens its evolutions too (see EvolutionMenu).
+    // (the core: its menu too). A Bloomling waiting for its choice opens its evolutions too (see EvolutionMenu).
     void Tap(PlantNode node)
     {
         bool again = node == Garden.Core ? coreMenu.IsOpen : selected == node && partCard.Part == node;
@@ -1543,10 +1543,10 @@ public partial class Widget : Node
         partCard.RefreshNow();
     }
 
-    // A pick from a seedling's evolutions: chosen (its store rises to the target), and the menu goes.
+    // A pick from a Bloomling's evolutions: chosen (its store rises to the target), and the menu goes.
     void ChooseEvolution(EvolutionKind kind)
     {
-        if (evolutionMenu.Seedling is { } seedling) Garden.Choose(seedling, kind);
+        if (evolutionMenu.Bloomling is { } bloomling) Garden.Choose(bloomling, kind);
         evolutionMenu.Close();
         partCard.RefreshNow();
         gardenCard.RefreshNow();

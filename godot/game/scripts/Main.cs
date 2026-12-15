@@ -17,8 +17,8 @@ namespace SpaceGarden;
 // from AT seconds after start (to test the pause), --traytest=SECONDS to go to the tray and back every SECONDS
 // (Widget.TrayTest), --awaynote[=HOURS] to catch up that long (8 h) at once and show its
 // note, --export=PATH (debug builds) to write the tracking as CSV and quit (see ExportTracking), --evolve=NAME[,NAME]
-// to choose and bloom evolutions at once, --seedling to plant a seedling at once, --seedfill=N to set its power
-// (planting one if needed; full at 200 brings its choice, with --tap=seedling to show it), --choose=N to take its
+// to choose and bloom evolutions at once, --bloomling to plant a Bloomling at once, --seedfill=N to set its power
+// (planting one if needed; full at 200 brings its choice, with --tap=bloomling to show it), --choose=N to take its
 // Nth offer, --bloom to fill a chosen one so it blooms (its burst showing), --hub to plant the Hub at once, --home to buy the Home Node and grow a Home with its Berries at once, --crawlers=N for N crawlers at once (Homes grown for them: see SpawnCrawlers), --shaman, --elite and --flag (step 7e: see SpawnSpecial),
 // --jobs=JOB[,JOB] (or --jobs=all) to teach the crawlers those jobs at once (see TeachJobs),
 // --hubpoints=N to give it N points to spend, --hubbuy=KIND[,KIND] to buy levels with them, --alerts=off to turn
@@ -154,15 +154,15 @@ public partial class Main : Node2D
                 if (unlock == "" || unlock.Split(',').Any(k => k.Equals(spec.Kind.ToString(), StringComparison.OrdinalIgnoreCase)))
                     Garden.UnlockWild(spec.Kind);
         if (args.TryGetValue("wild", out var wild)) GrowWild(wild);
-        // Dev aids (step 5c): evolutions chosen and bloomed at once (by name, "SecondPath" or "second-path"), a seedling
+        // Dev aids (step 5c): evolutions chosen and bloomed at once (by name, "SecondPath" or "second-path"), a Bloomling
         // planted (the rest of the garden full and settled round it), its power (full at 200, it offers its
         // evolutions), its choice, and its bloom (full of its target), whose burst then shows.
         if (args.TryGetValue("evolve", out var evolve))
             foreach (var name in evolve.Split(','))
                 if (Evolutions.Parse(name) is { } kind) Garden.EvolveNow(kind);
                 else GD.PrintErr($"--evolve: no evolution called {name}");
-        if (args.ContainsKey("seedling") || (args.ContainsKey("seedfill") && !Garden.Nodes.Any(n => n.IsSeedling)))
-            Garden.PlantSeedling();
+        if (args.ContainsKey("bloomling") || (args.ContainsKey("seedfill") && !Garden.Nodes.Any(n => n.IsBloomling)))
+            Garden.PlantBloomling();
         // Dev aids (the Hub): one planted at once (bought if it wasn't), its points to spend, and levels bought with
         // them by kind (--hubbuy=Lab,Lab,Stem: one level each time a kind is named).
         if (args.ContainsKey("hub")) Garden.PlantHub();
@@ -185,26 +185,26 @@ public partial class Main : Node2D
             foreach (var name in hubBuy.Split(','))
                 if (!Enum.TryParse<NodeKind>(name, true, out var kind) || !Garden.BuyHubLevel(kind))
                     GD.PrintErr($"--hubbuy: can't buy a level of {name}");
-        if (args.ContainsKey("evolve") || args.ContainsKey("seedling") || args.ContainsKey("seedfill") || args.ContainsKey("hub") || args.ContainsKey("home")
+        if (args.ContainsKey("evolve") || args.ContainsKey("bloomling") || args.ContainsKey("seedfill") || args.ContainsKey("hub") || args.ContainsKey("home")
             || args.ContainsKey("crawlers") || args.ContainsKey("shaman") || args.ContainsKey("elite"))
         {
             foreach (var node in Garden.Nodes)
-                if (!node.IsSeedling) node.Power = node.Store;
+                if (!node.IsBloomling) node.Power = node.Store;
             Garden.SettleLooks();
             for (int i = 0; i < 600; i++) Garden.Step(); // ten seconds' settling
             foreach (var node in Garden.Nodes) node.Age = Math.Max(node.Age, 10);
         }
         if (args.TryGetValue("seedfill", out var fill))
-            foreach (var seedling in Garden.Nodes.Where(n => n.IsSeedling).ToList())
-                Garden.FillSeedling(seedling, float.Parse(fill));
-        // --choose=N: each seedling waiting for its choice takes its Nth offer (from 0).
+            foreach (var bloomling in Garden.Nodes.Where(n => n.IsBloomling).ToList())
+                Garden.FillBloomling(bloomling, float.Parse(fill));
+        // --choose=N: each Bloomling waiting for its choice takes its Nth offer (from 0).
         if (args.TryGetValue("choose", out var choose))
-            foreach (var seedling in Garden.Nodes.Where(n => n.Choosing).ToList())
-                if (int.TryParse(choose == "" ? "0" : choose, out int i) && i < seedling.Offers!.Count)
-                    Garden.Choose(seedling, seedling.Offers[i]);
+            foreach (var bloomling in Garden.Nodes.Where(n => n.Choosing).ToList())
+                if (int.TryParse(choose == "" ? "0" : choose, out int i) && i < bloomling.Offers!.Count)
+                    Garden.Choose(bloomling, bloomling.Offers[i]);
         if (args.ContainsKey("bloom"))
-            foreach (var seedling in Garden.Nodes.Where(n => n.IsSeedling && n.Evolution != null).ToList())
-                Garden.FillSeedling(seedling, seedling.Store);
+            foreach (var bloomling in Garden.Nodes.Where(n => n.IsBloomling && n.Evolution != null).ToList())
+                Garden.FillBloomling(bloomling, bloomling.Store);
         if (args.ContainsKey("seedfill") || args.ContainsKey("bloom")) Garden.SettleLooks();
         if (args.TryGetValue("shaping", out var shaping) && shaping == "") PlaceShaping(); // else Screenshot does
         if (args.ContainsKey("build")) widget.SetBuilding(true);

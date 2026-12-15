@@ -10,7 +10,7 @@ namespace SpaceGarden.Core;
 public enum ChecklistItem
 {
     AnotherStem, FourStems, ThreeLabs, Generator, GardenInfo, Almanac, EightFruit, FirstExpansion,
-    FifthStem, SixthStem, SecondGenerator, Wildflowers, Wildflower, CoreLink, Seedlings, Seedling, Evolution, Evolved, Ambient,
+    FifthStem, SixthStem, SecondGenerator, Wildflowers, Wildflower, CoreLink, Bloomlings, Bloomling, Evolution, Evolved, Ambient,
 }
 
 // Which list an item is on: the soft one (Wait for Genes), Next steps, or both.
@@ -56,15 +56,15 @@ public static class Checklist
             "Amazing! Your first wildflower grew! If you like it, keep it. If you don't, prune it and another random wildflower will appear later."),
         new(ChecklistItem.CoreLink, "Upgrade your core links in Expansions", ChecklistItem.Wildflowers, ChecklistList.Next,
             NodeKind.Core, null, Top: true),
-        new(ChecklistItem.Seedlings, "Unlock seedlings in Expansions", ChecklistItem.CoreLink, ChecklistList.Next,
-            NodeKind.Seedling, "Amazing! Now grow a seedling in place of a normal flower.", Top: true), // (Top: Jeremy, Dec 1)
-        new(ChecklistItem.Seedling, "Grow a seedling", ChecklistItem.Seedlings, ChecklistList.Next, NodeKind.Seedling,
-            "You just grew your first seedling! Select one of the offered powers to evolve your garden."),
-        new(ChecklistItem.Evolution, "Select a seedling evolution", ChecklistItem.Seedling, ChecklistList.Next,
-            NodeKind.Seedling,
-            "Wait for your seedling to power up. Once it reaches full power, your evolution will become permanently active."),
-        new(ChecklistItem.Evolved, "Wait for your seedling to evolve", ChecklistItem.Evolution, ChecklistList.Next,
-            NodeKind.Seedling, "When seedlings evolve, they turn into a wildflower and apply their evolution to your entire garden."),
+        new(ChecklistItem.Bloomlings, "Unlock Bloomlings in Expansions", ChecklistItem.CoreLink, ChecklistList.Next,
+            NodeKind.Bloomling, "Amazing! Now grow a Bloomling in place of a normal flower.", Top: true), // (Top: Jeremy, Dec 1)
+        new(ChecklistItem.Bloomling, "Grow a Bloomling", ChecklistItem.Bloomlings, ChecklistList.Next, NodeKind.Bloomling,
+            "You just grew your first Bloomling! Select one of the offered powers to evolve your garden."),
+        new(ChecklistItem.Evolution, "Select a Bloomling evolution", ChecklistItem.Bloomling, ChecklistList.Next,
+            NodeKind.Bloomling,
+            "Wait for your Bloomling to power up. Once it reaches full power, your evolution will become permanently active."),
+        new(ChecklistItem.Evolved, "Wait for your Bloomling to evolve", ChecklistItem.Evolution, ChecklistList.Next,
+            NodeKind.Bloomling, "When Bloomlings evolve, they turn into a wildflower and apply their evolution to your entire garden."),
     ];
 
     public static ChecklistEntry Of(ChecklistItem item) => All.First(e => e.Item == item);
@@ -100,8 +100,8 @@ public static class Checklist
         ChecklistItem.Wildflowers => Bought(garden, UpgradeKind.WildFlower),
         ChecklistItem.Wildflower => garden.Tracking.Discovered.Keys.Any(k => NodeSpecs.All[k].IsWild),
         ChecklistItem.CoreLink => Bought(garden, UpgradeKind.CoreLink),
-        ChecklistItem.Seedlings => Bought(garden, UpgradeKind.Seedling),
-        ChecklistItem.Seedling => garden.Nodes.Any(n => n.IsSeedling) || garden.Evolved.Count > 0,
+        ChecklistItem.Bloomlings => Bought(garden, UpgradeKind.Bloomling),
+        ChecklistItem.Bloomling => garden.Nodes.Any(n => n.IsBloomling) || garden.Evolved.Count > 0,
         ChecklistItem.Evolution => garden.Evolved.Count > 0,
         _ => garden.Evolved.Any(e => e.Bloomed), // Evolved
     };

@@ -250,7 +250,7 @@ public class PacingTests
         ("30 stems", g => g.StemsBought >= 26),
         ("15 generators", g => g.GeneratorsBought >= 14),
         ("40 stems", g => g.StemsBought >= 36),
-        ("third seedling slot", g => g.CoreBought > CoreAt(UpgradeKind.Seedling, 2)),
+        ("third Bloomling slot", g => g.CoreBought > CoreAt(UpgradeKind.Bloomling, 2)),
         ("455,150 genes earned", g => g.Genes >= 455_150),
         // The Hub's progress counted in points earned (Jeremy, Nov 4: 46 of its 92 by day 14), not levels (a wildflower's
         // path waits for its kind to be found).

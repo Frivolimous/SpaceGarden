@@ -421,7 +421,7 @@ abstract class CarryCommand : Command
 
 // Research (purple; the Librarians): weight 30 × the share of the Notes the garden's parts can hold that are ripe (×2
 // loved; 0 with none ripe). Carries a Note to the core: its power × ResearchRatio as genes, to the core's gene balance
-// only (DESIGN.md, Decided Dec 4), counted as any gene reaching the core is. (The old one carried it to the seedling and
+// only (DESIGN.md, Decided Dec 4), counted as any gene reaching the core is. (The old one carried it to the Bloomling and
 // ran only while there was one; here it goes to the core, which is always there.)
 sealed class ResearchCommand : CarryCommand
 {

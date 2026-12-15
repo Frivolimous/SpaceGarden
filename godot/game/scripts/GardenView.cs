@@ -84,13 +84,13 @@ public partial class GardenView : Node2D
     static readonly Color RippleTint = UiStyle.Gene; // the genes' purple
     readonly List<float> ripples = new();
     int boughtSeen;
-    // A seedling's bloom (step 5c): a burst off the wild flower it became, seconds since it began.
+    // A Bloomling's bloom (step 5c): a burst off the wild flower it became, seconds since it began.
     const float BloomSeconds = 2.4f;
     readonly List<(PlantNode Flower, float Age)> blooms = new();
     // Alerts (DESIGN.md, Information display; --alerts=off turns them off): while something waits on the player, a ring
     // in its hue closes in on the part it waits at, faint and close, over and over with a short pause between (AlertGapSeconds):
     // an upgrade affordable in Research (the genes' purple, on the core), Hub points to spend (the Hub's green, on the
-    // Hub), a seedling's choice (its own hue), wisdom for a skill-map node (the Home's ink, on the oldest Home). It's
+    // Hub), a Bloomling's choice (its own hue), wisdom for a skill-map node (the Home's ink, on the oldest Home). It's
     // constant while something waits, so it plays at the idle frame rate.
     public bool Alerts = true;
     public float AlertGapSeconds = 1.2f;
@@ -817,7 +817,7 @@ public partial class GardenView : Node2D
         if (garden.Colony.SkillAffordable && garden.Nodes.FirstOrDefault(n => n.Spec.IsHome) is { } home)
             yield return (home, UiStyle.KindInk(NodeKind.Home));
         foreach (var node in garden.Nodes)
-            if (node.Choosing) yield return (node, UiStyle.KindInk(NodeKind.Seedling));
+            if (node.Choosing) yield return (node, UiStyle.KindInk(NodeKind.Bloomling));
     }
 
     void FollowAlerts(float dt)
@@ -841,7 +841,7 @@ public partial class GardenView : Node2D
         }
     }
 
-    // A seedling blooming into its wild flower, the garden's biggest moment: a bright flash that swells and fades, twelve
+    // A Bloomling blooming into its wild flower, the garden's biggest moment: a bright flash that swells and fades, twelve
     // long rays turning out from it, and three rings in the flower's hue, one after another, widening to six times its
     // size.
     void DrawBloom(PlantNode flower, float t)
@@ -1146,7 +1146,7 @@ public static class Textures
 
     // ==== PREPARING THE SHAPES ==== \\
     // Working out a shape's coverage is slow (every wild flower shape together took about half a second, on the
-    // frame the first seedling or wild flower showed: Jeremy's "hiccup when you place a seedling"). So every shape's
+    // frame the first Bloomling or wild flower showed: Jeremy's "hiccup when you place a seedling"). So every shape's
     // coverage is worked out once, off the main thread, as the game starts (Prepare), as plain bytes; the textures are
     // made from those bytes when first wanted (fast), and the atlas and its material as soon as they're ready (Warm,
     // each frame until done), before any part needs them.
@@ -1161,7 +1161,7 @@ public static class Textures
     });
 
     // Each frame until done: once the coverage is in, makes the atlas and its material, so the first wild flower,
-    // seedling or Hub costs nothing extra.
+    // Bloomling or Hub costs nothing extra.
     public static void Warm()
     {
         if (atlas != null || coverage is not { IsCompleted: true }) return;
@@ -1326,7 +1326,7 @@ public static class Textures
             SpaceGarden.Core.Shape.Rose => p => R(p) <= Mathf.Abs(Mathf.Cos(3 * A(p))) || R(p) <= 0.3f,
             // Nebula Bloom: three arms curling round a heart (once the Tendril's).
             SpaceGarden.Core.Shape.Swirl => p => R(p) <= 0.3f + 0.7f * Mathf.Pow(Lobes(A(p) + 2.4f * R(p), 3), 2),
-            // Seedling (5c, first pass): a round seed with two pointed leaves opening from it.
+            // Bloomling (5c, first pass): a round seed with two pointed leaves opening from it.
             SpaceGarden.Core.Shape.Sprout => p => R(p) <= 0.5f || R(p) <= 0.35f + 0.65f * Mathf.Pow(Lobes(A(p), 2), 6),
             // Hub (Jeremy, Nov 3): an inward-scalloped dodecagon, twelve points joined by arcs curving in (each the rim
             // of a circle outside the edge, through its two corners, dipping to scallopDepth of the radius mid-edge).

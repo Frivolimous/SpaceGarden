@@ -8,7 +8,7 @@ namespace SpaceGarden;
 // Ambient, Minimised and the settings.
 public enum Tool
 {
-    Stem, Generator, Lab, Grove, Home, Seedling, Hub, HubPanel, Prune, Unhook, Remove, Pot, Trellis, Well, Sway, Done,
+    Stem, Generator, Lab, Grove, Home, Bloomling, Hub, HubPanel, Prune, Unhook, Remove, Pot, Trellis, Well, Sway, Done,
     Info, Almanac, Research, Build, Ambient, Minimise, Settings, SkillMap,
 }
 
@@ -28,10 +28,10 @@ public partial class Toolbar : PanelContainer
 
     static string Article(NodeKind kind)
     {
-        var name = NodeSpecs.All[kind].Name.ToLowerInvariant();
-        return ("aeiou".Contains(name[0]) ? "an " : "a ") + name;
+        var name = NodeSpecs.All[kind].ProseName;
+        return ("aeiouAEIOU".Contains(name[0]) ? "an " : "a ") + name;
     }
-    // Whether a bud tool shows at all: the seedling's while a seedling slot is free, the Hub's while one can be planted, the Home's once unlocked.
+    // Whether a bud tool shows at all: the Bloomling's while a Bloomling slot is free, the Hub's while one can be planted, the Home's once unlocked.
     public Func<NodeKind, bool> Offered = _ => true;
     // Whether the Hub's panel is open (its button on the Hub's toolbar is lit then).
     public Func<bool> HubPanelOpen = () => false;
@@ -48,7 +48,7 @@ public partial class Toolbar : PanelContainer
         Tool.Lab => NodeKind.Lab,
         Tool.Grove => NodeKind.Grove,
         Tool.Home => NodeKind.Home,
-        Tool.Seedling => NodeKind.Seedling,
+        Tool.Bloomling => NodeKind.Bloomling,
         Tool.Hub => NodeKind.Hub,
         _ => null,
     };
@@ -105,7 +105,7 @@ public partial class Toolbar : PanelContainer
         foreach (var (tool, tip) in new[]
         {
             (Tool.Stem, "Grow a stem"), (Tool.Generator, "Grow a generator"), (Tool.Lab, "Grow a lab"),
-            (Tool.Grove, "Grow a grove"), (Tool.Home, "Grow a Home"), (Tool.Seedling, "Grow a seedling"),
+            (Tool.Grove, "Grow a grove"), (Tool.Home, "Grow a Home"), (Tool.Bloomling, "Grow a Bloomling"),
             (Tool.Hub, "Grow the Hub"),
             (Tool.HubPanel, "Hub upgrades"), (Tool.SkillMap, "Skill map"), (Tool.Unhook, "Take it off its pot or trellis"),
             (Tool.Prune, "Prune"), (Tool.Remove, "Remove"),
@@ -167,12 +167,12 @@ public partial class Toolbar : PanelContainer
             {
                 // Its bud is growing here now (or a wild flower standing in for it).
                 button.Forming = Target.Forming is { } forming && Target.FormingBud && Garden.IsBudOf(forming, kind);
-                // (A seedling's or the Hub's shows only while one could be planted, or one forms here.)
+                // (A Bloomling's or the Hub's shows only while one could be planted, or one forms here.)
                 button.Visible = buds && (Offered(kind) || button.Forming) && (!lone || kind == NodeKind.Stem);
                 // (While a bud forms: its own button cancels it, another changes it, starting over.)
                 button.Enabled = button.Forming || Target.FormingBud ? Allows(TutorialAction.CancelBud, kind) && (button.Forming || CanChange(Target, kind))
                     : CanGrow(Target, kind) && Allows(TutorialAction.Bud, kind);
-                button.TooltipText = button.Forming ? $"Cancel the {NodeSpecs.All[Target.Forming!.Value].Name.ToLowerInvariant()} bud (its growth is lost)"
+                button.TooltipText = button.Forming ? $"Cancel the {NodeSpecs.All[Target.Forming!.Value].ProseName} bud (its growth is lost)"
                     : Target.FormingBud ? $"Change the bud to {Article(kind)} (it starts over)"
                     : tips[tool];
             }
@@ -327,7 +327,7 @@ public partial class ToolButton : Control
             if (!Enabled && !Forming) colour = UiStyle.TextFaint;
             if (Textures.InAtlas(spec.Shape))
             {
-                // A seedling's sprout, drawn from its texture (its ring a circle).
+                // A Bloomling's sprout, drawn from its texture (its ring a circle).
                 DrawShape(this, c, spec.Shape, 8, colour);
                 if (Forming)
                 {

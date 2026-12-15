@@ -8,7 +8,7 @@ public class DragScrollTests
     public void Codex_sections_split_the_parts_into_structure_and_flowers()
     {
         CodexSection Of(NodeKind kind) => NodeSpecs.SectionOf(NodeSpecs.All[kind]);
-        foreach (var kind in new[] { NodeKind.Core, NodeKind.Stem, NodeKind.Seedling, NodeKind.Hub })
+        foreach (var kind in new[] { NodeKind.Core, NodeKind.Stem, NodeKind.Bloomling, NodeKind.Hub })
             Assert.Equal(CodexSection.Structure, Of(kind));
         foreach (var kind in new[] { NodeKind.Grove, NodeKind.Lab, NodeKind.Generator, NodeKind.Home })
             Assert.Equal(CodexSection.Flowers, Of(kind));
@@ -17,7 +17,7 @@ public class DragScrollTests
         foreach (var spec in NodeSpecs.All.Values.Where(s => s.IsFruit))
             Assert.Equal(CodexSection.Fruit, Of(spec.Kind));
         // Every kind is one of those named above.
-        var named = new HashSet<NodeKind> { NodeKind.Core, NodeKind.Stem, NodeKind.Seedling, NodeKind.Hub, NodeKind.Grove, NodeKind.Lab, NodeKind.Generator, NodeKind.Home };
+        var named = new HashSet<NodeKind> { NodeKind.Core, NodeKind.Stem, NodeKind.Bloomling, NodeKind.Hub, NodeKind.Grove, NodeKind.Lab, NodeKind.Generator, NodeKind.Home };
         Assert.All(NodeSpecs.All.Values, s => Assert.True(s.IsWild || s.IsFruit || named.Contains(s.Kind), s.Kind.ToString()));
     }
 

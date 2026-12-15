@@ -2,7 +2,7 @@ using Godot;
 
 namespace SpaceGarden;
 
-// A seedling's choice (DESIGN.md, Tending commands: "Select evolution"): once it has taken in 200, tapping it opens a
+// A Bloomling's choice (DESIGN.md, Tending commands: "Select evolution"): once it has taken in 200, tapping it opens a
 // half ring of round buttons under it (over it if there's no room below), in the core menu's look, one for each
 // evolution it offers, each showing the shape of the flower it blooms into, in its role hue. The one under the pointer
 // shows a small card beside the ring: its name, what it does, and the wildflower it blooms into. A pick chooses it;
@@ -11,7 +11,7 @@ public partial class EvolutionMenu : Control
 {
     public event Action<EvolutionKind>? Picked;
 
-    const float Gap = 12; // between the seedling's edge and the slots' inner edge
+    const float Gap = 12; // between the Bloomling's edge and the slots' inner edge
     const float Step = 44; // degrees between neighbouring slots
 
     readonly List<EvolutionButton> buttons = new();
@@ -20,10 +20,10 @@ public partial class EvolutionMenu : Control
     Tween? fade;
 
     public bool IsOpen { get; private set; }
-    // Whether it opened over the seedling (no room below): its toolbar goes below it then.
+    // Whether it opened over the Bloomling (no room below): its toolbar goes below it then.
     public bool Above { get; private set; }
-    public PlantNode? Seedling { get; private set; }
-    // Dev aid (--tap=seedling): the slot whose card shows as if the pointer were on it, for a screenshot.
+    public PlantNode? Bloomling { get; private set; }
+    // Dev aid (--tap=bloomling): the slot whose card shows as if the pointer were on it, for a screenshot.
     public int? Labelled;
 
     public EvolutionMenu()
@@ -41,7 +41,7 @@ public partial class EvolutionMenu : Control
         RemoveChild(card);
         card.QueueFree();
         Build();
-        if (IsOpen && Seedling != null) Open(garden, Seedling);
+        if (IsOpen && Bloomling != null) Open(garden, Bloomling);
     }
 
     void Build()
@@ -64,13 +64,13 @@ public partial class EvolutionMenu : Control
         AddChild(card);
     }
 
-    // Opens on a seedling waiting for its choice, with a slot for each evolution it offers.
-    public void Open(Garden garden, PlantNode seedling)
+    // Opens on a Bloomling waiting for its choice, with a slot for each evolution it offers.
+    public void Open(Garden garden, PlantNode bloomling)
     {
-        Seedling = seedling;
+        Bloomling = bloomling;
         foreach (var b in buttons) b.QueueFree();
         buttons.Clear();
-        foreach (var kind in seedling.Offers ?? [])
+        foreach (var kind in bloomling.Offers ?? [])
         {
             var button = new EvolutionButton(kind, garden.Taken(kind) + 1);
             button.Pressed += () => Picked?.Invoke(kind);
@@ -90,7 +90,7 @@ public partial class EvolutionMenu : Control
     {
         if (!IsOpen) return;
         IsOpen = false;
-        Seedling = null;
+        Bloomling = null;
         Labelled = null;
         fade?.Kill();
         fade = UiStyle.Fade(this, this, 0);
@@ -100,12 +100,12 @@ public partial class EvolutionMenu : Control
     // Whether the pointer is on one of its slots (in its layer's units).
     public bool Over(Vector2 point) => IsOpen && buttons.Any(b => b.GetGlobalRect().Grow(2).HasPoint(point));
 
-    // Lays the slots out round the seedling, below it if they fit there, and shows the card of the one under the
+    // Lays the slots out round the Bloomling, below it if they fit there, and shows the card of the one under the
     // pointer.
     public void Follow(Vector2 at, float radius, Vector2 viewport)
     {
         int n = buttons.Count;
-        // (At the text size: the discs and their spacing grow with it; the seedling's own size is the plant's.)
+        // (At the text size: the discs and their spacing grow with it; the Bloomling's own size is the plant's.)
         float s = UiStyle.Scale;
         float slot = EvolutionButton.Radius * s, apart = 8 * s;
         float ring = Mathf.Max(radius + Gap * s + slot, n > 1 ? (slot + 3 * s) / Mathf.Sin(Mathf.DegToRad(Step) / 2) : 0);
@@ -133,7 +133,7 @@ public partial class EvolutionMenu : Control
         becomes.Text = $"Blooms into {Tracking.Article(flower).ToLowerInvariant()} {flower}"
             + (spec.Unlocks && hovered.Level == 1 ? $"; {flower}s can then grow wild" : "");
         var cardSize = card.GetCombinedMinimumSize();
-        // Beyond the ring, on the far side from the seedling, under the hovered disc but clear of them all: its edge 8
+        // Beyond the ring, on the far side from the Bloomling, under the hovered disc but clear of them all: its edge 8
         // px beyond the farthest disc (the middle one, on a ring of three).
         var centre = hovered.Position + hovered.Size / 2;
         float far = above ? buttons.Min(b => b.Position.Y + b.Size.Y / 2) - slot - apart - cardSize.Y

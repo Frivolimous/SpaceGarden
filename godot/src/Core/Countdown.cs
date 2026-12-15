@@ -4,7 +4,7 @@ namespace SpaceGarden.Core;
 // player nothing), steady second by second. The wait comes in as an estimate, again at each refresh: for genes it's
 // the genes still lacking at the rate they arrive now, which stands still between deliveries and drops as one lands,
 // so shown as it comes it would stall and leap. Instead the countdown runs on the clock, and takes the estimate
-// again only when they part by more than Slack (a rate that really changed: a lab planted or pruned, a seedling
+// again only when they part by more than Slack (a rate that really changed: a lab planted or pruned, a Bloomling
 // blooming): then it jumps to it, up or down, once. Never under 1 s while the estimate says it's still to come.
 public sealed class Countdown
 {

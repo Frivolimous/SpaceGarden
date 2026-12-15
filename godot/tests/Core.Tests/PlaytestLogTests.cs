@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace SpaceGarden.Core.Tests;
 
-// The playtest log (Tracking, Playtest log; Jeremy, Nov 4): purchases, prunes, a seedling from emerging to bloom, the
+// The playtest log (Tracking, Playtest log; Jeremy, Nov 4): purchases, prunes, a Bloomling from emerging to bloom, the
 // garden starving and recovering, the hourly snapshots, and all of it through a save.
 public class PlaytestLogTests
 {
@@ -21,7 +21,7 @@ public class PlaytestLogTests
     {
         var garden = Garden.New(Layout.Radial, seed: 7);
         garden.PassiveGrowth = false;
-        garden.Capacity = new Capacity(6, 1, 2, Seedlings: 1);
+        garden.Capacity = new Capacity(6, 1, 2, Bloomlings: 1);
         var stem = Add(garden, garden.Core, NodeKind.Stem);
         var lab = Add(garden, stem, NodeKind.Lab);
         Add(garden, Add(garden, garden.Core, NodeKind.Stem), NodeKind.Grove);
@@ -66,17 +66,17 @@ public class PlaytestLogTests
     }
 
     [Fact]
-    public void ASeedlingIsFollowedFromEmergingToBloomAndItsFlowerKnownWhenPruned()
+    public void ABloomlingIsFollowedFromEmergingToBloomAndItsFlowerKnownWhenPruned()
     {
         var (garden, stem, _) = Growing();
-        var seedling = Add(garden, stem, NodeKind.Seedling);
+        var bloomling = Add(garden, stem, NodeKind.Bloomling);
         garden.Grow(10); // feeding it draws the garden down
-        garden.FillSeedling(seedling, NodeSpecs.All[NodeKind.Seedling].PowerStore);
-        Assert.True(garden.Choose(seedling, seedling.Offers![0]));
+        garden.FillBloomling(bloomling, NodeSpecs.All[NodeKind.Bloomling].PowerStore);
+        Assert.True(garden.Choose(bloomling, bloomling.Offers![0]));
         garden.Grow(10);
-        garden.FillSeedling(seedling, (float)Tuning.FirstBloom);
+        garden.FillBloomling(bloomling, (float)Tuning.FirstBloom);
         Assert.Equal(1, garden.Blooms);
-        var log = Texts(garden, "Seedling");
+        var log = Texts(garden, "Bloomling");
         Assert.StartsWith("Emerged at depth 2, 0 generators and 1 labs within 3 links; stored power ", log[0]);
         Assert.StartsWith("Offers: ", log[1]);
         Assert.StartsWith($"Chose {garden.Evolved[0].Name}", log[2]);

@@ -30,9 +30,9 @@ public class ResearchTests
     [Fact]
     public void ANewGardenStartsAsTheDocsSay()
     {
-        // DESIGN.md: the core at 1 link, 4 stems, 1 generator, no seedling slots or wild flowers, 1 Gravity Pot.
+        // DESIGN.md: the core at 1 link, 4 stems, 1 generator, no Bloomling slots or wild flowers, 1 Gravity Pot.
         var caps = NewGarden().Capacity;
-        Assert.Equal(new Capacity(4, 1, 1, Pots: 1, Trellises: 0, Wells: 0, WildFlowers: 0, Seedlings: 0, Hubs: 0), caps);
+        Assert.Equal(new Capacity(4, 1, 1, Pots: 1, Trellises: 0, Wells: 0, WildFlowers: 0, Bloomlings: 0, Hubs: 0), caps);
     }
 
     [Fact]
@@ -61,17 +61,17 @@ public class ResearchTests
     {
         var garden = NewGarden();
         var core = BuyAll(garden, Track.Core);
-        Assert.Equal([(UpgradeKind.WildFlower, 1_500.0), (UpgradeKind.CoreLink, 2_500), (UpgradeKind.Seedling, 3_500),
-                (UpgradeKind.WildFlower, 8_000), (UpgradeKind.Seedling, 14_000), (UpgradeKind.WildFlower, 22_000),
-                (UpgradeKind.Seedling, 34_000), (UpgradeKind.WildFlower, 48_000), (UpgradeKind.Hub, 56_000)],
+        Assert.Equal([(UpgradeKind.WildFlower, 1_500.0), (UpgradeKind.CoreLink, 2_500), (UpgradeKind.Bloomling, 3_500),
+                (UpgradeKind.WildFlower, 8_000), (UpgradeKind.Bloomling, 14_000), (UpgradeKind.WildFlower, 22_000),
+                (UpgradeKind.Bloomling, 34_000), (UpgradeKind.WildFlower, 48_000), (UpgradeKind.Hub, 56_000)],
             core.Take(9).Select(u => (u.Kind, u.Cost)));
         Assert.Equal(189_500, core.Take(9).Sum(u => u.Cost)); // the core to the Hub (Nov 9: 172,500 before)
-        // After the core link, seedling slots and the wild flower limit by turns (the Hub and the Home Node in among them),
+        // After the core link, Bloomling slots and the wild flower limit by turns (the Hub and the Home Node in among them),
         // each dearer than the last.
         var rest = core.Skip(2).Where(u => u.Kind is not (UpgradeKind.Hub or UpgradeKind.Home)).ToList();
         Assert.Equal(40, rest.Count);
         for (int i = 0; i < rest.Count; i++)
-            Assert.Equal(i % 2 == 0 ? UpgradeKind.Seedling : UpgradeKind.WildFlower, rest[i].Kind);
+            Assert.Equal(i % 2 == 0 ? UpgradeKind.Bloomling : UpgradeKind.WildFlower, rest[i].Kind);
         for (int i = 1; i < core.Count; i++) Assert.True(core[i].Cost > core[i - 1].Cost);
 
         var caps = garden.Capacity;
@@ -79,7 +79,7 @@ public class ResearchTests
         Assert.Equal(2, garden.Core.MaxLinks);
         Assert.Equal(1, caps.Hubs);
         Assert.Equal(core.Count(u => u.Kind == UpgradeKind.WildFlower), caps.WildFlowers);
-        Assert.Equal(core.Count(u => u.Kind == UpgradeKind.Seedling), caps.Seedlings);
+        Assert.Equal(core.Count(u => u.Kind == UpgradeKind.Bloomling), caps.Bloomlings);
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class ResearchTests
         Assert.Equal(garden.GeneBalance, loaded.GeneBalance);
         Assert.Equal(2, loaded.Core.MaxLinks);
         Assert.Equal(garden.Next(Track.Stems), loaded.Next(Track.Stems));
-        Assert.Equal(new Upgrade(Track.Core, UpgradeKind.Seedling, 3_500), loaded.Next(Track.Core));
+        Assert.Equal(new Upgrade(Track.Core, UpgradeKind.Bloomling, 3_500), loaded.Next(Track.Core));
     }
 
     // A version 9 save from step 5a has no levels: its caps (raised by the old unlock track) are kept and read as the
@@ -228,10 +228,10 @@ public class ResearchTests
         Assert.DoesNotContain("Research", json);
         var loaded = Garden.FromSave(JsonSerializer.Deserialize<GardenSave>(json, Json)!, seed: 7);
         Assert.Equal((12, 4, 2), (loaded.StemsBought, loaded.GeneratorsBought, loaded.CoreBought));
-        Assert.Equal(new Capacity(16, 5, 2, Pots: 2, Trellises: 1, Wells: 1, WildFlowers: 1, Seedlings: 0, Hubs: 0),
+        Assert.Equal(new Capacity(16, 5, 2, Pots: 2, Trellises: 1, Wells: 1, WildFlowers: 1, Bloomlings: 0, Hubs: 0),
             loaded.Capacity);
         Assert.Equal(Tuning.StemCosts[12], loaded.Next(Track.Stems)!.Cost);
-        Assert.Equal(UpgradeKind.Seedling, loaded.Next(Track.Core)!.Kind); // the wild flower slot and core link read as bought
+        Assert.Equal(UpgradeKind.Bloomling, loaded.Next(Track.Core)!.Kind); // the wild flower slot and core link read as bought
     }
 
     [Fact]
@@ -245,12 +245,12 @@ public class ResearchTests
     }
 
     [Fact]
-    public void TheFirstSeedlingUpgradeUnlocksThemAndTheRestRaiseTheLimit()
+    public void TheFirstBloomlingUpgradeUnlocksThemAndTheRestRaiseTheLimit()
     {
-        var names = Tuning.CoreCosts.Where(c => c.Kind == UpgradeKind.Seedling)
+        var names = Tuning.CoreCosts.Where(c => c.Kind == UpgradeKind.Bloomling)
             .Select(c => new Upgrade(Track.Core, c.Kind, c.Cost).Name).ToList();
-        Assert.Equal("Unlock seedlings", names[0]);
-        Assert.All(names.Skip(1), n => Assert.Equal("+1 max seedlings", n));
+        Assert.Equal("Unlock Bloomlings", names[0]);
+        Assert.All(names.Skip(1), n => Assert.Equal("+1 max Bloomlings", n));
         Assert.True(names.Count > 1);
     }
 }

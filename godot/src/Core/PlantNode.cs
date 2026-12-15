@@ -67,16 +67,16 @@ public sealed class PlantNode
     // The garden's evolutions' effect on its kind (see Garden.Boosts): set as it's added, and again as one blooms.
     public Boost Boost = Boost.None;
 
-    // A seedling (step 5c) fills with power like any part: full, it offers its evolutions (rolled then, so tapping again
+    // A Bloomling (step 5c) fills with power like any part: full, it offers its evolutions (rolled then, so tapping again
     // shows the same), and the one chosen sets its store (its target), which it blooms at. SeedBoost: how many times the
     // power reaching it counts (a Nebula Bloom within reach: worked out each economy step).
     public List<EvolutionKind>? Offers;
     public Evolution? Evolution;
     public float SeedBoost = 1;
-    public bool IsSeedling => Spec.Kind == NodeKind.Seedling;
+    public bool IsBloomling => Spec.Kind == NodeKind.Bloomling;
     public bool IsHub => Spec.Kind == NodeKind.Hub;
     // Waiting for the player to choose its evolution.
-    public bool Choosing => IsSeedling && Evolution == null && Offers != null;
+    public bool Choosing => IsBloomling && Evolution == null && Offers != null;
 
     // What growth blobs are forming here (DESIGN.md, Economy, Blobs): a fruit of its own kind, or a bud of a new
     // branch, its kind rolled when it started; and how much growth it has absorbed (it completes at FruitGrowth or
@@ -118,11 +118,11 @@ public sealed class PlantNode
     }
 
     // How much power it holds (none for fruit), and how full it is.
-    // (A seedling's, once its evolution is chosen, is the evolution's target; a Pulsar's more with its Hub milestone.)
+    // (A Bloomling's, once its evolution is chosen, is the evolution's target; a Pulsar's more with its Hub milestone.)
     public float Store => Evolution is { } evolution ? (float)evolution.Target : Spec.PowerStore * Boost.Store + Boost.StoreAdd;
-    // Whether its power counts as the garden's (the cards' and the history's): not fruit, nor a seedling's, which is
+    // Whether its power counts as the garden's (the cards' and the history's): not fruit, nor a Bloomling's, which is
     // spent on its evolution.
-    public bool HoldsGardenPower => !Spec.IsFruit && !IsSeedling;
+    public bool HoldsGardenPower => !Spec.IsFruit && !IsBloomling;
     public float Fill => Store == 0 ? 0 : Power / Store;
 
     public int Links => Branches.Count + (Parent == null ? 0 : 1);

@@ -109,7 +109,7 @@ public static class Tuning
     // 1 - (1 - its own fill) * its PowerWeight / the neighbour's (see Garden.Feeds). Between equal weights that's any
     // neighbour less full than itself; a heavy part holds on to its power as it runs low, and a heavy neighbour draws
     // power even when a little fuller. It replaced a floor (no sending below a quarter full) and, briefly, a guard on the
-    // power makers (none below 60%): a seedling drained the garden, the makers with it, and as they make power by their
+    // power makers (none below 60%): a Bloomling drained the garden, the makers with it, and as they make power by their
     // fill the garden spiralled down; the generators' weight (1.3) now does the guarding.
 
     // Fruit holds power too (the original's powerFruits, FRUIT_THRESHOLD): a part at least FeedFruitFill full feeds its
@@ -121,7 +121,7 @@ public static class Tuning
     public const int StartGeneratorCap = 1;
     public const int StartCoreLinks = 1;
     public const int StartPotCap = 1;
-    public const int StartSeedlings = 0;
+    public const int StartBloomlings = 0;
     public const int StartWildFlowers = 0;
 
     // ==== SHAPING ==== \\
@@ -214,7 +214,7 @@ public static class Tuning
     public const int MoonflowerReach = 5;
     public const float MoonflowerBoost = 1, MoonlitBonus = 0.25f;
     // (The Nebula Bloom is retired, Nov 3: it no longer grows. One in an older garden keeps its effect: power reaching a
-    // seedling within NebulaReach links counts NebulaFill times.)
+    // Bloomling within NebulaReach links counts NebulaFill times.)
     public const int NebulaReach = 5;
     public const float NebulaFill = 2;
     // A passive bud that grows wild picks among its base's own kinds PassiveBaseShare of the time and among the
@@ -242,8 +242,8 @@ public static class Tuning
     public const int WildHomeBerries = 5;
     public const float WildHomeUpkeep = 16;
 
-    // ==== SEEDLINGS ==== \\
-    // Placeholders (DESIGN.md, Seedlings and evolutions). A seedling's fill is its power (its own numbers are in its
+    // ==== BLOOMLINGS ==== \\
+    // Placeholders (DESIGN.md, Bloomlings and evolutions). A Bloomling's fill is its power (its own numbers are in its
     // NodeSpec: its store, the choice's 200, no upkeep, a heavy power weight, and no transfer, so it only takes power
     // in). Full, it offers ChoiceCount evolutions; choosing one raises its store to its target, FirstBloom times
     // BloomGrowth for each evolution chosen before; full again, it blooms. Repeats are offered only once the garden has
@@ -259,7 +259,7 @@ public static class Tuning
     // plus HubUpkeepPerLevel for every level bought (HubUpkeepCut of that once its own path reaches level 3). The
     // milestones read where they act: the stem's (HubStemCap more stems), the Amplifier's (a doubling blob tripled
     // HubTripleChance of the time), the Buffer's (buffs last HubBuffSeconds longer), the Moonflower's (its
-    // reach HubMoonflowerReach links) and the Nebula Bloom's (power to its seedlings counts HubNebulaFill times).
+    // reach HubMoonflowerReach links) and the Nebula Bloom's (power to its Bloomlings counts HubNebulaFill times).
     // (Jeremy, Nov 9, after playtest 2: the Lth point 3,000 * 1.025^(L-1) * L^0.77, rounded to the nearest thousand
     // (3,000, 5,000, 7,000, 9,000, 11,000 ... point 10 22,000, 20 48,000, 34 102,000, 46 174,000, 92 923,000; the first
     // 34 1.5 million, about 1.9 times Nov 4's, all 92 24.8 million), so the paths that fit a build last. Was Nov 4's
@@ -302,7 +302,7 @@ public static class Tuning
     // most; all three again, Nov 3-4: dearer from the middle, to meet the rebalanced wild flowers and evolutions).
     // Stems 7-16 and the core track from its 4th step, Nov 9 (after playtest 2: day 1 had 23 upgrades in 18 hours):
     // dearer, the ramp starting after the opening (the first six stems, and the core's first three, which bring in a
-    // wild flower, a core link and a seedling one by one, stay as they were); stems one more at the end to keep 43.
+    // wild flower, a core link and a Bloomling one by one, stay as they were); stems one more at the end to keep 43.
     // Generators, Nov 8 (after playtest 2: cheap in a power-surplus build and a power-short one alike): from the
     // third, easing up to twice the stem a garden buys beside it (3 stems a generator) by the sixth, so a generator
     // is saved up for (Jeremy's first ten). Nov 9, with stems 7-16 dearer: each the same times the stem beside it
@@ -329,49 +329,49 @@ public static class Tuning
     [
         (UpgradeKind.WildFlower, 1_500),
         (UpgradeKind.CoreLink, 2_500),
-        (UpgradeKind.Seedling, 3_500),
+        (UpgradeKind.Bloomling, 3_500),
         (UpgradeKind.WildFlower, 8_000),
-        (UpgradeKind.Seedling, 14_000),
+        (UpgradeKind.Bloomling, 14_000),
         (UpgradeKind.WildFlower, 22_000),
-        (UpgradeKind.Seedling, 34_000),
+        (UpgradeKind.Bloomling, 34_000),
         (UpgradeKind.WildFlower, 48_000),
         (UpgradeKind.Hub, 56_000),
-        (UpgradeKind.Seedling, 138_000),
+        (UpgradeKind.Bloomling, 138_000),
         (UpgradeKind.WildFlower, 250_000),
         // The Home Node (step 7a, DESIGN.md Crawlers > Unlock): a placeholder cost, right after the 250,000 wildflower slot.
         // Its exact step waits for the Hub's repacing; if it moves once saves have it, Garden.FromSave's migration must know its old place.
         (UpgradeKind.Home, 300_000),
-        (UpgradeKind.Seedling, 682_000),
+        (UpgradeKind.Bloomling, 682_000),
         (UpgradeKind.WildFlower, 823_000),
-        (UpgradeKind.Seedling, 974_000),
+        (UpgradeKind.Bloomling, 974_000),
         (UpgradeKind.WildFlower, 1_135_000),
-        (UpgradeKind.Seedling, 1_306_000),
+        (UpgradeKind.Bloomling, 1_306_000),
         (UpgradeKind.WildFlower, 1_487_000),
-        (UpgradeKind.Seedling, 1_678_000),
+        (UpgradeKind.Bloomling, 1_678_000),
         (UpgradeKind.WildFlower, 1_879_000),
-        (UpgradeKind.Seedling, 2_090_000),
+        (UpgradeKind.Bloomling, 2_090_000),
         (UpgradeKind.WildFlower, 2_311_000),
-        (UpgradeKind.Seedling, 2_542_000),
+        (UpgradeKind.Bloomling, 2_542_000),
         (UpgradeKind.WildFlower, 2_783_000),
-        (UpgradeKind.Seedling, 3_034_000),
+        (UpgradeKind.Bloomling, 3_034_000),
         (UpgradeKind.WildFlower, 3_295_000),
-        (UpgradeKind.Seedling, 3_566_000),
+        (UpgradeKind.Bloomling, 3_566_000),
         (UpgradeKind.WildFlower, 3_847_000),
-        (UpgradeKind.Seedling, 4_138_000),
+        (UpgradeKind.Bloomling, 4_138_000),
         (UpgradeKind.WildFlower, 4_439_000),
-        (UpgradeKind.Seedling, 4_750_000),
+        (UpgradeKind.Bloomling, 4_750_000),
         (UpgradeKind.WildFlower, 5_071_000),
-        (UpgradeKind.Seedling, 5_402_000),
+        (UpgradeKind.Bloomling, 5_402_000),
         (UpgradeKind.WildFlower, 5_743_000),
-        (UpgradeKind.Seedling, 6_094_000),
+        (UpgradeKind.Bloomling, 6_094_000),
         (UpgradeKind.WildFlower, 6_455_000),
-        (UpgradeKind.Seedling, 6_826_000),
+        (UpgradeKind.Bloomling, 6_826_000),
         (UpgradeKind.WildFlower, 7_207_000),
-        (UpgradeKind.Seedling, 7_598_000),
+        (UpgradeKind.Bloomling, 7_598_000),
         (UpgradeKind.WildFlower, 7_999_000),
-        (UpgradeKind.Seedling, 8_410_000),
+        (UpgradeKind.Bloomling, 8_410_000),
         (UpgradeKind.WildFlower, 8_831_000),
-        (UpgradeKind.Seedling, 9_262_000),
+        (UpgradeKind.Bloomling, 9_262_000),
         (UpgradeKind.WildFlower, 9_703_000),
     ];
 

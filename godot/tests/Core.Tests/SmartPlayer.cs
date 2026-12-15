@@ -4,7 +4,7 @@ namespace SpaceGarden.Core.Tests;
 // the plant is stupid, so this is the brain. Each check-in it
 //   - spends its genes on the cheapest next upgrade it can afford, again and again, saving for a generator when short
 //     of power or for the next core upgrade when it costs at most twice the next stem (Research);
-//   - plants a seedling in every free seedling slot and picks each seedling's evolution at random (Seedlings; the best
+//   - plants a Bloomling in every free Bloomling slot and picks each Bloomling's evolution at random (Bloomlings; the best
 //     and bad players by a ranking: see Style);
 //   - prunes wild flowers that don't pay for their link (PruneWild; the best player keeps a Buffer, the bad one all);
 //   - prunes passive groves past the ones it wants (the farthest first);
@@ -68,7 +68,7 @@ public static class SmartPlayer
         if (Count(garden, NodeKind.Grove) == 0 && !Forming(garden, NodeKind.Grove)) Bud(garden, NodeKind.Grove, nearFirst: true);
         if (Count(garden, NodeKind.Lab) == 0 && !Forming(garden, NodeKind.Lab) && FreeLinks(garden) > 1)
             Bud(garden, NodeKind.Lab, nearFirst: true, maxDepth: MaxLabDepth);
-        Seedlings(garden);
+        Bloomlings(garden);
         Hub(garden);
         while (BudSided(garden, NodeKind.Stem)) { }
         BalanceGenes(garden);
@@ -248,8 +248,8 @@ public static class SmartPlayer
     // not (more stems would only cost more upkeep). Otherwise the cheapest next upgrade across the three tracks, while
     // the balance covers it: the cheap early stems first, then generators and the core's track by turns as their costs
     // climb past the stems'. But when the next core upgrade costs at most twice the next stem, it saves for that
-    // instead (Jeremy, Nov 1), so the core track isn't left behind the stems. (Each seedling slot
-    // bought is planted at the next check-in: see Seedlings.)
+    // instead (Jeremy, Nov 1), so the core track isn't left behind the stems. (Each Bloomling slot
+    // bought is planted at the next check-in: see Bloomlings.)
     static void Research(Garden garden)
     {
         while (true)
@@ -266,22 +266,22 @@ public static class SmartPlayer
         }
     }
 
-    // Every free seedling slot gets a seedling, as near the core as there's room (its neighbours there are fullest, so it
-    // fills fastest), and every seedling waiting for its choice takes one of its offers at random (from the garden's
-    // own dice: the seedling and the evolutions so far, so a run repeats).
-    static void Seedlings(Garden garden)
+    // Every free Bloomling slot gets a Bloomling, as near the core as there's room (its neighbours there are fullest, so it
+    // fills fastest), and every Bloomling waiting for its choice takes one of its offers at random (from the garden's
+    // own dice: the Bloomling and the evolutions so far, so a run repeats).
+    static void Bloomlings(Garden garden)
     {
         // Only once the first lab is out, and never on the last free link (it would end the plant's growth there).
-        while (garden.FreeSeedlingSlots > 0 && Count(garden, NodeKind.Lab) > 0 && FreeLinks(garden) > 1
-            && Bud(garden, NodeKind.Seedling, nearFirst: true)) { }
-        foreach (var seedling in garden.Nodes.Where(n => n.Choosing).ToList())
+        while (garden.FreeBloomlingSlots > 0 && Count(garden, NodeKind.Lab) > 0 && FreeLinks(garden) > 1
+            && Bud(garden, NodeKind.Bloomling, nearFirst: true)) { }
+        foreach (var bloomling in garden.Nodes.Where(n => n.Choosing).ToList())
         {
-            var offers = seedling.Offers!.ToList();
+            var offers = bloomling.Offers!.ToList();
             var dice = new Random((garden.Seed ?? 0) * 7919 + garden.Evolved.Count); // (the Nth pick alike across runs)
             while (offers.Count > 0)
             {
                 var pick = Style == PlayStyle.Medium ? offers[dice.Next(offers.Count)] : offers.MinBy(k => Rank(garden, k));
-                if (garden.Choose(seedling, pick)) break;
+                if (garden.Choose(bloomling, pick)) break;
                 offers.Remove(pick);
             }
         }
@@ -350,7 +350,7 @@ public static class SmartPlayer
     static bool IsGrove(PlantNode n) => n.Spec.Kind is NodeKind.Grove or NodeKind.SeedPod or NodeKind.Orchard;
     static int GroveRank(NodeKind kind) => kind switch { NodeKind.Grove => 0, NodeKind.SeedPod => 1, _ => 2 };
 
-    // Wild flowers (passive, or bloomed from a seedling: pruning one takes only the flower, never its effect) that don't
+    // Wild flowers (passive, or bloomed from a Bloomling: pruning one takes only the flower, never its effect) that don't
     // pay for their link go, and a new one may grow elsewhere in the freed slot (a reroll, which the player wants):
     //   - a Resistor (it bounces blobs, genes too), a Moonflower, a Nebula Bloom or a Buffer, always;
     //   - an Amplifier too far out for genes to pass it on their way to the core (past MaxLabDepth);

@@ -2,14 +2,14 @@ namespace SpaceGarden.Core;
 
 // What the garden card tells a player tending the garden (DESIGN.md, Information display): a snapshot of its power,
 // its caps, its flowers, what's forming, its genes to spend and how fast more reach the core. Worked out from the
-// garden as it is now; it changes nothing. Seedlings counts the seedlings growing, and SeedlingPower and SeedlingStore
+// garden as it is now; it changes nothing. Bloomlings counts the Bloomlings growing, and BloomlingPower and BloomlingStore
 // sum their power and stores (kept apart from PowerHeld and PowerStore: their power goes to their evolutions).
 public sealed record GardenStats(
     float PowerHeld, float PowerStore, float Production, float Upkeep, float FullProduction, float FullUpkeep,
     int Stems, int Generators, int Groves, int Labs, int CoreLinksUsed, Capacity Capacity,
     int Fruit, int FruitRoom, IReadOnlyDictionary<NodeKind, int> BudsForming,
     double Genes, double GeneBalance, double GenesPerHour, Upgrade? Cheapest, int WildFlowers = 0,
-    int Seedlings = 0, float SeedlingPower = 0, float SeedlingStore = 0)
+    int Bloomlings = 0, float BloomlingPower = 0, float BloomlingStore = 0)
 {
     public float PowerFill => PowerStore > 0 ? PowerHeld / PowerStore : 0;
 
@@ -31,8 +31,8 @@ public sealed record GardenStats(
         var (fullProduction, fullUpkeep) = garden.FullPowerBalance();
         float held = 0, store = 0;
         int stems = 0, generators = 0, groves = 0, labs = 0, fruit = 0, fruitRoom = 0;
-        int seedlings = 0;
-        float seedlingPower = 0, seedlingStore = 0;
+        int bloomlings = 0;
+        float bloomlingPower = 0, bloomlingStore = 0;
         double genesPerHour = 0;
         var buds = new Dictionary<NodeKind, int>();
         foreach (var n in garden.Nodes)
@@ -42,13 +42,13 @@ public sealed record GardenStats(
                 fruit++;
                 continue;
             }
-            if (n.IsSeedling)
+            if (n.IsBloomling)
             {
-                seedlings++;
-                seedlingPower += n.Power;
-                seedlingStore += n.Store;
+                bloomlings++;
+                bloomlingPower += n.Power;
+                bloomlingStore += n.Store;
             }
-            if (n.HoldsGardenPower) // (a seedling's power goes to its evolution: counted apart)
+            if (n.HoldsGardenPower) // (a Bloomling's power goes to its evolution: counted apart)
             {
                 held += n.Power;
                 store += Garden.PowerCap(n); // (an Ember's falls as it dims)
@@ -71,7 +71,7 @@ public sealed record GardenStats(
         }
         return new GardenStats(held, store, production, upkeep, fullProduction, fullUpkeep, stems, generators, groves, labs,
             garden.Core.Branches.Count, garden.Caps, fruit, fruitRoom, buds, garden.Genes, garden.GeneBalance, genesPerHour,
-            garden.Cheapest, garden.WildCount, seedlings, seedlingPower, seedlingStore);
+            garden.Cheapest, garden.WildCount, bloomlings, bloomlingPower, bloomlingStore);
     }
 
     // The genes a lab gets to the core per growth hour, on average: the blobs it makes now, times what each brings the
@@ -193,7 +193,7 @@ public sealed record GardenStats(
 // power a second; GrowthBlobsPerHour is a grove's growth blobs, GenesPerHour the genes a lab's blobs carry as they
 // leave (production, not what reaches the core: see GardenStats.GeneReach). Links counts the parent's, against
 // MaxLinks (the core's is Capacity.CoreLinks). Forming is the fruit or bud forming in it, if any, and how far along
-// it is, 0-1. A full core or generator makes nothing, so its card shows Makes at its full rate instead. A seedling's
+// it is, 0-1. A full core or generator makes nothing, so its card shows Makes at its full rate instead. A Bloomling's
 // Evolution is the one chosen, if any (its Store is then the evolution's target). Store is the most it can hold now
 // (Garden.PowerCap: an Ember's falls as it dims; Jeremy, Nov 3), not counting a Wattkeeper's charge: a charged part shows
 // its power over its usual max, as 230 / 200 (Jeremy, playtest 3, Dec 12).

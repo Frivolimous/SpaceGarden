@@ -25,7 +25,7 @@ public partial class Almanac : FloatingWindow
     static readonly Color GeneInk = UiStyle.Gene;
     // A wild flower discovered: the accent, in the Journal and the away note.
     public static readonly Color DiscoveryInk = UiStyle.Accent;
-    static readonly Color EvolutionInk = UiStyle.KindInk(NodeKind.Seedling); // a seedling's green
+    static readonly Color EvolutionInk = UiStyle.KindInk(NodeKind.Bloomling); // a Bloomling's green
 
     VBoxContainer list = null!, basics = null!, codex = null!, evolutions = null!;
     ScrollContainer scroll = null!;
@@ -371,7 +371,7 @@ public partial class Almanac : FloatingWindow
         {
             evolutions.AddChild(new Label
             {
-                Text = "None yet. Grow a seedling, fill it with power, and choose its evolution.",
+                Text = "None yet. Grow a Bloomling, fill it with power, and choose its evolution.",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 MouseFilter = MouseFilterEnum.Pass,
                 LabelSettings = UiStyle.FontBody(Dim),
@@ -387,7 +387,7 @@ public partial class Almanac : FloatingWindow
             if (evolution.Bloomed)
             {
                 delete = new ConfirmButton("", "Delete?",
-                    "Take this evolution back: grow a new seedling to choose a different evolution");
+                    "Take this evolution back: grow a new Bloomling to choose a different evolution");
                 delete.Confirmed += () => RespecPressed?.Invoke(evolution);
                 delete.Ignore = DragNotClick;
             }
@@ -395,8 +395,8 @@ public partial class Almanac : FloatingWindow
                 // (Its flower named, as the choice menu does: Jeremy, Dec 2.)
                 spec.Effect.At(evolution.Level).Text + ".\n" + BloomsInto(spec.Becomes),
                 $"Chosen day {Tracking.DayOf(evolution.ChosenAt)}, {Tracking.ClockOf(evolution.ChosenAt)}", delete,
-                // (Chosen, its seedling still filling: its effect waits for the bloom. Jeremy, Dec 1.)
-                evolution.Bloomed ? null : "Not active yet: fill its seedling to max power.");
+                // (Chosen, its Bloomling still filling: its effect waits for the bloom. Jeremy, Dec 1.)
+                evolution.Bloomed ? null : "Not active yet: fill its Bloomling to max power.");
             grid.AddChild(card);
         }
         evolutions.AddChild(grid);

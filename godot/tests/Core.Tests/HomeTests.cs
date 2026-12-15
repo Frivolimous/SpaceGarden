@@ -145,7 +145,7 @@ public class HomeTests
         Assert.Equal(capacity, garden.Capacity); // no cap rises
         Assert.True(garden.CanSproutFrom(stem, NodeKind.Home));
         Assert.Contains(garden.Tracking.Journal, e => e.Kind == JournalKind.Purchase && e.Text == "Home Node bought");
-        Assert.Equal(UpgradeKind.Seedling, garden.Next(Track.Core)!.Kind); // the track carries on
+        Assert.Equal(UpgradeKind.Bloomling, garden.Next(Track.Core)!.Kind); // the track carries on
     }
 
     // ==== SAVES ==== \\
