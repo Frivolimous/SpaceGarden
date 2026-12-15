@@ -35,6 +35,9 @@ public partial class GardenView
 
     readonly Node2D crawlerLayer = new();
     readonly Batch crawlerHalos = new(), crawlerBodies = new();
+    // The Shaman's bishop and the Elite's rook (Jeremy, playtest 3, Dec 13), each with its glints after it; drawn after
+    // the round bodies, the Shamans last, so a Shaman performing Execute stays over its victim.
+    readonly Batch rookBodies = new(), rookGlints = new(), bishopBodies = new(), bishopGlints = new();
     readonly Dictionary<Shape, Batch> carried = new();
     readonly Dictionary<Crawler, Body> bodies = new();
     readonly List<Body> dying = new();
@@ -311,6 +314,10 @@ public partial class GardenView
         bodyRadius = Mathf.Max(BodyRadius, MinBodyPixels / Mathf.Max(0.01f, GetViewport().GetCanvasTransform().X.Length()));
         crawlerHalos.Begin();
         crawlerBodies.Begin();
+        rookBodies.Begin();
+        rookGlints.Begin();
+        bishopBodies.Begin();
+        bishopGlints.Begin();
         foreach (var batch in carried.Values) batch.Begin();
         float alpha = Ghosted ? GhostAlpha : 1;
         foreach (var l in loose)
@@ -330,6 +337,10 @@ public partial class GardenView
         crawlerHalos.Draw(crawlerLayer, Textures.Disc);
         foreach (var (shape, batch) in carried) batch.Draw(crawlerLayer, Textures.Shape(shape));
         crawlerBodies.Draw(crawlerLayer, Textures.Shape(Shape.Circle));
+        rookBodies.Draw(crawlerLayer, Textures.Shape(Shape.Rook));
+        rookGlints.Draw(crawlerLayer, Textures.Shape(Shape.Circle));
+        bishopBodies.Draw(crawlerLayer, Textures.Shape(Shape.Bishop));
+        bishopGlints.Draw(crawlerLayer, Textures.Shape(Shape.Circle));
         DrawCrawlerRing(HoveredCrawler);
         if (SelectedCrawler != HoveredCrawler) DrawCrawlerRing(SelectedCrawler);
         DrawPulse();
@@ -376,10 +387,17 @@ public partial class GardenView
     // left, so it reads as a creature rather than another dot of a mote.
     void AddBody(Vector2 at, Color tint, float alpha, CrawlerKind kind)
     {
-        float r = kind == CrawlerKind.Elite ? bodyRadius + 1 : bodyRadius;
-        crawlerBodies.AddRound(at, Textures.ShapeDiameter(r + EdgeWidth), Edge with { A = Edge.A * alpha });
-        crawlerBodies.AddRound(at, Textures.ShapeDiameter(r), tint.Lightened(0.15f) with { A = alpha });
-        crawlerBodies.AddRound(at + new Vector2(-0.35f, -0.35f) * r, Textures.ShapeDiameter(r * 0.35f),
+        // (A Shaman and an Elite a little larger, so their shapes read: Jeremy, playtest 3, Dec 13.)
+        float r = kind == CrawlerKind.Crawler ? bodyRadius : bodyRadius + 1.5f;
+        var (body, glints) = kind switch
+        {
+            CrawlerKind.Shaman => (bishopBodies, bishopGlints),
+            CrawlerKind.Elite => (rookBodies, rookGlints),
+            _ => (crawlerBodies, crawlerBodies),
+        };
+        body.AddRound(at, Textures.ShapeDiameter(r + EdgeWidth), Edge with { A = Edge.A * alpha });
+        body.AddRound(at, Textures.ShapeDiameter(r), tint.Lightened(0.15f) with { A = alpha });
+        glints.AddRound(at + new Vector2(-0.35f, kind == CrawlerKind.Crawler ? -0.35f : 0.1f) * r, Textures.ShapeDiameter(r * 0.35f),
             new Color(1, 1, 1, 0.55f * alpha));
     }
 

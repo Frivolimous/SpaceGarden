@@ -22,6 +22,7 @@ public enum Shape
     Sprout, // the seedling's (step 5c)
     Wheel, // the Hub's
     Sparkle, Cluster, // the Shrine's and the Wild Home's (7g)
+    Bishop, Rook, // the Shaman's and the Elite's bodies (playtest 3, Dec 15)
 }
 
 // What blobs a flower sends: growth blobs (groves), gene blobs (labs), buff blobs (a Buffer, a glow fruit), or gene

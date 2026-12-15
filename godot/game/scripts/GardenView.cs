@@ -1289,6 +1289,7 @@ public static class Textures
         var burst = Star(8, 1, 0.7f);
         var sparkle = Star(4, 1, 0.3f, -Mathf.Pi / 2);
         var cluster = Star(5, 0.66f, 0.66f, -Mathf.Pi / 2);
+        Vector2[] mitre = [new(-0.52f, 0.05f), new(0, -0.82f), new(0.52f, 0.05f)];
         // The Hub's scallops: a circle through two neighbouring corners whose rim dips to scallopDepth mid-edge.
         const float scallopDepth = 0.9f; // (Jeremy, Nov 3: shallower, was 0.8)
         float halfEdge = Mathf.Pi / 12;
@@ -1341,6 +1342,16 @@ public static class Textures
             SpaceGarden.Core.Shape.Sparkle => p => InPolygon(sparkle, p),
             // Wild Home (7g): the Home's circle ringed by five round lobes, a berry cluster.
             SpaceGarden.Core.Shape.Cluster => p => R(p) <= 0.62f || cluster.Any(c => p.DistanceTo(c) <= 0.32f),
+            // The Shaman's body (Jeremy, playtest 3, Dec 13: "shaman = bishop"): a round body under a pointed mitre,
+            // a small knob on its tip (y down).
+            SpaceGarden.Core.Shape.Bishop => p =>
+                p.DistanceTo(new Vector2(0, 0.3f)) <= 0.66f
+                || InPolygon(mitre, p)
+                || p.DistanceTo(new Vector2(0, -0.86f)) <= 0.14f,
+            // The Elite's body ("elite = rook?"): a tower with three merlons on top.
+            SpaceGarden.Core.Shape.Rook => p =>
+                Mathf.Abs(p.X) <= 0.72f && p.Y >= -0.5f && p.Y <= 0.95f
+                || p.Y >= -0.95f && p.Y < -0.5f && (Mathf.Abs(p.X) <= 0.17f || Mathf.Abs(p.X) >= 0.42f && Mathf.Abs(p.X) <= 0.72f),
             _ => p => R(p) <= 1,
         };
     }
