@@ -126,6 +126,11 @@ Jeremy hyper-sped everything before the Home Node (bought at 224.3 h for 300,000
   - **C** doubles for the first six nodes (5, 10, 20, 40, 80, 160). After that it follows the old draft's shape, scaled to join at node 6 (160 × 1.025^(n−6) × (n−5)^0.77), so the whole map lands near the old draft's 11 days at 6 crawlers.
   - All three were drafts. None was built.
 
+## Next phase: a prestige layer (Jeremy, Dec 15)
+
+- **The idea** (Jeremy: "for the next phase after crawlers, i think i want to add back in a prestige layer after all. I want it to be grow a seedling -> launch it into a new plant with some kind of permanent unlock. The first unlock could be 'home is unlocked by default'."). Not designed yet. Points raised: keep it optional and never forced (the "never punishing" pillar; the old mandatory reset was removed for losing the charm); the old garden remembered in the Almanac, or kept; Home from the start shifts the early game (crawlers eating from hour one), so maybe Home in the Core track from the start, or one starting Home. Open: what grows a launchable seedling, what carries over, what buys the unlocks.
+- **Today's seedling becomes the "Bloomling"** (decided; Jeremy, Dec 15: "lets go with Bloomling. Wildling clashes with existing 'wild', and bloomling hints that it will need to bloom into something"). Frees "seedling" for the prestige plant. The evolutions (the three choices) keep their name; "Seedling slot" becomes "Bloomling slot". Not done: "seedling" is about 500 times in 26 code files, plus the save's keys (keep them, with a migration), the tracking columns, the journal lines and DESIGN.md. To be its own branch from master once this one is merged.
+
 ## Parked
 
 - **Where a charged Lichen settles** (Jeremy, Dec 12: "charged lichen should settle at the charge amount, not max amount", then "nevermind"). Today a full Lichen (store 150) takes a Watts's 100 power to 250, spills down to the charged cap of 195 while charged, then down to 150 once the charge ends.
