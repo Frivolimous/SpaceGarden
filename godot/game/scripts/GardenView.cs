@@ -1289,7 +1289,6 @@ public static class Textures
         var burst = Star(8, 1, 0.7f);
         var sparkle = Star(4, 1, 0.3f, -Mathf.Pi / 2);
         var cluster = Star(5, 0.66f, 0.66f, -Mathf.Pi / 2);
-        Vector2[] mitre = [new(-0.52f, 0.05f), new(0, -0.82f), new(0.52f, 0.05f)];
         // The Hub's scallops: a circle through two neighbouring corners whose rim dips to scallopDepth mid-edge.
         const float scallopDepth = 0.9f; // (Jeremy, Nov 3: shallower, was 0.8)
         float halfEdge = Mathf.Pi / 12;
@@ -1342,12 +1341,16 @@ public static class Textures
             SpaceGarden.Core.Shape.Sparkle => p => InPolygon(sparkle, p),
             // Wild Home (7g): the Home's circle ringed by five round lobes, a berry cluster.
             SpaceGarden.Core.Shape.Cluster => p => R(p) <= 0.62f || cluster.Any(c => p.DistanceTo(c) <= 0.32f),
-            // The Shaman's body (Jeremy, playtest 3, Dec 13: "shaman = bishop"): a round body under a pointed mitre,
-            // a small knob on its tip (y down).
+            // The Shaman's body: a teardrop, its point up (y down): a disc and the cone from the tip that touches it
+            // (Jeremy, playtest 3, Dec 15: the bishop's mitre and knob didn't read at a crawler's size).
             SpaceGarden.Core.Shape.Bishop => p =>
-                p.DistanceTo(new Vector2(0, 0.3f)) <= 0.66f
-                || InPolygon(mitre, p)
-                || p.DistanceTo(new Vector2(0, -0.86f)) <= 0.14f,
+            {
+                const float cy = 0.3f, r = 0.68f, tip = -0.98f;
+                if (p.DistanceTo(new Vector2(0, cy)) <= r) return true;
+                float d = cy - tip, sin = r / d, cos = Mathf.Sqrt(1 - sin * sin);
+                float touch = tip + d * cos * cos; // where the cone meets the disc
+                return p.Y >= tip && p.Y <= touch && Mathf.Abs(p.X) <= (p.Y - tip) * sin / cos;
+            },
             // The Elite's body: a plain rounded rectangle, a little taller than wide (Jeremy, playtest 3, Dec 15: "more
             // simple, just a rounded rect"; first a rook with merlons).
             SpaceGarden.Core.Shape.Rook => p =>
