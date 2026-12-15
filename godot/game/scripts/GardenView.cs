@@ -1352,7 +1352,7 @@ public static class Textures
             // simple, just a rounded rect"; first a rook with merlons).
             SpaceGarden.Core.Shape.Rook => p =>
             {
-                const float halfW = 0.72f, halfH = 0.9f, corner = 0.32f;
+                const float halfW = 0.72f, halfH = 0.9f, corner = 0.5f; // (Dec 15: "more rounded"; was 0.32)
                 var q = new Vector2(Mathf.Max(Mathf.Abs(p.X) - (halfW - corner), 0), Mathf.Max(Mathf.Abs(p.Y) - (halfH - corner), 0));
                 return Mathf.Abs(p.X) <= halfW && Mathf.Abs(p.Y) <= halfH && q.Length() <= corner;
             },
