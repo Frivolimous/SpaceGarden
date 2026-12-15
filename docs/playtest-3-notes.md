@@ -144,7 +144,7 @@ Jeremy hyper-sped everything before the Home Node (bought at 224.3 h for 300,000
 - **The idea** (Jeremy: "for the next phase after crawlers, i think i want to add back in a prestige layer after all. I want it to be grow a seedling -> launch it into a new plant with some kind of permanent unlock. The first unlock could be 'home is unlocked by default'."). Not designed yet. Points raised: keep it optional and never forced (the "never punishing" pillar; the old mandatory reset was removed for losing the charm); the old garden remembered in the Almanac, or kept; Home from the start shifts the early game (crawlers eating from hour one), so maybe Home in the Core track from the start, or one starting Home. Open: what grows a launchable seedling, what carries over, what buys the unlocks.
 - **Today's seedling becomes the "Bloomling"** (decided; Jeremy, Dec 15: "lets go with Bloomling. Wildling clashes with existing 'wild', and bloomling hints that it will need to bloom into something"). Frees "seedling" for the prestige plant. The evolutions (the three choices) keep their name; "Seedling slot" becomes "Bloomling slot". Not done: "seedling" is about 500 times in 26 code files, plus the save's keys (keep them, with a migration), the tracking columns, the journal lines and DESIGN.md. To be its own branch from master once this one is merged.
 
-- **To do next** (Jeremy, Dec 15): the prettier skill map, and the Bloomling rename (after this branch is merged).
+- **Next, in order** (Jeremy, Dec 15: "prioritize bloomling rename and prettier skill map. prestige will be the next phase. mark the changes and merge"): (1) the Bloomling rename, (2) the prettier skill map; then the prestige layer as the next phase. This branch merged into master Dec 15.
 
 ## Parked
 

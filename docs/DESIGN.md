@@ -1278,7 +1278,9 @@ Design layers still to work through:
 - [x] Stat tracking and Almanac (step 4): small lifetime totals and four time series, a debug export, the Almanac as a journal of moments (see Step 4)
 - [x] Specialist effects: Resistor, Amplifier, Buffer (step 5): in the wildflower table; numbers are placeholders
 - [ ] Long-term pacing beyond week one
-- [ ] Crawlers (step 7, from Dec 4; design in progress, see Crawlers)
+- [x] Crawlers (step 7, from Dec 4; built 7a–7g, played in playtest 3, Dec 10–15; the fixes on `claude/playtest-3-fixes-66a745`, merged Dec 15, see `docs/playtest-3-notes.md`)
+- [ ] **Next, in order** (Jeremy, Dec 15): (1) rename today's seedling to the **Bloomling**, freeing "seedling" (its slots "Bloomling slots"; the evolutions keep their name; save keys kept with a migration); (2) a **prettier skill map**
+- [ ] **The next phase: a prestige layer** (Jeremy, Dec 15): grow a seedling and launch it into a new plant, with a permanent unlock (the first: the Home from the start). Optional, never forced. To design first: what grows a launchable seedling, what carries over, what buys the unlocks
 - [ ] Review the beta testers' logs (Jeremy to collect them; runs alongside step 7)
 - [ ] Foreshadowing the Hub earlier (beta feedback, kept by Jeremy Dec 4; not scheduled)
 - [x] Choice-based core levels and seedling slot timing (step 5): replaced by the three gene-spending tracks, with seedling slots in the core track
