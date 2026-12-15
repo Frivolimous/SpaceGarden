@@ -797,6 +797,8 @@ So Ponder needs Research or Sturdy I, Tend needs Power or Sturdy I, and the Sham
 - **Dev aid:** `--skillmap[=PRESET]` now opens the real map, first granting the colony PRESET's nodes unpaid (none, the default, early, mid, late or all; saved on a `--profile` save); `--wisdom=N` sets the colony's wisdom; `--skillsel`, `--skillhover` and `--skilllabels` as before; `--wisdomrate` is gone.
 - **Done in 7f:** the export's wisdom spent, and the away note's "The crawlers gained 240 wisdom." (see Built in 7f).
 
+- **Prettier (Dec 15, Jeremy, after playtest 3: "make skill map more pretty").** Of three mocked looks (lit paths, vines, tidy rings) Jeremy picked **vines**: the links are gentle curves, all bending the same way round the hub, drawn in their two nodes' colours (full between owned nodes, half to a buyable one, faint among the locked); each branch sits on a soft round wash of its colour, stronger as more of it is learned (the names' patches take the wash's colour under them); a locked node is faintly ringed in its branch's colour; and the hub is a flower, a leaf-shaped petal for each of its four jobs, evenly spaced a quarter turn apart and turned as near as they go to their jobs ("even out the petals"), filled once that job is learned, outlined until then, round a dark heart. Layout, labels, costs and rules unchanged (`SkillMapPanel.cs`).
+
 ### Built in 7d (the skill effects)
 
 *Dec 10, same branch.* Jeremy's numbers for every node (the table under Wisdom and the skill map), built for all but the 7e nodes. They are in `Tuning` (`Skill…`) and read through `Colony` (its SKILLS section), each a chain's levels added on the base (II and III: twice the step, not compounded). A node granted without paying (a loaded save, `--skillmap=PRESET`) has its effects too (`Colony.Grant`).
@@ -1281,7 +1283,7 @@ Design layers still to work through:
 - [x] Specialist effects: Resistor, Amplifier, Buffer (step 5): in the wildflower table; numbers are placeholders
 - [ ] Long-term pacing beyond week one
 - [x] Crawlers (step 7, from Dec 4; built 7a–7g, played in playtest 3, Dec 10–15; the fixes on `claude/playtest-3-fixes-66a745`, merged Dec 15, see `docs/playtest-3-notes.md`)
-- [ ] **Next, in order** (Jeremy, Dec 15): (1) ~~rename today's seedling to the **Bloomling**~~, freeing "seedling" (done Dec 15, on `claude/bloomling-rename`: see Bloomlings and evolutions); (2) a **prettier skill map**
+- [ ] **Next, in order** (Jeremy, Dec 15): (1) ~~rename today's seedling to the **Bloomling**~~, freeing "seedling" (done Dec 15, on `claude/bloomling-rename`: see Bloomlings and evolutions); (2) ~~a **prettier skill map**~~ (done Dec 15, on `claude/skillmap-pretty-e1ff7a`: the vines look, see Built in 7d (the skill map))
 - [ ] **The next phase: a prestige layer** (Jeremy, Dec 15): grow a seedling and launch it into a new plant, with a permanent unlock (the first: the Home from the start). Optional, never forced. To design first: what grows a launchable seedling, what carries over, what buys the unlocks
 - [ ] Review the beta testers' logs (Jeremy to collect them; runs alongside step 7)
 - [ ] Foreshadowing the Hub earlier (beta feedback, kept by Jeremy Dec 4; not scheduled)
