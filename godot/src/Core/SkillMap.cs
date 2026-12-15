@@ -44,8 +44,9 @@ public static class SkillMap
         Job(Skill.Ponder, "Ponder", "Ponder", "Pon", "Learn Ponder: a crawler stands and thinks, for bonus wisdom"),
         Boost(Skill.Ponder2, "Ponder", "Ponder II", "II", "Pondering gives 40% more wisdom"),
         Boost(Skill.Ponder3, "Ponder", "Ponder III", "III", "Pondering gives 40% more wisdom again (+80% in all)"),
-        // (Named Power, its crawlers Wattkeepers, until playtest 3, Dec 15: Jeremy, "use charge everywhere".)
-        Job(Skill.Power, "Charge", "Charge", "Cha", $"Learn Charge: crawlers carry Watts to a part and charge it: for {Tuning.CrawlerChargeSeconds / 60:0} minutes it holds and works at up to {1 + Tuning.CrawlerChargeBonus:0%} of its power"),
+        // (Named Power, its crawlers Wattkeepers, until playtest 3, Dec 15: Jeremy, "use charge everywhere". Two lines, so
+        // it doesn't widen the panel.)
+        Job(Skill.Power, "Charge", "Charge", "Cha", $"Learn Charge: crawlers carry Watts to a part and charge it.\nFor {Tuning.CrawlerChargeSeconds / 60:0} minutes it holds and works at up to {1 + Tuning.CrawlerChargeBonus:0%} of its power"),
         Boost(Skill.Power2, "Charge", "Charge II", "II", $"A charge gives 5% more (up to {1 + Tuning.CrawlerChargeBonus + Tuning.SkillChargeStep:0%})"),
         Boost(Skill.Power3, "Charge", "Charge III", "III", $"A charge gives 5% more again (up to {1 + Tuning.CrawlerChargeBonus + 2 * Tuning.SkillChargeStep:0%})"),
         Job(Skill.Dance, "Dance", "Dance", "Dan", "Learn Dance: crawlers hop on the core to fill it"),
