@@ -87,6 +87,17 @@ Each note is sorted as a **bug**, a **clarity point** (any question or confusion
   - It reads as the same fragility already flagged: Homes at upkeep 10 in the worst spots ("the Home and grove requirements" conflict, `DESIGN.md`, Built in 7g). It's left failing beside the two known cases for the tuning pass, not tuned here.
 - **Crawler skill costs need to accelerate more quickly** (balance; Jeremy, Dec 14). Jeremy's playtest garden is at **16 skills bought and +29 wisdom a minute**. The nth skill costs 120 × `SkillGrowth`^(n−1) × n^`SkillPower` wisdom, now 1.025 and 0.77 (`Tuning.cs` 499–500), so the 17th costs about 1,580, under an hour's wisdom there. Curves to be worked on later; nothing changed. Options weighed (cost of the 10th / 20th): now 882 / 1,926; growth 1.05 → 1,096 / 3,045; growth 1.08 → 1,413 / 5,200; power 1.0 → 1,499 / 3,837; power 1.3 → 2,990 / 9,425.
 
+## The play log after crawlers (Jeremy's export, Dec 15)
+
+Jeremy hyper-sped everything before the Home Node (bought at 224.3 h for 300,000 genes); this covers 224–283 h, about 59 h of garden time. Source: `tracking-20261215-070842` in the user folder's exports.
+- **The wisdom cap ate half the wisdom.** 75,670 earned, 36,496 spent, 106 left: about 39,000 was lost at the cap. The cap sat full for about 26 of the 59 hours (233–242, 246–248, 252–259, 270–273, 279–283 h), every time he was away more than 2–4 h.
+- **So he bought skills three at a time.** After nearly every absence, three skills in the same minute and about 0–40 wisdom left (#7–9, #11–13, #14–16, #19–21, #25–27). The cap is the next three costs, so every return after a long absence buys exactly three, whatever the cost curve: a steeper curve raises the cap with it and changes only short sessions. 27 skills in 59 h.
+- **Crawlers doubled gene income.** About 21–25k genes/h before crawlers; 30k by 245 h, 40k by 267 h, 47k at the end, of which crawlers' Notes were about 21k/h. Wisdom ran about 27/min at 21 crawlers.
+- **He rebuilt around them at once:** labs 24 → 13 and groves 1 → 10 within 7 hours of the Home Node.
+- **The population levelled off at 21** (5 Homes) from 250 h, and 18 after a Home went at 274 h.
+- **Deaths: 20 executed, 11 pruned, 1 starved.** Executions came in bursts right after returns, culling by preference: Wander and Breed first, then Ponder and Tend, and a run of six Ponder-lovers at the end, just after Idle to Ponder. He also executed an Elite and a Shaman. Pruned crawlers were lost with the parts he cut (three at 229.7 h, during the lab-to-grove rebuild, and a Shaman at 261.5 h).
+- **One starvation**, at 232.8 h with 12 crawlers on 6 Homes, then none.
+
 ## Design questions
 
 - **The skill map's ramp after a first node of 5** (asked Dec 12). **Superseded: the main session's doubling ramp, on master** (5, 10, 20, 40, 80, 160, 320, 640, then the old curve with c 120; close to C below). Jeremy didn't choose among A, B and C. Kept for the tuning pass. Jeremy wants it to "ramp up faster for the first few" but didn't name a curve. Income: +1 wisdom a minute for each living crawler, ×1.2 with Wisdom+. Ponder and the Shrine add more, not counted here. In the tables below, minutes are the time to save for that node at 3 crawlers without Wisdom+. At 1 crawler, multiply by 3; with Wisdom+, divide by 1.2.
