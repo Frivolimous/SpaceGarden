@@ -228,29 +228,81 @@ public partial class SkillGraph : Control
         [Skill.Wisdom] = (250, 180), // (out a little, off the Ponder–Research link)
     };
 
-    // The ring in sketch units (RingScale of a ring unit each), every node but the hub nudged a little, by a fixed roll
-    // of its own (up to JitterAngle degrees round and JitterR out or in), so the map looks grown rather than drawn
-    // (Jeremy, Dec 16: "too tidy and symmetric").
-    const float RingScale = 1.8f, JitterAngle = 6, JitterR = 16;
-    static readonly Dictionary<Skill, Vector2> Sketch = Ring.ToDictionary(e => e.Key, e =>
+    // The ring in sketch units (RingScale of a ring unit each), every node but the hub nudged by a fixed roll of its own,
+    // so the map looks grown rather than drawn (Jeremy, Dec 16: "too tidy and symmetric"). MOCKS for Jeremy to pick
+    // from (Dec 16: "even less symmetric, try 3 ways"), by the dev flag --skilllayout: 0 the first jitter (up to 6°
+    // round, 16 units out or in); 1 Wild, a stronger jitter (14°, 34 units); 2 Swirl, the whole map turned off the
+    // cross and every branch bending further round the further out it reaches, with the jitter; 3 Uneven, each of the
+    // sixteen slots turned and stretched by its own roll (some branches reach further, groups bunch and spread), with
+    // the jitter.
+    const float RingScale = 1.8f;
+    public static int Organic = 0;
+    static Dictionary<Skill, Vector2> Sketch = MakeSketch();
+
+    public static void UseLayout(int organic)
+    {
+        Organic = organic;
+        Sketch = MakeSketch();
+        Origin = Sketch.Values.Aggregate(new Vector2(float.MaxValue, float.MaxValue), (m, p) => m.Min(p));
+        Extent = Sketch.Values.Aggregate(Vector2.Zero, (m, p) => m.Max(p)) - Origin;
+    }
+
+    // The layout's points, scaled to the plain ring's width and height (the window keeps its size), then eased apart
+    // where two came too close (MinGap sketch units between centres: a few rounds of pushing each pair apart).
+    const float MinGap = 80;
+
+    static Dictionary<Skill, Vector2> MakeSketch()
+    {
+        var points = Placed();
+        var plain = Ring.Values.Select(v => Vector2.FromAngle(Mathf.DegToRad(v.Angle)) * v.R * RingScale).ToArray();
+        Vector2 Size(IEnumerable<Vector2> ps) => ps.Aggregate(Vector2.Zero, (m, p) => m.Max(p)) - ps.Aggregate(Vector2.Zero, (m, p) => m.Min(p));
+        Vector2 want = Size(plain), got = Size(points.Values);
+        float fit = Mathf.Min(want.X / got.X, want.Y / got.Y);
+        foreach (var id in points.Keys.ToArray()) points[id] *= fit;
+        var ids = points.Keys.Where(id => id != Skill.Crawlers).ToArray();
+        for (int round = 0; round < 60; round++)
+            for (int i = 0; i < ids.Length; i++)
+                for (int j = i + 1; j < ids.Length; j++)
+                {
+                    var d = points[ids[j]] - points[ids[i]];
+                    float gap = d.Length();
+                    if (gap >= MinGap || gap < 1e-3f) continue;
+                    var push = d / gap * (MinGap - gap) / 2;
+                    points[ids[i]] -= push;
+                    points[ids[j]] += push;
+                }
+        return points;
+    }
+
+    static Dictionary<Skill, Vector2> Placed() => Ring.ToDictionary(e => e.Key, e =>
     {
         var (angle, r) = e.Value;
-        if (r > 0)
+        if (r == 0) return Vector2.Zero;
+        var roll = new Random(7919 * (int)e.Key + 13);
+        float Roll() => 2 * (float)roll.NextDouble() - 1;
+        float jitterAngle = Organic == 1 ? 14 : 6, jitterR = Organic == 1 ? 34 : 16;
+        if (Organic == 3)
         {
-            var roll = new Random(7919 * (int)e.Key + 13);
-            angle += JitterAngle * (2 * (float)roll.NextDouble() - 1);
-            r += JitterR * (2 * (float)roll.NextDouble() - 1);
+            // Its slot's own roll: the slot the node's angle falls in, one of sixteen.
+            int slot = (int)Mathf.PosMod(Mathf.Round(angle / 22.5f), 16);
+            var slotRoll = new Random(104729 * slot + 7);
+            angle += 9 * (2 * (float)slotRoll.NextDouble() - 1);
+            float stretch = 0.8f + 0.5f * (float)slotRoll.NextDouble();
+            r = 95 + (r - 95) * stretch + 12 * (2 * (float)slotRoll.NextDouble() - 1);
         }
+        angle += jitterAngle * Roll();
+        r += jitterR * Roll();
+        if (Organic == 2) angle += 17 + 0.09f * r;
         return Vector2.FromAngle(Mathf.DegToRad(angle)) * r * RingScale;
     });
 
     // The sketch scaled to the panel (at 100%), and the room kept round it for radii and labels.
     const float Fit = 0.56f;
-    static readonly Vector2 Origin = Sketch.Values.Aggregate(new Vector2(float.MaxValue, float.MaxValue), (m, p) => m.Min(p));
+    static Vector2 Origin = Sketch.Values.Aggregate(new Vector2(float.MaxValue, float.MaxValue), (m, p) => m.Min(p));
     const float PadLeft = 44, PadTop = 18, PadRight = 40, PadBottom = 34;
     const float HubRadius = 27, JobRadius = 15, BoostRadius = 11;
 
-    static readonly Vector2 Extent = Sketch.Values.Aggregate(Vector2.Zero, (m, p) => m.Max(p)) - Origin;
+    static Vector2 Extent = Sketch.Values.Aggregate(Vector2.Zero, (m, p) => m.Max(p)) - Origin;
 
     // How far the spacing shrinks to fit a short screen (1: none). The nodes and words keep their size.
     float zoom = 1;
