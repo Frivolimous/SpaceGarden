@@ -238,11 +238,12 @@ public partial class SkillGraph : Control
     static readonly Dictionary<Skill, Vector2> Placed = new()
     {
         [Skill.Learning] = new(-38, -225), [Skill.Research3] = new(43, -236),
-        [Skill.Longevity1] = new(-159, 43), [Skill.Longevity2] = new(-222, 55), [Skill.Longevity3] = new(-274, 87),
-        [Skill.EliteHealth] = new(-190, 108), [Skill.ExtraElite] = new(-190, 175), [Skill.EliteSpeed] = new(-124, 177),
+        [Skill.Longevity1] = new(-159, 43), [Skill.Longevity2] = new(-215, 82), [Skill.Longevity3] = new(-268, 118),
+        [Skill.Elite] = new(-117, 94),
+        [Skill.EliteHealth] = new(-208, 108), [Skill.ExtraElite] = new(-208, 175), [Skill.EliteSpeed] = new(-142, 177),
         [Skill.Greenstep1] = new(55, -160), [Skill.Greenstep2] = new(74, -200),
-        [Skill.Tend2] = new(165, -160), [Skill.Tend3] = new(200, -205), [Skill.TendRefresh] = new(212, -132),
-        [Skill.StrongBacks2] = new(216, -92),
+        [Skill.Tend2] = new(165, -160), [Skill.Tend3] = new(200, -205), [Skill.TendRefresh] = new(170, -114),
+        [Skill.StrongBacks2] = new(242, -88),
         [Skill.Speed2] = new(211, 69), [Skill.Speed3] = new(268, 78),
         [Skill.Buff] = new(159, 161), [Skill.Bless2] = new(112, 187), [Skill.ExtraShaman] = new(166, 234),
     };
@@ -307,7 +308,7 @@ public partial class SkillGraph : Control
     // Ponder and Dance take their crawlers' colours, pink-purple and pale yellow (Jeremy, playtest 3, Dec 15). The
     // ring's passives (Dec 16) a neighbour's colour or their own: Speed gold, Strong backs a softer yellow, Wisdom+
     // Ponder's, Eating and Longevity blue, Greenstep green, Sturdy red (health), Devotion coral. The Shaman's group
-    // nearly white, the Elite's a darker grey (Jeremy, Dec 16). Jobs take its ink; boosts a lighter tint.
+    // a cool near-white, the Elite's a darker grey (Jeremy, Dec 16). Jobs take its ink; boosts a lighter tint.
     static Color Hue(string group) => group switch
     {
         "Ponder" or "Idle to Ponder" or "Wisdom" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Ponder)),
@@ -320,7 +321,7 @@ public partial class SkillGraph : Control
         "Sturdy" => new Color(0xC04848FF),
         "Devotion" => new Color(0xD9734EFF),
         "Breed" or "Eating" or "Longevity" => new Color(0x4466CCFF),
-        "Shaman" or "Buff" or "Execute" or "Extra Shaman" => new Color(0xE6E4DEFF),
+        "Shaman" or "Buff" or "Execute" or "Extra Shaman" => new Color(0xD8E2EEFF), // (a cool white, apart from Dance)
         "Elite" or "Extra Elite" => new Color(0x6C7280FF),
         _ => new Color(0xB8BEC8FF), // the hub
     };
@@ -582,6 +583,8 @@ public partial class SkillGraph : Control
     {
         [Skill.Greenstep1] = Vector2.Right, [Skill.Breed] = Vector2.Down, [Skill.EliteHealth] = Vector2.Down,
         [Skill.Speed1] = Vector2.Right, [Skill.StrongBacks1] = Vector2.Right,
+        [Skill.Devotion] = Vector2.Right, [Skill.Longevity1] = Vector2.Left, [Skill.Elite] = Vector2.Right,
+        [Skill.ExtraElite] = Vector2.Left, [Skill.Learning] = Vector2.Up,
     };
 
     Rect2 NameBox(SkillNode node, Font font, int size, List<Rect2> placed)
