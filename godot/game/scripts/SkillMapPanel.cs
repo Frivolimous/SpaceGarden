@@ -228,12 +228,27 @@ public partial class SkillGraph : Control
         [Skill.Wisdom] = (250, 180), // (out a little, off the Ponder–Research link)
     };
 
+    // Nodes placed by hand instead (Jeremy, Dec 16, marking up the jittered map), in panel pixels at 100% from the hub
+    // (right and down): Research II forks, Learning up-left and Research III up-right; Longevity out to the left of
+    // Breed, an open triangle with the Elite; the Elite's group a square (Elite Health level to its left, Extra Elite
+    // under that, Elite Speed under the Elite); Speed running out to the right; the Shaman's Bless II straight down,
+    // Extra Shaman off it down-right, and Buff tucked between, clear of the Execute link. Their links keep the curve.
+    static readonly Dictionary<Skill, Vector2> Placed = new()
+    {
+        [Skill.Learning] = new(-38, -225), [Skill.Research3] = new(43, -236),
+        [Skill.Longevity1] = new(-159, 43), [Skill.Longevity2] = new(-222, 55), [Skill.Longevity3] = new(-274, 87),
+        [Skill.EliteHealth] = new(-190, 108), [Skill.ExtraElite] = new(-190, 175), [Skill.EliteSpeed] = new(-124, 177),
+        [Skill.Speed2] = new(211, 69), [Skill.Speed3] = new(268, 78),
+        [Skill.Buff] = new(159, 161), [Skill.Bless2] = new(112, 187), [Skill.ExtraShaman] = new(166, 234),
+    };
+
     // The ring in sketch units (RingScale of a ring unit each), every node but the hub nudged a little, by a fixed roll
     // of its own (up to JitterAngle degrees round and JitterR out or in), so the map looks grown rather than drawn
     // (Jeremy, Dec 16: "too tidy and symmetric").
     const float RingScale = 1.8f, JitterAngle = 6, JitterR = 16;
     static readonly Dictionary<Skill, Vector2> Sketch = Ring.ToDictionary(e => e.Key, e =>
     {
+        if (Placed.TryGetValue(e.Key, out var at)) return at / Fit;
         var (angle, r) = e.Value;
         if (r > 0)
         {
