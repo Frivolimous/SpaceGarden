@@ -298,24 +298,26 @@ public partial class SkillGraph : Control
         _ => BoostRadius,
     };
 
-    // Each branch's colour (the command colours; DESIGN.md): purple Research, gold Charge, brown Tend, blue Breed, grey
-    // Shaman and Elite. Ponder and Dance take their crawlers' colours, pink-purple and pale yellow (Jeremy, playtest 3,
-    // Dec 15). The ring's passives (Dec 16) a neighbour's colour or their own: Speed gold, Strong backs brown, Wisdom
-    // purple, Eating and Longevity blue, Greenstep green, Sturdy red (health), Devotion coral. Jobs take its ink;
-    // boosts a lighter tint.
+    // Each branch's colour (the command colours; DESIGN.md): purple Research, gold Charge, brown Tend, blue Breed.
+    // Ponder and Dance take their crawlers' colours, pink-purple and pale yellow (Jeremy, playtest 3, Dec 15). The
+    // ring's passives (Dec 16) a neighbour's colour or their own: Speed gold, Strong backs a softer yellow, Wisdom+
+    // Ponder's, Eating and Longevity blue, Greenstep green, Sturdy red (health), Devotion coral. The Shaman's group
+    // nearly white, the Elite's a darker grey (Jeremy, Dec 16). Jobs take its ink; boosts a lighter tint.
     static Color Hue(string group) => group switch
     {
-        "Ponder" or "Idle to Ponder" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Ponder)),
+        "Ponder" or "Idle to Ponder" or "Wisdom" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Ponder)),
         "Dance" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Dance)),
-        "Research" or "Wisdom" => new Color(0x8A4FE0FF),
+        "Research" => new Color(0x8A4FE0FF),
         "Charge" or "Speed" => new Color(0xC9A227FF),
-        "Tend" or "Tend Refresh" or "Strong backs" => new Color(0xA0582EFF),
+        "Strong backs" => new Color(0xD8BC5AFF),
+        "Tend" or "Tend Refresh" => new Color(0xA0582EFF),
         "Greenstep" => new Color(0x4E9A4EFF),
         "Sturdy" => new Color(0xC04848FF),
         "Devotion" => new Color(0xD9734EFF),
         "Breed" or "Eating" or "Longevity" => new Color(0x4466CCFF),
-        "Crawlers" => new Color(0xB8BEC8FF),
-        _ => new Color(0x9097A3FF), // the Shaman's and the Elite's
+        "Shaman" or "Buff" or "Execute" or "Extra Shaman" => new Color(0xE6E4DEFF),
+        "Elite" or "Extra Elite" => new Color(0x6C7280FF),
+        _ => new Color(0xB8BEC8FF), // the hub
     };
 
     public static Color Ink(SkillNode node) => node.Kind == SkillKind.Boost
