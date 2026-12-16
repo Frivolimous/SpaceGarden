@@ -232,12 +232,17 @@ public partial class SkillGraph : Control
     // (right and down): Research II forks, Learning up-left and Research III up-right; Longevity out to the left of
     // Breed, an open triangle with the Elite; the Elite's group a square (Elite Health level to its left, Extra Elite
     // under that, Elite Speed under the Elite); Speed running out to the right; the Shaman's Bless II straight down,
-    // Extra Shaman off it down-right, and Buff tucked between, clear of the Execute link. Their links keep the curve.
+    // Extra Shaman off it down-right, and Buff tucked between, clear of the Execute link; Greenstep up, and Tend's
+    // chain and Strong backs II out to the right, so Greenstep's and Strong backs' names fit to their right.
+    // Their links keep the curve.
     static readonly Dictionary<Skill, Vector2> Placed = new()
     {
         [Skill.Learning] = new(-38, -225), [Skill.Research3] = new(43, -236),
         [Skill.Longevity1] = new(-159, 43), [Skill.Longevity2] = new(-222, 55), [Skill.Longevity3] = new(-274, 87),
         [Skill.EliteHealth] = new(-190, 108), [Skill.ExtraElite] = new(-190, 175), [Skill.EliteSpeed] = new(-124, 177),
+        [Skill.Greenstep1] = new(55, -160), [Skill.Greenstep2] = new(74, -200),
+        [Skill.Tend2] = new(165, -160), [Skill.Tend3] = new(200, -205), [Skill.TendRefresh] = new(212, -132),
+        [Skill.StrongBacks2] = new(216, -92),
         [Skill.Speed2] = new(211, 69), [Skill.Speed3] = new(268, 78),
         [Skill.Buff] = new(159, 161), [Skill.Bless2] = new(112, 187), [Skill.ExtraShaman] = new(166, 234),
     };
@@ -572,6 +577,13 @@ public partial class SkillGraph : Control
 
     // Where a node's name goes: below, above, right or left of it, whichever lies furthest from its edges (below
     // and above preferred a little, as they read best).
+    // Names placed by hand on one side of their node (Jeremy, Dec 16), the rest where they fit best.
+    static readonly Dictionary<Skill, Vector2> NameSide = new()
+    {
+        [Skill.Greenstep1] = Vector2.Right, [Skill.Breed] = Vector2.Down, [Skill.EliteHealth] = Vector2.Down,
+        [Skill.Speed1] = Vector2.Right, [Skill.StrongBacks1] = Vector2.Right,
+    };
+
     Rect2 NameBox(SkillNode node, Font font, int size, List<Rect2> placed)
     {
         var c = At(node.Id);
@@ -596,7 +608,7 @@ public partial class SkillGraph : Control
                 if (name.Grow(2 * UiStyle.Scale).Intersects(box)) score -= 3;
             return score;
         }
-        return Box(sides.MaxBy(Score).Dir);
+        return Box(NameSide.TryGetValue(node.Id, out var side) ? side : sides.MaxBy(Score).Dir);
     }
 
     static bool Touches(Rect2 box, Vector2 c, float r) => c.Clamp(box.Position, box.End).DistanceTo(c) < r;
