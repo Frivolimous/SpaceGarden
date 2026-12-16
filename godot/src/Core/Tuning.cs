@@ -511,6 +511,19 @@ public static class Tuning
     public const double SkillDanceStep = 0.25;
     public const double SkillIdleToPonderLess = 5, SkillIdleToPonderMore = 10;
     public const double SkillSturdyStep = 0.15, SkillSpeedStep = 0.1, SkillEatingHealth = 0.1, SkillLongevityStep = 0.1;
+    // The ring's new nodes (Jeremy, Dec 16). A crawler carrying a fruit (a Note, a Watts) walks CrawlerCarrySlow slower;
+    // Strong backs I, II take SkillStrongBacksStep each off that (70% to 85%, 100%). Greenstep I, II: a part a crawler
+    // walks onto sends power SkillGreenstepStep faster each (15%, 30%) for SkillGreenstepSeconds (walking it again starts
+    // them over; no stacking). Learning: SkillLearningWisdom wisdom a Note delivered. Chorus: a dance spreads
+    // SkillChorusStep more for each other crawler dancing on the core at that moment, up to SkillChorusCap. Devotion: a
+    // loved job weighs SkillDevotionLove times as much, not CrawlerLoveFactor. Last rites: an executed crawler leaves a
+    // ripe Berry and SkillLastRitesMinutes of its base wisdom.
+    public const double CrawlerCarrySlow = 0.3, SkillStrongBacksStep = 0.15;
+    public const float SkillGreenstepStep = 0.15f, SkillGreenstepSeconds = 10;
+    public const double SkillLearningWisdom = 0.5;
+    public const double SkillChorusStep = 0.1, SkillChorusCap = 0.4;
+    public const double SkillDevotionLove = 5;
+    public const double SkillLastRitesMinutes = 30;
 
     // ==== THE SHAMAN AND THE CHIEFTAIN (step 7e; DESIGN.md, Built in 7e) ==== \\
     // The types, from the old CrawlerData, against the base crawler: the Elite 1.5 health, 0.75 of the drain

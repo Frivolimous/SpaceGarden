@@ -1114,6 +1114,7 @@ public sealed class Garden
             node.Buff = Math.Max(0, node.Buff - dt);
             node.Charge = Math.Max(0, node.Charge - dt);
             node.Tending = Math.Max(0, node.Tending - dt);
+            node.Trodden = Math.Max(0, node.Trodden - dt);
             if (node.Spec.LifeSeconds > 0 && node.Life >= LifeOf(node)) ending.Add(node);
         }
         if (ending.Count > 0)
@@ -1279,7 +1280,7 @@ public sealed class Garden
     // generator couldn't send all it made); Best Generation and Burr fruit raise the gen alone, on purpose.
     public static float TransferPerSecond(PlantNode node) =>
         Math.Max(node.Spec.PowerTransferPerSecond, LeafGen(node)) * node.Boost.Transfer
-        * (node.Spec.PowerPerSecond > 0 ? Boosted(node) : 1);
+        * (node.Spec.PowerPerSecond > 0 ? Boosted(node) : 1) * (node.Trodden > 0 ? 1 + node.TroddenBonus : 1);
 
     // Which fruit a part feeds this step, if any (the original's powerFruits): once it's at least FeedFruitFill full,
     // its emptiest fruit, while that's less full than the part and not yet full. Fruit costs nothing to keep, so it

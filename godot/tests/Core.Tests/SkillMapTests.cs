@@ -2,15 +2,15 @@ using System.Text.Json;
 
 namespace SpaceGarden.Core.Tests;
 
-// The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map): the 41 nodes, the sketch's edges,
+// The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map): the 49 nodes, the ring's edges,
 // the cost curve and the buy rule; then the garden's (7d): buying with the colony's wisdom, the journal, the alert, the save.
 public class SkillMapTests
 {
     [Fact]
-    public void ThereAre41NodesAndTheHub()
+    public void ThereAre49NodesAndTheHub()
     {
-        Assert.Equal(42, SkillMap.Nodes.Count);
-        Assert.Equal(41, SkillMap.Nodes.Count(n => n.Kind != SkillKind.Hub));
+        Assert.Equal(50, SkillMap.Nodes.Count);
+        Assert.Equal(49, SkillMap.Nodes.Count(n => n.Kind != SkillKind.Hub));
         Assert.Equal(Enum.GetValues<Skill>().Length, SkillMap.Nodes.Count);
         // (Indexed by id.)
         foreach (var node in SkillMap.Nodes) Assert.Equal(node, SkillMap.Node(node.Id));
@@ -22,69 +22,95 @@ public class SkillMapTests
         var counts = SkillMap.Nodes.Where(n => n.Kind != SkillKind.Hub).GroupBy(n => n.Group).ToDictionary(g => g.Key, g => g.Count());
         var table = new Dictionary<string, int>
         {
-            ["Research"] = 3, ["Ponder"] = 3, ["Charge"] = 3, ["Dance"] = 3, ["Tend"] = 3, ["Breed"] = 2, ["Shaman"] = 2,
-            ["Buff"] = 1, ["Execute"] = 1, ["Extra Shaman"] = 1, ["Elite"] = 3, ["Extra Elite"] = 1, ["Tend Refresh"] = 1,
+            ["Research"] = 4, ["Ponder"] = 3, ["Charge"] = 3, ["Dance"] = 4, ["Tend"] = 3, ["Breed"] = 2, ["Shaman"] = 2,
+            ["Buff"] = 1, ["Execute"] = 2, ["Extra Shaman"] = 1, ["Elite"] = 3, ["Extra Elite"] = 1, ["Tend Refresh"] = 1,
             ["Idle to Ponder"] = 1, ["Wisdom"] = 1, ["Sturdy"] = 3, ["Speed"] = 3, ["Eating"] = 3, ["Longevity"] = 3,
+            ["Strong backs"] = 2, ["Greenstep"] = 2, ["Devotion"] = 1,
         };
         Assert.Equal(table.OrderBy(p => p.Key), counts.OrderBy(p => p.Key));
     }
 
-    // The sketch's edges, read off docs/crawler-skill-map.png node by node: each node's neighbours.
+    // The ring's edges (Jeremy, Dec 16), node by node: each node's neighbours.
     [Fact]
-    public void TheEdgesMatchTheSketch()
+    public void TheEdgesMakeTheRing()
     {
-        var sketch = new Dictionary<Skill, Skill[]>
+        var ring = new Dictionary<Skill, Skill[]>
         {
             [Skill.Crawlers] = [Skill.Research, Skill.Power, Skill.Dance, Skill.Breed],
-            [Skill.Research] = [Skill.Crawlers, Skill.Research2, Skill.Ponder, Skill.Wisdom],
-            [Skill.Research2] = [Skill.Research, Skill.Research3],
+            // The main jobs: the hub, their chain, their second job, the passives either side.
+            [Skill.Research] = [Skill.Crawlers, Skill.Research2, Skill.Ponder, Skill.Wisdom, Skill.Greenstep1],
+            [Skill.Research2] = [Skill.Research, Skill.Research3, Skill.Learning],
             [Skill.Research3] = [Skill.Research2],
-            [Skill.Ponder] = [Skill.Research, Skill.Ponder2, Skill.IdleToPonder, Skill.Sturdy1],
+            [Skill.Learning] = [Skill.Research2],
+            [Skill.Power] = [Skill.Crawlers, Skill.Power2, Skill.Tend, Skill.StrongBacks1, Skill.Speed1],
+            [Skill.Power2] = [Skill.Power, Skill.Power3],
+            [Skill.Power3] = [Skill.Power2],
+            [Skill.Dance] = [Skill.Crawlers, Skill.Dance2, Skill.Shaman, Skill.Devotion, Skill.Sturdy1],
+            [Skill.Dance2] = [Skill.Dance, Skill.Dance3, Skill.Chorus],
+            [Skill.Dance3] = [Skill.Dance2],
+            [Skill.Chorus] = [Skill.Dance2],
+            [Skill.Breed] = [Skill.Crawlers, Skill.Breed2, Skill.Elite, Skill.Longevity1, Skill.Eating1],
+            [Skill.Breed2] = [Skill.Breed],
+            // The second jobs: their parent, the two passives either side, their group.
+            [Skill.Ponder] = [Skill.Research, Skill.Wisdom, Skill.Eating1, Skill.Ponder2, Skill.IdleToPonder],
             [Skill.Ponder2] = [Skill.Ponder, Skill.Ponder3],
             [Skill.Ponder3] = [Skill.Ponder2],
             [Skill.IdleToPonder] = [Skill.Ponder],
-            [Skill.Sturdy1] = [Skill.Ponder, Skill.Sturdy2, Skill.Tend],
-            [Skill.Sturdy2] = [Skill.Sturdy1, Skill.Sturdy3],
-            [Skill.Sturdy3] = [Skill.Sturdy2],
-            [Skill.Tend] = [Skill.Sturdy1, Skill.Tend2, Skill.Power, Skill.TendRefresh],
+            [Skill.Tend] = [Skill.Power, Skill.StrongBacks1, Skill.Greenstep1, Skill.Tend2, Skill.TendRefresh],
             [Skill.Tend2] = [Skill.Tend, Skill.Tend3],
             [Skill.Tend3] = [Skill.Tend2],
-            [Skill.Power] = [Skill.Crawlers, Skill.Tend, Skill.Power2, Skill.Elite],
-            [Skill.Power2] = [Skill.Power, Skill.Power3],
-            [Skill.Power3] = [Skill.Power2],
-            [Skill.Elite] = [Skill.Power, Skill.EliteSpeed, Skill.EliteHealth, Skill.Speed1],
+            [Skill.TendRefresh] = [Skill.Tend],
+            [Skill.Shaman] = [Skill.Dance, Skill.Devotion, Skill.Speed1, Skill.Buff, Skill.Execute, Skill.Bless2],
+            [Skill.Buff] = [Skill.Shaman],
+            [Skill.Execute] = [Skill.Shaman, Skill.LastRites],
+            [Skill.LastRites] = [Skill.Execute],
+            [Skill.Bless2] = [Skill.Shaman, Skill.ExtraShaman],
+            [Skill.ExtraShaman] = [Skill.Bless2],
+            [Skill.Elite] = [Skill.Breed, Skill.Longevity1, Skill.Sturdy1, Skill.EliteSpeed, Skill.EliteHealth],
             [Skill.EliteSpeed] = [Skill.Elite, Skill.ExtraElite],
             [Skill.EliteHealth] = [Skill.Elite, Skill.ExtraElite],
             [Skill.ExtraElite] = [Skill.EliteSpeed, Skill.EliteHealth],
-            [Skill.Speed1] = [Skill.Elite, Skill.Speed2, Skill.Dance],
+            // The crossroads: a main job to the second job beyond it.
+            [Skill.Greenstep1] = [Skill.Research, Skill.Tend, Skill.Greenstep2],
+            [Skill.Greenstep2] = [Skill.Greenstep1],
+            [Skill.Speed1] = [Skill.Power, Skill.Shaman, Skill.Speed2],
             [Skill.Speed2] = [Skill.Speed1, Skill.Speed3],
             [Skill.Speed3] = [Skill.Speed2],
-            [Skill.Dance] = [Skill.Crawlers, Skill.Speed1, Skill.Dance2, Skill.Eating1],
-            [Skill.Dance2] = [Skill.Dance, Skill.Dance3],
-            [Skill.Dance3] = [Skill.Dance2],
-            [Skill.TendRefresh] = [Skill.Tend],
-            [Skill.Breed] = [Skill.Crawlers, Skill.Breed2, Skill.Eating1, Skill.Longevity1],
-            [Skill.Breed2] = [Skill.Breed],
-            [Skill.Eating1] = [Skill.Dance, Skill.Breed, Skill.Eating2],
+            [Skill.Sturdy1] = [Skill.Dance, Skill.Elite, Skill.Sturdy2],
+            [Skill.Sturdy2] = [Skill.Sturdy1, Skill.Sturdy3],
+            [Skill.Sturdy3] = [Skill.Sturdy2],
+            [Skill.Eating1] = [Skill.Breed, Skill.Ponder, Skill.Eating2],
             [Skill.Eating2] = [Skill.Eating1, Skill.Eating3],
             [Skill.Eating3] = [Skill.Eating2],
-            [Skill.Longevity1] = [Skill.Breed, Skill.Longevity2, Skill.Shaman],
+            // The triangles: a second job and its parent.
+            [Skill.StrongBacks1] = [Skill.Tend, Skill.Power, Skill.StrongBacks2],
+            [Skill.StrongBacks2] = [Skill.StrongBacks1],
+            [Skill.Devotion] = [Skill.Shaman, Skill.Dance],
+            [Skill.Longevity1] = [Skill.Elite, Skill.Breed, Skill.Longevity2],
             [Skill.Longevity2] = [Skill.Longevity1, Skill.Longevity3],
             [Skill.Longevity3] = [Skill.Longevity2],
-            [Skill.Wisdom] = [Skill.Research, Skill.Shaman],
-            [Skill.Shaman] = [Skill.Longevity1, Skill.Wisdom, Skill.Buff, Skill.Execute, Skill.Bless2],
-            [Skill.Buff] = [Skill.Shaman],
-            [Skill.Execute] = [Skill.Shaman],
-            [Skill.Bless2] = [Skill.Shaman, Skill.ExtraShaman],
-            [Skill.ExtraShaman] = [Skill.Bless2],
+            [Skill.Wisdom] = [Skill.Ponder, Skill.Research],
         };
-        Assert.Equal(42, sketch.Count);
-        foreach (var (id, expected) in sketch)
+        Assert.Equal(50, ring.Count);
+        foreach (var (id, expected) in ring)
             Assert.Equal(expected.Order(), SkillMap.Neighbours(id).Order());
-        Assert.Equal(46, SkillMap.Edges.Count);
+        Assert.Equal(58, SkillMap.Edges.Count);
         // No edge twice, none to itself.
-        Assert.Equal(46, SkillMap.Edges.Select(e => e.A < e.B ? e : (e.B, e.A)).Distinct().Count());
+        Assert.Equal(58, SkillMap.Edges.Select(e => e.A < e.B ? e : (e.B, e.A)).Distinct().Count());
         Assert.DoesNotContain(SkillMap.Edges, e => e.A == e.B);
+    }
+
+    // Every second job is two purchases from the hub: its parent, then itself.
+    [Fact]
+    public void ASecondJobHangsOffItsParent()
+    {
+        foreach (var (parent, second) in new[] { (Skill.Research, Skill.Ponder), (Skill.Power, Skill.Tend), (Skill.Dance, Skill.Shaman), (Skill.Breed, Skill.Elite) })
+        {
+            var state = new SkillState();
+            Assert.False(state.CanReach(second));
+            state.Grant(parent);
+            Assert.True(state.CanReach(second));
+        }
     }
 
     [Fact]
@@ -99,11 +125,11 @@ public class SkillMapTests
         while (queue.TryDequeue(out var at))
             foreach (var next in SkillMap.Neighbours(at))
                 if (seen.Add(next)) queue.Enqueue(next);
-        Assert.Equal(42, seen.Count);
+        Assert.Equal(50, seen.Count);
     }
 
     // The nth purchase costs 2 × n³, at least 5 (Jeremy, playtest 3, Dec 15): about 6 h for the 17th and a day for
-    // the 27th at ~1,600 wisdom an hour; the whole map, 41 purchases, 2 × (41 × 42 / 2)² wisdom.
+    // the 27th at ~1,600 wisdom an hour; the whole map, 49 purchases, 2 × (49 × 50 / 2)² wisdom (+3, the first's minimum).
     [Fact]
     public void ThePurchasesCostTwiceTheirNumberCubed()
     {
@@ -111,7 +137,7 @@ public class SkillMapTests
         Assert.Equal(16, SkillMap.Cost(2), 1e-9);
         Assert.Equal(9_826, SkillMap.Cost(17), 1e-9);
         Assert.Equal(39_366, SkillMap.Cost(27), 1e-9);
-        Assert.Equal(1_482_645, Enumerable.Range(1, 41).Sum(SkillMap.Cost), 1e-6);
+        Assert.Equal(3_001_253, Enumerable.Range(1, 49).Sum(SkillMap.Cost), 1e-6);
     }
 
     [Fact]
@@ -130,11 +156,11 @@ public class SkillMapTests
         Assert.Null(state.Buy(Skill.Research, wisdom)); // no buying twice
         Assert.True(state.CanBuy(Skill.Ponder, wisdom));
         Assert.True(state.CanBuy(Skill.Wisdom, wisdom));
-        Assert.False(state.CanBuy(Skill.Shaman, wisdom)); // needs Wisdom+ or Longevity I
-        Assert.NotNull(state.Buy(Skill.Wisdom, wisdom));
-        Assert.True(state.CanBuy(Skill.Shaman, wisdom));
+        Assert.False(state.CanBuy(Skill.Tend, wisdom)); // needs Charge, Strong backs I or Greenstep I
+        Assert.NotNull(state.Buy(Skill.Greenstep1, wisdom));
+        Assert.True(state.CanBuy(Skill.Tend, wisdom));
         Assert.Equal(2, state.Bought);
-        Assert.Equal([Skill.Research, Skill.Wisdom], state.Order);
+        Assert.Equal([Skill.Research, Skill.Greenstep1], state.Order);
         Assert.Equal(SkillMap.Cost(3), state.NextCost, 1e-9);
         Assert.Equal(SkillMap.Cost(1) + SkillMap.Cost(2), state.Spent, 1e-9);
     }
@@ -158,14 +184,14 @@ public class SkillMapTests
         var state = new SkillState();
         double wisdom = 1e9;
         var rng = new Random(7);
-        while (state.Bought < 41)
+        while (state.Bought < 49)
         {
             var open = SkillMap.Nodes.Where(n => state.CanBuy(n.Id, wisdom)).ToList();
             Assert.NotEmpty(open);
             wisdom = state.Buy(open[rng.Next(open.Count)].Id, wisdom)!.Value;
         }
         double spent = 1e9 - wisdom;
-        Assert.Equal(1_482_645, spent, 1e-3);
+        Assert.Equal(3_001_253, spent, 1e-3);
         Assert.Equal(spent, state.Spent, 1e-3);
         Assert.False(state.AnyAffordable(1e12));
     }

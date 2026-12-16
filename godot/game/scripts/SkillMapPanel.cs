@@ -4,9 +4,13 @@ namespace SpaceGarden;
 
 // The crawlers' skill map (step 7d; DESIGN.md, Crawlers > Wisdom and the skill map) in a window of its own, opened from
 // a Home's toolbar or the Crawlers window's header. It shows the garden's colony: its wisdom in the header, its nodes
-// owned, buyable or locked. The graph is laid out as Jeremy's sketch (docs/crawler-skill-map.png), its coordinates
-// scaled down. A node shows one of three states: owned (filled in its branch's colour), buyable (next to an owned one:
-// ringed in it) or locked (sunken and faint). Hovering or tapping a node shows its name, effect and cost under the
+// owned, buyable or locked. The graph is laid out as a ring (Jeremy, Dec 16; it replaced his first sketch,
+// docs/crawler-skill-map.png): the four main jobs on a cross round the hub, a second job on each diagonal, passives
+// between. A node shows one of three states: owned (filled in its branch's colour), buyable (next to an owned one:
+// ringed in it) or locked (sunken, faintly ringed in it). Since Dec 15 (Jeremy: "make skill map more pretty", picking
+// the Vines look): links curve gently, all the same way round the hub, in their branches' colours (faint while locked);
+// each branch lies on a soft wash of its colour, stronger as more of it is learned; and the hub is a flower, a petal for
+// each of its four jobs, evenly spaced, and a small one behind for each second job, filled once learned. Hovering or tapping a node shows its name, effect and cost under the
 // graph; Buy (or a second tap on a selected node) buys it, if the wisdom covers it (Garden.BuySkill, through BuyPressed).
 public partial class SkillMapPanel : FloatingWindow
 {
@@ -199,28 +203,67 @@ public partial class SkillGraph : Control
         }
     }
 
-    // Where each node sits in the sketch (docs/crawler-skill-map.png, 1077 × 1035 px), read off it by eye; a few nudged
-    // (Idle to Ponder, Sturdy I, and the Shaman's four) so their names don't collide. Dance and Tend swapped places,
-    // links and all, Tend Refresh going with Tend (Jeremy, playtest 3, Dec 13: "swap dance and tend").
-    static readonly Dictionary<Skill, Vector2> Sketch = new()
+    // Where each node sits: the ring (Jeremy, Dec 16), as an angle (degrees, 0 to the right, clockwise) and a distance
+    // from the hub. The four main jobs on the cross (Research up, Charge right, Dance down, Breed left), a second job on
+    // each diagonal, a passive between each two; chains run outward, side nodes a little off their line.
+    static readonly Dictionary<Skill, (float Angle, float R)> Ring = new()
     {
-        [Skill.Crawlers] = new(468, 560),
-        [Skill.Research] = new(362, 444), [Skill.Research2] = new(290, 385), [Skill.Research3] = new(220, 338),
-        [Skill.Ponder] = new(352, 289), [Skill.Ponder2] = new(280, 229), [Skill.Ponder3] = new(210, 183),
-        [Skill.IdleToPonder] = new(362, 172), [Skill.Wisdom] = new(279, 541),
-        [Skill.Sturdy1] = new(462, 176), [Skill.Sturdy2] = new(520, 124), [Skill.Sturdy3] = new(586, 44),
-        [Skill.Tend] = new(540, 264), [Skill.Tend2] = new(628, 205), [Skill.Tend3] = new(710, 132),
-        [Skill.Power] = new(562, 398), [Skill.Power2] = new(676, 338), [Skill.Power3] = new(783, 265),
-        [Skill.Elite] = new(749, 435), [Skill.EliteSpeed] = new(897, 338), [Skill.EliteHealth] = new(912, 435),
-        [Skill.ExtraElite] = new(1026, 316),
-        [Skill.Speed1] = new(726, 575), [Skill.Speed2] = new(863, 575), [Skill.Speed3] = new(1008, 560),
-        [Skill.Dance] = new(655, 693), [Skill.Dance2] = new(786, 693), [Skill.Dance3] = new(932, 679), [Skill.TendRefresh] = new(651, 290),
-        [Skill.Breed] = new(468, 712), [Skill.Breed2] = new(485, 827),
-        [Skill.Eating1] = new(597, 771), [Skill.Eating2] = new(643, 856), [Skill.Eating3] = new(677, 944),
-        [Skill.Longevity1] = new(350, 800), [Skill.Longevity2] = new(315, 884), [Skill.Longevity3] = new(244, 970),
-        [Skill.Shaman] = new(220, 673), [Skill.Buff] = new(70, 650), [Skill.Bless2] = new(120, 760),
-        [Skill.ExtraShaman] = new(50, 860), [Skill.Execute] = new(190, 862),
+        [Skill.Crawlers] = (0, 0),
+        [Skill.Research] = (-90, 95), [Skill.Research2] = (-90, 160), [Skill.Research3] = (-86, 240), [Skill.Learning] = (-104, 215),
+        [Skill.Power] = (0, 95), [Skill.Power2] = (0, 160), [Skill.Power3] = (0, 220),
+        [Skill.Dance] = (90, 95), [Skill.Dance2] = (90, 160), [Skill.Dance3] = (94, 240), [Skill.Chorus] = (77, 215),
+        [Skill.Breed] = (180, 95), [Skill.Breed2] = (180, 160),
+        [Skill.Tend] = (-45, 150), [Skill.Tend2] = (-50, 210), [Skill.Tend3] = (-50, 270), [Skill.TendRefresh] = (-35, 225),
+        [Skill.Shaman] = (45, 150), [Skill.Buff] = (45, 205), [Skill.Execute] = (35, 250), [Skill.LastRites] = (36, 305),
+        [Skill.Bless2] = (55, 250), [Skill.ExtraShaman] = (56, 305),
+        [Skill.Elite] = (135, 150), [Skill.EliteSpeed] = (124, 215), [Skill.EliteHealth] = (141, 220), [Skill.ExtraElite] = (135, 265),
+        [Skill.Ponder] = (225, 150), [Skill.Ponder2] = (225, 210), [Skill.Ponder3] = (225, 270), [Skill.IdleToPonder] = (238, 215),
+        [Skill.Greenstep1] = (-67.5f, 140), [Skill.Greenstep2] = (-68, 195),
+        [Skill.StrongBacks1] = (-22.5f, 140), [Skill.StrongBacks2] = (-20, 200),
+        [Skill.Speed1] = (22.5f, 140), [Skill.Speed2] = (22.5f, 200), [Skill.Speed3] = (22.5f, 260),
+        [Skill.Devotion] = (67.5f, 140),
+        [Skill.Sturdy1] = (112.5f, 140), [Skill.Sturdy2] = (112.5f, 200), [Skill.Sturdy3] = (112.5f, 260),
+        [Skill.Longevity1] = (160, 140), [Skill.Longevity2] = (165, 200), [Skill.Longevity3] = (167, 260),
+        [Skill.Eating1] = (202.5f, 140), [Skill.Eating2] = (202.5f, 200), [Skill.Eating3] = (202.5f, 260),
+        [Skill.Wisdom] = (250, 180), // (out a little, off the Ponder–Research link)
     };
+
+    // Nodes placed by hand instead (Jeremy, Dec 16, marking up the jittered map), in panel pixels at 100% from the hub
+    // (right and down): Research II forks, Learning up-left and Research III up-right; Longevity out to the left of
+    // Breed, an open triangle with the Elite; the Elite's group a square (Elite Health level to its left, Extra Elite
+    // under that, Elite Speed under the Elite); Speed running out to the right; the Shaman's Bless II straight down,
+    // Extra Shaman off it down-right, and Buff tucked between, clear of the Execute link; Greenstep up, and Tend's
+    // chain and Strong backs II out to the right, so Greenstep's and Strong backs' names fit to their right.
+    // Their links keep the curve.
+    static readonly Dictionary<Skill, Vector2> Placed = new()
+    {
+        [Skill.Learning] = new(-38, -225), [Skill.Research3] = new(43, -236),
+        [Skill.Longevity1] = new(-159, 43), [Skill.Longevity2] = new(-215, 82), [Skill.Longevity3] = new(-268, 118),
+        [Skill.Elite] = new(-117, 94),
+        [Skill.EliteHealth] = new(-208, 108), [Skill.ExtraElite] = new(-208, 175), [Skill.EliteSpeed] = new(-142, 177),
+        [Skill.Greenstep1] = new(55, -160), [Skill.Greenstep2] = new(74, -200),
+        [Skill.Tend2] = new(165, -160), [Skill.Tend3] = new(200, -205), [Skill.TendRefresh] = new(170, -114),
+        [Skill.StrongBacks2] = new(242, -88),
+        [Skill.Speed2] = new(211, 69), [Skill.Speed3] = new(268, 78),
+        [Skill.Buff] = new(159, 161), [Skill.Bless2] = new(112, 187), [Skill.ExtraShaman] = new(166, 234),
+    };
+
+    // The ring in sketch units (RingScale of a ring unit each), every node but the hub nudged a little, by a fixed roll
+    // of its own (up to JitterAngle degrees round and JitterR out or in), so the map looks grown rather than drawn
+    // (Jeremy, Dec 16: "too tidy and symmetric").
+    const float RingScale = 1.8f, JitterAngle = 6, JitterR = 16;
+    static readonly Dictionary<Skill, Vector2> Sketch = Ring.ToDictionary(e => e.Key, e =>
+    {
+        if (Placed.TryGetValue(e.Key, out var at)) return at / Fit;
+        var (angle, r) = e.Value;
+        if (r > 0)
+        {
+            var roll = new Random(7919 * (int)e.Key + 13);
+            angle += JitterAngle * (2 * (float)roll.NextDouble() - 1);
+            r += JitterR * (2 * (float)roll.NextDouble() - 1);
+        }
+        return Vector2.FromAngle(Mathf.DegToRad(angle)) * r * RingScale;
+    });
 
     // The sketch scaled to the panel (at 100%), and the room kept round it for radii and labels.
     const float Fit = 0.56f;
@@ -261,19 +304,26 @@ public partial class SkillGraph : Control
         _ => BoostRadius,
     };
 
-    // Each branch's colour (the command colours; DESIGN.md): purple Research, gold Power, brown Tend, blue Breed, grey
-    // Shaman and Elite; Sturdy brown and Speed gold since Dance and Tend swapped. Ponder and Dance take their crawlers' colours, pink-purple and pale yellow (Jeremy, playtest 3,
-    // Dec 15). Jobs take its ink; boosts a lighter tint.
+    // Each branch's colour (the command colours; DESIGN.md): purple Research, gold Charge, brown Tend, blue Breed.
+    // Ponder and Dance take their crawlers' colours, pink-purple and pale yellow (Jeremy, playtest 3, Dec 15). The
+    // ring's passives (Dec 16) a neighbour's colour or their own: Speed gold, Strong backs a softer yellow, Wisdom+
+    // Ponder's, Eating and Longevity blue, Greenstep green, Sturdy red (health), Devotion coral. The Shaman's group
+    // a cool near-white, the Elite's a darker grey (Jeremy, Dec 16). Jobs take its ink; boosts a lighter tint.
     static Color Hue(string group) => group switch
     {
-        "Ponder" or "Idle to Ponder" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Ponder)),
+        "Ponder" or "Idle to Ponder" or "Wisdom" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Ponder)),
         "Dance" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Dance)),
-        "Research" or "Wisdom" => new Color(0x8A4FE0FF),
+        "Research" => new Color(0x8A4FE0FF),
         "Charge" or "Speed" => new Color(0xC9A227FF),
-        "Tend" or "Tend Refresh" or "Sturdy" => new Color(0xA0582EFF),
+        "Strong backs" => new Color(0xD8BC5AFF),
+        "Tend" or "Tend Refresh" => new Color(0xA0582EFF),
+        "Greenstep" => new Color(0x4E9A4EFF),
+        "Sturdy" => new Color(0xC04848FF),
+        "Devotion" => new Color(0xD9734EFF),
         "Breed" or "Eating" or "Longevity" => new Color(0x4466CCFF),
-        "Crawlers" => new Color(0xB8BEC8FF),
-        _ => new Color(0x9097A3FF), // the Shaman's and the Elite's
+        "Shaman" or "Buff" or "Execute" or "Extra Shaman" => new Color(0xD8E2EEFF), // (a cool white, apart from Dance)
+        "Elite" or "Extra Elite" => new Color(0x6C7280FF),
+        _ => new Color(0xB8BEC8FF), // the hub
     };
 
     public static Color Ink(SkillNode node) => node.Kind == SkillKind.Boost
@@ -318,23 +368,136 @@ public partial class SkillGraph : Control
         return null;
     }
 
+    // A soft round light: white at the middle fading evenly to nothing at the rim (alpha 1 − d / R), tinted when drawn.
+    static readonly Texture2D Soft = MakeSoft();
+
+    static Texture2D MakeSoft()
+    {
+        var gradient = new Gradient();
+        gradient.SetColor(0, new Color(1, 1, 1, 1));
+        gradient.SetColor(1, new Color(1, 1, 1, 0));
+        return new GradientTexture2D
+        {
+            Gradient = gradient, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(1, 0.5f), Width = 128, Height = 128,
+        };
+    }
+
+    // The washes laid on the ground this frame, so a name's patch can match the ground under it.
+    readonly List<(Vector2 C, float R, Color Colour)> washes = new();
+
+    void Wash(Vector2 c, float r, Color colour)
+    {
+        washes.Add((c, r, colour));
+        DrawTextureRect(Soft, new Rect2(c - new Vector2(r, r), new Vector2(2 * r, 2 * r)), false, colour);
+    }
+
+    Color Ground(Vector2 at) => washes.Aggregate(UiStyle.SurfaceOpaque,
+        (g, w) => g.Lerp(w.Colour with { A = 1 }, w.Colour.A * Mathf.Max(0, 1 - at.DistanceTo(w.C) / w.R)));
+
+    // How many links each node lies from the hub, so a link knows which end is further out.
+    static readonly Dictionary<Skill, int> Depth = MakeDepth();
+
+    static Dictionary<Skill, int> MakeDepth()
+    {
+        var depth = new Dictionary<Skill, int> { [Skill.Crawlers] = 0 };
+        var queue = new Queue<Skill>([Skill.Crawlers]);
+        while (queue.Count > 0)
+        {
+            var at = queue.Dequeue();
+            foreach (var n in SkillMap.Neighbours(at))
+                if (depth.TryAdd(n, depth[at] + 1)) queue.Enqueue(n);
+        }
+        return depth;
+    }
+
+    // A link's points, inner end first: a gentle curve that always bends the same way round the hub, so the branches
+    // swirl a little, like vines.
+    Vector2[] Path(Skill a, Skill b)
+    {
+        if (Depth[a] > Depth[b]) (a, b) = (b, a);
+        Vector2 p = At(a), q = At(b);
+        var d = q - p;
+        var ctrl = (p + q) / 2 + new Vector2(-d.Y, d.X) * 0.16f;
+        var points = new Vector2[17];
+        for (int i = 0; i <= 16; i++)
+        {
+            float t = i / 16f;
+            points[i] = p * (1 - t) * (1 - t) + ctrl * 2 * t * (1 - t) + q * t * t;
+        }
+        return points;
+    }
+
+    // A line fading from one colour to the other along its points.
+    void Line(Vector2[] points, Color from, Color to, float width)
+    {
+        var colours = new Color[points.Length];
+        for (int i = 0; i < points.Length; i++) colours[i] = from.Lerp(to, i / (float)(points.Length - 1));
+        DrawPolylineColors(points, colours, width, true);
+    }
+
+    // Each branch's colour family (its hue) and its nodes, for the washes.
+    static readonly (Color Hue, Skill[] Nodes)[] Families = SkillMap.Nodes.Where(n => n.Kind != SkillKind.Hub)
+        .GroupBy(n => Hue(n.Group)).Select(g => (g.Key, g.Select(n => n.Id).ToArray())).ToArray();
+
+    // The hub's petals: a large one for each main job it touches, evenly spaced (a quarter turn apart) and turned as near
+    // as they can be to their jobs (Jeremy, Dec 15: "even out the petals"), and behind them a small one between each two
+    // for the second job on that diagonal (Dec 16: eight petals, four and four).
+    (Skill Job, float Angle, bool Main)[] Petals()
+    {
+        var c = At(Skill.Crawlers);
+        var jobs = SkillMap.Neighbours(Skill.Crawlers).Select(n => (Job: n, Angle: (At(n) - c).Angle())).OrderBy(j => j.Angle).ToArray();
+        float step = Mathf.Tau / jobs.Length;
+        var sum = jobs.Select((j, i) => Vector2.FromAngle(j.Angle - i * step)).Aggregate(Vector2.Zero, (m, v) => m + v);
+        float start = sum.Angle();
+        var main = jobs.Select((j, i) => (j.Job, start + i * step, true));
+        var between = Seconds.Select(id => (Job: id, Angle: (At(id) - c).Angle()))
+            .Select(j => (j.Job, start + step / 2 + step * Mathf.PosMod(Mathf.Round((j.Angle - start - step / 2) / step), jobs.Length), false));
+        return [.. between, .. main];
+    }
+
+    static readonly Skill[] Seconds = [Skill.Tend, Skill.Shaman, Skill.Elite, Skill.Ponder];
+
+    // A leaf-shaped petal from the hub's heart outward.
+    static Vector2[] Petal(Vector2 c, float angle, float from, float length, float half)
+    {
+        const int n = 16; // (the two tips once each, so the outline has no doubled point)
+        var points = new List<Vector2>();
+        for (int i = 0; i <= n; i++) points.Add(new Vector2(from + length * i / n, half * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.Pi * i / n)), 0.8f)));
+        for (int i = n - 1; i >= 1; i--) points.Add(new Vector2(from + length * i / n, -half * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.Pi * i / n)), 0.8f)));
+        return points.Select(p => c + p.Rotated(angle)).ToArray();
+    }
+
     public override void _Draw()
     {
         var state = panel.State;
         float s = UiStyle.Scale;
+        washes.Clear();
 
-        // Edges: bright between owned nodes, dimmer to a buyable one, faint among the locked.
+        // The ground: each branch's own soft wash, stronger as more of it is learned.
+        foreach (var (hue, nodes) in Families)
+        {
+            var c = nodes.Aggregate(Vector2.Zero, (m, n) => m + At(n)) / nodes.Length;
+            float r = nodes.Max(n => At(n).DistanceTo(c)) + 34 * s;
+            float learned = nodes.Count(state.Owns) / (float)nodes.Length;
+            Wash(c, r, UiStyle.KindInk(hue) with { A = 0.06f + 0.12f * learned });
+        }
+
+        // Links, curved and in their branches' colours: full between owned nodes, half to a buyable one, faint among
+        // the locked.
         foreach (var (a, b) in SkillMap.Edges)
         {
             bool ownA = state.Owns(a), ownB = state.Owns(b);
-            var colour = ownA && ownB ? UiStyle.Text with { A = 0.55f }
-                : ownA || ownB ? UiStyle.TextDim with { A = 0.45f }
-                : new Color(1, 1, 1, 0.16f);
-            DrawLine(At(a), At(b), colour, (ownA && ownB ? 2f : 1.5f) * s, true);
+            var (inner, outer) = Depth[a] <= Depth[b] ? (a, b) : (b, a);
+            Color inkIn = Ink(SkillMap.Node(inner)), inkOut = Ink(SkillMap.Node(outer));
+            var path = Path(a, b);
+            if (ownA && ownB) Line(path, inkIn with { A = 0.95f }, inkOut with { A = 0.95f }, 2.6f * s);
+            else if (ownA || ownB) Line(path, inkIn with { A = 0.5f }, inkOut with { A = 0.5f }, 1.8f * s);
+            else Line(path, inkIn with { A = 0.18f }, inkOut with { A = 0.18f }, 1.4f * s);
         }
 
-        // Names, over the edges and under the nodes: on the node's side with no edge (below if it can), each on a
-        // patch of the panel's colour, so a line never runs through a word.
+        // Names, over the links and under the nodes: on the node's side with no link (below if it can), each on a
+        // patch of the ground's colour, so a line never runs through a word.
         var mode = panel.LabelMode;
         var nameFont = UiStyle.Medium;
         int nameSize = UiStyle.SizeSmall;
@@ -344,7 +507,7 @@ public partial class SkillGraph : Control
             if (node.Kind == SkillKind.Hub || !Named(node, mode)) continue;
             var box = NameBox(node, nameFont, nameSize, placed);
             placed.Add(box);
-            DrawRect(box.Grow(1 * s), UiStyle.SurfaceOpaque);
+            DrawRect(box.Grow(1 * s), Ground(box.GetCenter()));
             bool owned = state.Owns(node.Id), open = state.CanReach(node.Id);
             var colour = owned ? UiStyle.Text : open ? UiStyle.TextDim : UiStyle.TextFaint;
             DrawString(nameFont, box.Position + new Vector2(0, nameFont.GetAscent(nameSize)), node.Name, HorizontalAlignment.Left, -1, nameSize, colour);
@@ -357,30 +520,52 @@ public partial class SkillGraph : Control
             float r = Radius(node);
             var ink = Ink(node);
             bool owned = state.Owns(node.Id), open = state.CanReach(node.Id);
-            Color text;
-            if (owned)
+            Color text = UiStyle.TextFaint;
+            if (node.Kind == SkillKind.Hub)
+            {
+                // A flower: a petal for each job round the hub (small ones behind for the second jobs), filled once
+                // it's learned, round a dark heart.
+                foreach (var (job, angle, main) in Petals())
+                {
+                    var petal = main ? Petal(c, angle, r * 0.28f, r * 1.1f, r * 0.4f) : Petal(c, angle, r * 0.28f, r * 0.82f, r * 0.3f);
+                    var jobInk = Ink(SkillMap.Node(job));
+                    if (state.Owns(job))
+                    {
+                        DrawColoredPolygon(petal, jobInk);
+                        DrawPolyline([.. petal, petal[0]], jobInk, 1 * s, true); // (smooths the fill's edge)
+                    }
+                    else
+                    {
+                        DrawColoredPolygon(petal, UiStyle.SurfaceRaised.Lerp(jobInk, 0.18f));
+                        DrawPolyline([.. petal, petal[0]], jobInk with { A = 0.8f }, 1.2f * s, true);
+                    }
+                }
+                DrawCircle(c, r * 0.4f, UiStyle.SurfaceRaised, true, -1, true);
+                DrawArc(c, r * 0.4f - 0.75f * s, 0, Mathf.Tau, 40, UiStyle.Text with { A = 0.7f }, 1.5f * s, true);
+                r *= 1.38f; // (the selection ring goes round the petals)
+            }
+            else if (owned)
             {
                 DrawCircle(c, r + 1.5f * s, UiStyle.DiscShadow, true, -1, true);
                 DrawCircle(c, r, ink, true, -1, true);
+                DrawArc(c, r - 2.5f * s, 0, Mathf.Tau, 40, Colors.White with { A = 0.35f }, 1 * s, true);
                 text = UiStyle.OnFill;
             }
             else if (open)
             {
-                DrawCircle(c, r, UiStyle.SurfaceRaised.Lerp(ink, 0.28f), true, -1, true);
+                DrawCircle(c, r, UiStyle.SurfaceRaised.Lerp(ink, 0.22f), true, -1, true);
                 DrawArc(c, r - 1 * s, 0, Mathf.Tau, 40, ink, 2 * s, true);
                 text = ink;
             }
             else
             {
-                DrawCircle(c, r, UiStyle.SurfaceRaised, true, -1, true);
-                DrawArc(c, r - 0.5f * s, 0, Mathf.Tau, 40, UiStyle.Edge, 1 * s, true);
-                text = UiStyle.TextFaint;
+                DrawCircle(c, r, UiStyle.SurfaceSunken, true, -1, true);
+                DrawArc(c, r - 0.5f * s, 0, Mathf.Tau, 40, ink with { A = 0.35f }, 1 * s, true);
             }
             if (node.Id == selected) DrawArc(c, r + 3.5f * s, 0, Mathf.Tau, 40, UiStyle.Accent, 1.6f * s, true);
             else if (node.Id == Hovered) DrawArc(c, r + 3.5f * s, 0, Mathf.Tau, 40, UiStyle.Text with { A = 0.7f }, 1.6f * s, true);
 
-            if (node.Kind == SkillKind.Hub) Centred(font, UiStyle.SizeSmall, node.Name, c, text);
-            else if (Inside(node, mode)) Centred(font, UiStyle.SizeLabel, node.Short, c, text);
+            if (node.Kind != SkillKind.Hub && Inside(node, mode)) Centred(font, UiStyle.SizeLabel, node.Short, c, text);
         }
     }
 
@@ -393,6 +578,15 @@ public partial class SkillGraph : Control
 
     // Where a node's name goes: below, above, right or left of it, whichever lies furthest from its edges (below
     // and above preferred a little, as they read best).
+    // Names placed by hand on one side of their node (Jeremy, Dec 16), the rest where they fit best.
+    static readonly Dictionary<Skill, Vector2> NameSide = new()
+    {
+        [Skill.Greenstep1] = Vector2.Right, [Skill.Breed] = Vector2.Down, [Skill.EliteHealth] = Vector2.Down,
+        [Skill.Speed1] = Vector2.Right, [Skill.StrongBacks1] = Vector2.Right,
+        [Skill.Devotion] = Vector2.Right, [Skill.Longevity1] = Vector2.Left, [Skill.Elite] = Vector2.Right,
+        [Skill.ExtraElite] = Vector2.Left, [Skill.Learning] = Vector2.Up,
+    };
+
     Rect2 NameBox(SkillNode node, Font font, int size, List<Rect2> placed)
     {
         var c = At(node.Id);
@@ -417,7 +611,7 @@ public partial class SkillGraph : Control
                 if (name.Grow(2 * UiStyle.Scale).Intersects(box)) score -= 3;
             return score;
         }
-        return Box(sides.MaxBy(Score).Dir);
+        return Box(NameSide.TryGetValue(node.Id, out var side) ? side : sides.MaxBy(Score).Dir);
     }
 
     static bool Touches(Rect2 box, Vector2 c, float r) => c.Clamp(box.Position, box.End).DistanceTo(c) < r;

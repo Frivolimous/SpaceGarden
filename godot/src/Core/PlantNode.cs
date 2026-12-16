@@ -59,6 +59,10 @@ public sealed class PlantNode
     // more with Tend II and III: set as it's tended). Not saved.
     public float TendBoost = Tuning.CrawlerTendBoost;
     public float Tending;
+    // Seconds left of Greenstep (Jeremy, Dec 16): a crawler walked onto it, so it sends power 1 + TroddenBonus as fast
+    // (Colony.GreenstepBonus, set as it's walked on). Not saved: it's brief.
+    public float Trodden;
+    public float TroddenBonus;
     // A wild flower within MoonflowerReach links of a Moonflower, which makes it a little more (worked out each
     // economy step).
     public bool Moonlit;
