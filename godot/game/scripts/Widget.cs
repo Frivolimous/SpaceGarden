@@ -1513,7 +1513,6 @@ public partial class Widget : Node
             Garden.Colony.WisdomEarned = Math.Max(Garden.Colony.WisdomEarned, wisdom); // (so it saves)
         }
         if (Enum.TryParse<SkillMapPanel.Labels>(value("skilllabels") ?? "", true, out var labels)) skillMap.LabelMode = labels;
-        if (int.TryParse(value("skilllayout") ?? "", out var layout)) SkillGraph.UseLayout(layout); // (MOCKS, Dec 16)
         if (Enum.TryParse<Skill>(value("skillsel") ?? "", true, out var sel)) skillMap.Select(sel);
         if (Enum.TryParse<Skill>(value("skillhover") ?? "", true, out var hov)) skillMap.Hover(hov);
         OpenSkillMap();
