@@ -169,9 +169,10 @@ public sealed class Crawler
     }
 
     // Its speed in links a second: its type's, × the colony's Speed skills (and Elite Speed: Colony.SpeedScaleOf, kept
-    // up to date by the colony), × a Shaman's blessing while it lasts.
-    public double SpeedScale = 1;
-    public double Speed => Type.Speed * SpeedScale * (Blessed > 0 ? 1 + BlessBonus : 1);
+    // up to date by the colony), × a Shaman's blessing while it lasts, × CarryScale while it carries a fruit (Jeremy,
+    // Dec 16: carrying slows it, Strong backs makes up for it; Colony.CarryScale, kept up to date by the colony).
+    public double SpeedScale = 1, CarryScale = 1;
+    public double Speed => Type.Speed * SpeedScale * (Blessed > 0 ? 1 + BlessBonus : 1) * (Carrying != null ? CarryScale : 1);
 
     // The card's Move: the old speed a tick × 1000 (the base crawler's 10).
     public int Move => (int)Math.Round(Speed / Tuning.TicksPerSecond * 1000);
@@ -234,7 +235,7 @@ public abstract class Command
     public abstract void Start(Crawler crawler, Colony colony);
 
     // A loved command's weight is multiplied by this.
-    protected static double Love(Crawler crawler, CommandKind kind) => crawler.Preference == kind ? Tuning.CrawlerLoveFactor : 1;
+    protected static double Love(Crawler crawler, Colony colony, CommandKind kind) => crawler.Preference == kind ? colony.LoveFactor : 1;
 
     public static readonly Dictionary<CommandKind, Command> All = new Command[]
     {
@@ -249,7 +250,7 @@ public abstract class Command
 sealed class WanderCommand : Command
 {
     public override CommandKind Kind => CommandKind.Wander;
-    public override double Weight(Crawler crawler, Colony colony) => colony.WanderWeight * Love(crawler, Kind);
+    public override double Weight(Crawler crawler, Colony colony) => colony.WanderWeight * Love(crawler, colony, Kind);
 
     public override void Start(Crawler crawler, Colony colony)
     {
@@ -277,7 +278,7 @@ sealed class WanderCommand : Command
 sealed class IdleCommand : Command
 {
     public override CommandKind Kind => CommandKind.Idle;
-    public override double Weight(Crawler crawler, Colony colony) => colony.IdleWeight * Love(crawler, Kind);
+    public override double Weight(Crawler crawler, Colony colony) => colony.IdleWeight * Love(crawler, colony, Kind);
 
     public override void Start(Crawler crawler, Colony colony)
     {
@@ -438,7 +439,7 @@ sealed class ResearchCommand : CarryCommand
             foreach (var fruit in node.Fruits)
                 if (Colony.Ripe(fruit, NodeKind.Research)) ripe++;
         }
-        return Tuning.CrawlerResearchWeight * Math.Min(1, (double)ripe / Math.Max(1, holds)) * Love(crawler, Kind);
+        return Tuning.CrawlerResearchWeight * Math.Min(1, (double)ripe / Math.Max(1, holds)) * Love(crawler, colony, Kind);
     }
 
     protected override PlantNode? Destination(Crawler crawler, Colony colony) => colony.Garden.Core;
@@ -449,6 +450,7 @@ sealed class ResearchCommand : CarryCommand
         colony.Garden.Deliver(genes);
         colony.GenesCarried += genes;
         colony.Researched++;
+        if (colony.Owns(Skill.Learning)) colony.EarnLearning(Tuning.SkillLearningWisdom); // (Learning, Dec 16)
     }
 }
 
@@ -479,7 +481,7 @@ sealed class PowerCommand : CarryCommand
         if (!nodes.Any(n => Colony.Ripe(n, NodeKind.Watts))) return 0;
         int all = nodes.Count(Chargeable);
         if (all == 0) return 0;
-        return Tuning.CrawlerPowerPull * nodes.Count(Uncharged) / all * Love(crawler, Kind);
+        return Tuning.CrawlerPowerPull * nodes.Count(Uncharged) / all * Love(crawler, colony, Kind);
     }
 
     protected override PlantNode? Destination(Crawler crawler, Colony colony) => Target(crawler.At, colony);
@@ -518,7 +520,7 @@ sealed class BreedCommand : Command
         double supply = colony.FoodSupply;
         if (supply <= 0) return 0;
         double share = 1 - (crawlers + 1) * colony.BerriesNeeded * colony.BreedMargin / supply;
-        return Math.Max(0, Tuning.CrawlerBreedWeight * share) * Love(crawler, Kind);
+        return Math.Max(0, Tuning.CrawlerBreedWeight * share) * Love(crawler, colony, Kind);
     }
 
     public override void Start(Crawler crawler, Colony colony)
@@ -582,7 +584,7 @@ sealed class DanceCommand : Command
     {
         double fill = GardenFill(colony.Garden);
         if (fill >= 1) return 0;
-        return (Tuning.CrawlerDanceBase + Tuning.CrawlerDancePull * (1 - fill)) * Love(crawler, Kind);
+        return (Tuning.CrawlerDanceBase + Tuning.CrawlerDancePull * (1 - fill)) * Love(crawler, colony, Kind);
     }
 
     public override void Start(Crawler crawler, Colony colony)
@@ -597,10 +599,10 @@ sealed class DanceCommand : Command
     }
 
     // This long of dancing: CrawlerDanceGenShare of the core's full power gen a second, split evenly over every part.
-    internal static void Give(Colony colony, double seconds)
+    internal static void Give(Colony colony, Crawler dancer, double seconds)
     {
         var garden = colony.Garden;
-        double power = Garden.FullProductionPerSecond(garden.Core) * colony.DanceShareNow * seconds;
+        double power = Garden.FullProductionPerSecond(garden.Core) * colony.DanceShareNow * colony.ChorusScale(dancer) * seconds;
         var parts = garden.Nodes.Where(n => !n.Spec.IsFruit
             && (!colony.DanceToStems || n.Spec.Kind is NodeKind.Core or NodeKind.Stem or NodeKind.BigStem or NodeKind.Tendril)).ToList();
         foreach (var n in parts) n.Power += (float)(power / parts.Count);
@@ -640,7 +642,7 @@ sealed class TendCommand : Command
     }
 
     public override double Weight(Crawler crawler, Colony colony) =>
-        Missing(colony.Garden) is { } share ? Tuning.CrawlerTendWeight * share * Love(crawler, Kind) : 0;
+        Missing(colony.Garden) is { } share ? Tuning.CrawlerTendWeight * share * Love(crawler, colony, Kind) : 0;
 
     public override void Start(Crawler crawler, Colony colony)
     {
@@ -675,7 +677,7 @@ sealed class TendCommand : Command
 sealed class PonderCommand : Command
 {
     public override CommandKind Kind => CommandKind.Ponder;
-    public override double Weight(Crawler crawler, Colony colony) => colony.PonderWeight * Love(crawler, Kind);
+    public override double Weight(Crawler crawler, Colony colony) => colony.PonderWeight * Love(crawler, colony, Kind);
     // It wanders slowly while it thinks (Jeremy, playtest 3: standing still "looks broken"): one hop to a random
     // neighbour, paced so the walk takes CrawlerPonderSeconds at its speed now (about a third of a wander's pace).
     // Where it can't step anywhere, it stands for that time as before.
@@ -708,7 +710,7 @@ sealed class BlessCommand : Command
         c != shaman && !c.Dead && c.Blessed <= 0 && (c.At == shaman.At || Next(c.At, shaman.At));
 
     public override double Weight(Crawler crawler, Colony colony) =>
-        colony.Crawlers.Any(c => Blessable(crawler, c)) ? Tuning.ShamanBlessWeight * Love(crawler, Kind) : 0;
+        colony.Crawlers.Any(c => Blessable(crawler, c)) ? Tuning.ShamanBlessWeight * Love(crawler, colony, Kind) : 0;
 
     public override void Start(Crawler crawler, Colony colony)
     {
@@ -744,7 +746,7 @@ sealed class BuffCommand : Command
     public override double Weight(Crawler crawler, Colony colony)
     {
         var weights = Tuning.ShamanBuffWeights;
-        return colony.LinksTo(crawler.At, Unbuffed, weights.Length - 1) is { } links ? weights[links] * Love(crawler, Kind) : 0;
+        return colony.LinksTo(crawler.At, Unbuffed, weights.Length - 1) is { } links ? weights[links] * Love(crawler, colony, Kind) : 0;
     }
 
     public override void Start(Crawler crawler, Colony colony)
@@ -783,7 +785,7 @@ sealed class ExecuteCommand : Command
         && (c.Executioner is not { } other || other == shaman || other.Dead || other.Victim != c);
 
     public override double Weight(Crawler crawler, Colony colony) =>
-        colony.Crawlers.Any(c => Waiting(crawler, c)) ? Tuning.ShamanExecuteWeight * Love(crawler, Kind) : 0;
+        colony.Crawlers.Any(c => Waiting(crawler, c)) ? Tuning.ShamanExecuteWeight * Love(crawler, colony, Kind) : 0;
 
     public override void Start(Crawler crawler, Colony colony)
     {
@@ -1099,7 +1101,11 @@ public sealed class Colony
     void Gained(Skill id)
     {
         if (JobOf(id) is { } job) Learn(job);
-        foreach (var c in Crawlers) c.SpeedScale = SpeedScaleOf(c.Type);
+        foreach (var c in Crawlers)
+        {
+            c.SpeedScale = SpeedScaleOf(c.Type);
+            c.CarryScale = CarryScale;
+        }
     }
 
     // How many of these the colony owns (a chain's levels).
@@ -1136,6 +1142,27 @@ public sealed class Colony
     public double BreedAbove(Crawler c) => (Owns(Skill.Breed2) ? Tuning.SkillBreed2Above : c.Type.BreedAbove) * MaxHealth(c.Type);
     // Speed: +10% each.
     public double SpeedScale => 1 + Tuning.SkillSpeedStep * Levels(Skill.Speed1, Skill.Speed2, Skill.Speed3);
+
+    // The ring's nodes (Jeremy, Dec 16). Carrying: 70% of a crawler's speed, +15 points for each of Strong backs I, II.
+    public double CarryScale => 1 - Tuning.CrawlerCarrySlow + Tuning.SkillStrongBacksStep * Levels(Skill.StrongBacks1, Skill.StrongBacks2);
+
+    // Greenstep: how much faster a part a crawler walks onto sends power, 15% for each of Greenstep I, II (0: none).
+    public float GreenstepBonus => Tuning.SkillGreenstepStep * Levels(Skill.Greenstep1, Skill.Greenstep2);
+
+    // How many times a loved job weighs: ×3, ×5 with Devotion.
+    public double LoveFactor => Owns(Skill.Devotion) ? Tuning.SkillDevotionLove : Tuning.CrawlerLoveFactor;
+
+    // Chorus: a dance's spread, × 1 + 10% for each other crawler dancing on the core now, up to +40%.
+    public double ChorusScale(Crawler dancer)
+    {
+        if (!Owns(Skill.Chorus)) return 1;
+        var core = garden.Core;
+        int others = Crawlers.Count(c => c != dancer && Dancing(c, core));
+        return 1 + Math.Min(Tuning.SkillChorusCap, Tuning.SkillChorusStep * others);
+    }
+
+    static bool Dancing(Crawler c, PlantNode core) =>
+        !c.Dead && c.Command == CommandKind.Dance && c.At == core && c.Phase is { Kind: PhaseKind.Stand };
     // Health from a fruit, a share of its power (Eating: +0.10 a full Berry each).
     public double EatRatio => Tuning.CrawlerEatRatio
         + Tuning.SkillEatingHealth / NodeBase.FruitStore * Levels(Skill.Eating1, Skill.Eating2, Skill.Eating3);
@@ -1289,7 +1316,7 @@ public sealed class Colony
         var pool = PreferencesOf(type);
         var crawler = new Crawler(nextId++, type, at, health ?? MaxHealth(type), preference ?? pool[Dice.Next(pool.Length)])
         {
-            SpeedScale = SpeedScaleOf(type),
+            SpeedScale = SpeedScaleOf(type), CarryScale = CarryScale,
         };
         Crawlers.Add(crawler);
         Born++;
@@ -1325,7 +1352,22 @@ public sealed class Colony
         Deaths[cause] = Deaths.GetValueOrDefault(cause) + 1;
         if (cause == DeathCause.Starved) lastHungry = Clock;
         garden.Tracking.Event("Crawler", $"{cause}: {Described(crawler)}, {Crawlers.Count} alive");
+        if (cause == DeathCause.Executed && Owns(Skill.LastRites)) LastRites(crawler);
     }
+
+    // Last rites (Jeremy, Dec 16): an executed crawler leaves a ripe Berry on the nearest part that bears Berries and has
+    // room for one, and the colony gains SkillLastRitesMinutes of its base wisdom.
+    void LastRites(Crawler crawler)
+    {
+        Earn(BaseWisdomPerMinute * Tuning.SkillLastRitesMinutes);
+        if (crawler.At.Removed) return;
+        var path = FindPath(crawler.At, n => n.Spec.Fruit == NodeKind.Berries && n.CanFruit);
+        var at = path == null ? null : path.Count == 0 ? crawler.At : path[^1];
+        if (at != null && garden.GrowFruit(at) is { } berry) berry.Power = berry.Store;
+    }
+
+    // Wisdom from the Learning node (a Note delivered).
+    internal void EarnLearning(double wisdom) => Earn(wisdom);
 
     // Parts left the garden (a prune, or a wildflower ending): a crawler standing on one, or whose next step is one,
     // dies (the old removeNode), and what it carried is lost.
@@ -1532,6 +1574,7 @@ public sealed class Colony
             dt -= need;
             c.At = c.Next!;
             c.Progress = 0;
+            Tread(c.At);
             if (++phase.Step >= phase.Path.Count)
             {
                 c.Next = null;
@@ -1546,7 +1589,7 @@ public sealed class Colony
         if (c.Command == CommandKind.Ponder && phase.Kind is PhaseKind.Stand or PhaseKind.Walk)
             EarnPondering(c, Math.Min(dt, phase.Left));
         // Dancing on the core: power for the time it dances (the same).
-        if (c.Command == CommandKind.Dance && phase.Kind == PhaseKind.Stand) DanceCommand.Give(this, Math.Min(dt, phase.Left));
+        if (c.Command == CommandKind.Dance && phase.Kind == PhaseKind.Stand) DanceCommand.Give(this, c, Math.Min(dt, phase.Left));
         if (dt < phase.Left)
         {
             phase.Left -= dt;
@@ -1565,9 +1608,19 @@ public sealed class Colony
                 return dt;
             }
             c.At = phase.Path[^1];
+            foreach (var n in phase.Path) Tread(n); // (a coarse walk: every part it crossed, as it arrives)
         }
         End(c, phase);
         return dt;
+    }
+
+    // Greenstep: a part walked onto sends power faster for a while (walking it again starts the clock over).
+    void Tread(PlantNode n)
+    {
+        float bonus = GreenstepBonus;
+        if (bonus <= 0) return;
+        n.Trodden = Tuning.SkillGreenstepSeconds;
+        n.TroddenBonus = bonus;
     }
 
     // The next link of a walk (the old startNextStep): a part gone since the path was found frustrates it, and what it
@@ -1769,7 +1822,7 @@ public sealed class Colony
     internal void Load(CrawlerSave save, PlantNode at)
     {
         var type = CrawlerTypes.All.GetValueOrDefault(save.Type, CrawlerTypes.Crawler);
-        var crawler = new Crawler(nextId++, type, at, save.Health, save.Preference) { Flagged = save.Flagged, SpeedScale = SpeedScaleOf(type) };
+        var crawler = new Crawler(nextId++, type, at, save.Health, save.Preference) { Flagged = save.Flagged, SpeedScale = SpeedScaleOf(type), CarryScale = CarryScale };
         Crawlers.Add(crawler);
         SetCommand(crawler, CommandKind.Idle);
     }

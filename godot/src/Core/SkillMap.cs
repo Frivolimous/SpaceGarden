@@ -1,7 +1,7 @@
 namespace SpaceGarden.Core;
 
 // The crawlers' skill map (DESIGN.md, Crawlers > Wisdom and the skill map; Jeremy's sketch, docs/crawler-skill-map.png):
-// 41 nodes round the Crawlers hub, bought with wisdom one at a time, each next to one already owned (the hub is owned
+// 49 nodes round the Crawlers hub, bought with wisdom one at a time, each next to one already owned (the hub is owned
 // from the start), with no respec. The graph, the cost curve and the buy rule (step 7d); the colony holds what it owns
 // (Colony.Skills, bought through Garden.BuySkill); their effects are in Colony (SKILLS) and Tuning (Skill…), the 7e
 // nodes' (the Shaman's and the Elite's, Tend Refresh) among them.
@@ -22,6 +22,8 @@ public enum Skill
     Speed1, Speed2, Speed3,
     Eating1, Eating2, Eating3,
     Longevity1, Longevity2, Longevity3,
+    // The ring (Jeremy, Dec 16; appended, so saves by name and the node list's order keep working):
+    Learning, StrongBacks1, StrongBacks2, Greenstep1, Greenstep2, LastRites, Chorus, Devotion,
 }
 
 // A job node unlocks a command (or a crawler type); a boost raises a number.
@@ -81,31 +83,49 @@ public static class SkillMap
         Boost(Skill.Longevity1, "Longevity", "Longevity I", "Lon", "Health drains 10% slower"),
         Boost(Skill.Longevity2, "Longevity", "Longevity II", "II", "Health drains 10% slower again"),
         Boost(Skill.Longevity3, "Longevity", "Longevity III", "III", "Health drains 10% slower again"),
+        Boost(Skill.Learning, "Research", "Learning", "Lrn", $"Each Note carried to the core also gives {Tuning.SkillLearningWisdom} wisdom"),
+        Boost(Skill.StrongBacks1, "Strong backs", "Strong backs I", "SB", $"Carrying slows crawlers {Tuning.CrawlerCarrySlow - Tuning.SkillStrongBacksStep:0%} instead of {Tuning.CrawlerCarrySlow:0%}"),
+        Boost(Skill.StrongBacks2, "Strong backs", "Strong backs II", "II", $"Carrying doesn't slow crawlers at all"),
+        Boost(Skill.Greenstep1, "Greenstep", "Greenstep I", "Gs", $"A part a crawler walks onto sends power {Tuning.SkillGreenstepStep:0%} faster for {Tuning.SkillGreenstepSeconds:0} s"),
+        Boost(Skill.Greenstep2, "Greenstep", "Greenstep II", "II", $"A walked-on part sends power {2 * Tuning.SkillGreenstepStep:0%} faster"),
+        Boost(Skill.LastRites, "Execute", "Last rites", "LR", $"An executed crawler leaves a ripe Berry on the nearest Home with room, and the colony gains {Tuning.SkillLastRitesMinutes:0} minutes of its wisdom"),
+        Boost(Skill.Chorus, "Dance", "Chorus", "Ch", $"A dance spreads {Tuning.SkillChorusStep:0%} more for each other crawler dancing on the core with it (up to +{Tuning.SkillChorusCap:0%})"),
+        Boost(Skill.Devotion, "Devotion", "Devotion", "Dv", $"A crawler's loved job weighs ×{Tuning.SkillDevotionLove:0} instead of ×{Tuning.CrawlerLoveFactor:0}"),
     ];
 
     public static SkillNode Node(Skill id) => Nodes[(int)id];
 
-    // The sketch's edges (it wins over the doc's list, which misses the Ponder, Sturdy and Dance chains), undirected;
-    // Dance and Tend swapped since (Jeremy, playtest 3, Dec 13), so the hub touches Dance and Tend Refresh hangs off Tend.
+    // The ring (Jeremy, Dec 16): the hub links only to the four main jobs (Research, Charge, Dance, Breed). Between each
+    // two sits a second job (Tend, Shaman, Elite, Ponder), joined straight to one main job (always the next one round, a
+    // pinwheel: Charge to Tend, Dance to the Shaman, Breed to the Elite, Research to Ponder) and, from the other side,
+    // through a passive (Greenstep, Speed, Sturdy, Eating). Another passive sits between each second job and its parent,
+    // open from either (Strong backs, Devotion, Longevity, Wisdom). Links run both ways, so a second job hangs off its
+    // parent itself, never its level II.
     public static readonly IReadOnlyList<(Skill A, Skill B)> Edges =
     [
         (Skill.Crawlers, Skill.Research), (Skill.Crawlers, Skill.Power), (Skill.Crawlers, Skill.Dance), (Skill.Crawlers, Skill.Breed),
-        (Skill.Research, Skill.Research2), (Skill.Research2, Skill.Research3),
-        (Skill.Research, Skill.Ponder), (Skill.Research, Skill.Wisdom),
-        (Skill.Ponder, Skill.Ponder2), (Skill.Ponder2, Skill.Ponder3),
-        (Skill.Ponder, Skill.IdleToPonder), (Skill.Ponder, Skill.Sturdy1),
-        (Skill.Sturdy1, Skill.Sturdy2), (Skill.Sturdy2, Skill.Sturdy3), (Skill.Sturdy1, Skill.Tend),
-        (Skill.Tend, Skill.Tend2), (Skill.Tend2, Skill.Tend3), (Skill.Tend, Skill.Power),
-        (Skill.Power, Skill.Power2), (Skill.Power2, Skill.Power3), (Skill.Power, Skill.Elite),
-        (Skill.Elite, Skill.EliteSpeed), (Skill.Elite, Skill.EliteHealth),
-        (Skill.EliteSpeed, Skill.ExtraElite), (Skill.EliteHealth, Skill.ExtraElite), (Skill.Elite, Skill.Speed1),
-        (Skill.Speed1, Skill.Speed2), (Skill.Speed2, Skill.Speed3), (Skill.Speed1, Skill.Dance),
-        (Skill.Dance, Skill.Dance2), (Skill.Dance2, Skill.Dance3), (Skill.Dance, Skill.Eating1), (Skill.Tend, Skill.TendRefresh),
-        (Skill.Breed, Skill.Breed2), (Skill.Breed, Skill.Eating1), (Skill.Breed, Skill.Longevity1),
-        (Skill.Eating1, Skill.Eating2), (Skill.Eating2, Skill.Eating3),
-        (Skill.Longevity1, Skill.Longevity2), (Skill.Longevity2, Skill.Longevity3), (Skill.Longevity1, Skill.Shaman),
-        (Skill.Wisdom, Skill.Shaman),
-        (Skill.Shaman, Skill.Buff), (Skill.Shaman, Skill.Execute), (Skill.Shaman, Skill.Bless2), (Skill.Bless2, Skill.ExtraShaman),
+        // The main jobs' chains.
+        (Skill.Research, Skill.Research2), (Skill.Research2, Skill.Research3), (Skill.Research2, Skill.Learning),
+        (Skill.Power, Skill.Power2), (Skill.Power2, Skill.Power3),
+        (Skill.Dance, Skill.Dance2), (Skill.Dance2, Skill.Dance3), (Skill.Dance2, Skill.Chorus),
+        (Skill.Breed, Skill.Breed2),
+        // The second jobs, each off its parent, and their groups.
+        (Skill.Research, Skill.Ponder), (Skill.Ponder, Skill.Ponder2), (Skill.Ponder2, Skill.Ponder3), (Skill.Ponder, Skill.IdleToPonder),
+        (Skill.Power, Skill.Tend), (Skill.Tend, Skill.Tend2), (Skill.Tend2, Skill.Tend3), (Skill.Tend, Skill.TendRefresh),
+        (Skill.Dance, Skill.Shaman), (Skill.Shaman, Skill.Buff), (Skill.Shaman, Skill.Execute), (Skill.Execute, Skill.LastRites),
+        (Skill.Shaman, Skill.Bless2), (Skill.Bless2, Skill.ExtraShaman),
+        (Skill.Breed, Skill.Elite), (Skill.Elite, Skill.EliteSpeed), (Skill.Elite, Skill.EliteHealth),
+        (Skill.EliteSpeed, Skill.ExtraElite), (Skill.EliteHealth, Skill.ExtraElite),
+        // The crossroads: a main job to the second job on its other side.
+        (Skill.Research, Skill.Greenstep1), (Skill.Greenstep1, Skill.Tend), (Skill.Greenstep1, Skill.Greenstep2),
+        (Skill.Power, Skill.Speed1), (Skill.Speed1, Skill.Shaman), (Skill.Speed1, Skill.Speed2), (Skill.Speed2, Skill.Speed3),
+        (Skill.Dance, Skill.Sturdy1), (Skill.Sturdy1, Skill.Elite), (Skill.Sturdy1, Skill.Sturdy2), (Skill.Sturdy2, Skill.Sturdy3),
+        (Skill.Breed, Skill.Eating1), (Skill.Eating1, Skill.Ponder), (Skill.Eating1, Skill.Eating2), (Skill.Eating2, Skill.Eating3),
+        // The triangles: a second job and its parent.
+        (Skill.Tend, Skill.StrongBacks1), (Skill.StrongBacks1, Skill.Power), (Skill.StrongBacks1, Skill.StrongBacks2),
+        (Skill.Shaman, Skill.Devotion), (Skill.Devotion, Skill.Dance),
+        (Skill.Elite, Skill.Longevity1), (Skill.Longevity1, Skill.Breed), (Skill.Longevity1, Skill.Longevity2), (Skill.Longevity2, Skill.Longevity3),
+        (Skill.Ponder, Skill.Wisdom), (Skill.Wisdom, Skill.Research),
     ];
 
     static readonly Dictionary<Skill, Skill[]> neighbours = Nodes.ToDictionary(n => n.Id,

@@ -4,12 +4,13 @@ namespace SpaceGarden;
 
 // The crawlers' skill map (step 7d; DESIGN.md, Crawlers > Wisdom and the skill map) in a window of its own, opened from
 // a Home's toolbar or the Crawlers window's header. It shows the garden's colony: its wisdom in the header, its nodes
-// owned, buyable or locked. The graph is laid out as Jeremy's sketch (docs/crawler-skill-map.png), its coordinates
-// scaled down. A node shows one of three states: owned (filled in its branch's colour), buyable (next to an owned one:
+// owned, buyable or locked. The graph is laid out as a ring (Jeremy, Dec 16; it replaced his first sketch,
+// docs/crawler-skill-map.png): the four main jobs on a cross round the hub, a second job on each diagonal, passives
+// between. A node shows one of three states: owned (filled in its branch's colour), buyable (next to an owned one:
 // ringed in it) or locked (sunken, faintly ringed in it). Since Dec 15 (Jeremy: "make skill map more pretty", picking
 // the Vines look): links curve gently, all the same way round the hub, in their branches' colours (faint while locked);
 // each branch lies on a soft wash of its colour, stronger as more of it is learned; and the hub is a flower, a petal for
-// each of its four jobs, evenly spaced, filled once learned. Hovering or tapping a node shows its name, effect and cost under the
+// each of its four jobs, evenly spaced, and a small one behind for each second job, filled once learned. Hovering or tapping a node shows its name, effect and cost under the
 // graph; Buy (or a second tap on a selected node) buys it, if the wisdom covers it (Garden.BuySkill, through BuyPressed).
 public partial class SkillMapPanel : FloatingWindow
 {
@@ -202,28 +203,46 @@ public partial class SkillGraph : Control
         }
     }
 
-    // Where each node sits in the sketch (docs/crawler-skill-map.png, 1077 × 1035 px), read off it by eye; a few nudged
-    // (Idle to Ponder, Sturdy I, and the Shaman's four) so their names don't collide. Dance and Tend swapped places,
-    // links and all, Tend Refresh going with Tend (Jeremy, playtest 3, Dec 13: "swap dance and tend").
-    static readonly Dictionary<Skill, Vector2> Sketch = new()
+    // Where each node sits: the ring (Jeremy, Dec 16), as an angle (degrees, 0 to the right, clockwise) and a distance
+    // from the hub. The four main jobs on the cross (Research up, Charge right, Dance down, Breed left), a second job on
+    // each diagonal, a passive between each two; chains run outward, side nodes a little off their line.
+    static readonly Dictionary<Skill, (float Angle, float R)> Ring = new()
     {
-        [Skill.Crawlers] = new(468, 560),
-        [Skill.Research] = new(362, 444), [Skill.Research2] = new(290, 385), [Skill.Research3] = new(220, 338),
-        [Skill.Ponder] = new(352, 289), [Skill.Ponder2] = new(280, 229), [Skill.Ponder3] = new(210, 183),
-        [Skill.IdleToPonder] = new(362, 172), [Skill.Wisdom] = new(279, 541),
-        [Skill.Sturdy1] = new(462, 176), [Skill.Sturdy2] = new(520, 124), [Skill.Sturdy3] = new(586, 44),
-        [Skill.Tend] = new(540, 264), [Skill.Tend2] = new(628, 205), [Skill.Tend3] = new(710, 132),
-        [Skill.Power] = new(562, 398), [Skill.Power2] = new(676, 338), [Skill.Power3] = new(783, 265),
-        [Skill.Elite] = new(749, 435), [Skill.EliteSpeed] = new(897, 338), [Skill.EliteHealth] = new(912, 435),
-        [Skill.ExtraElite] = new(1026, 316),
-        [Skill.Speed1] = new(726, 575), [Skill.Speed2] = new(863, 575), [Skill.Speed3] = new(1008, 560),
-        [Skill.Dance] = new(655, 693), [Skill.Dance2] = new(786, 693), [Skill.Dance3] = new(932, 679), [Skill.TendRefresh] = new(651, 290),
-        [Skill.Breed] = new(468, 712), [Skill.Breed2] = new(485, 827),
-        [Skill.Eating1] = new(597, 771), [Skill.Eating2] = new(643, 856), [Skill.Eating3] = new(677, 944),
-        [Skill.Longevity1] = new(350, 800), [Skill.Longevity2] = new(315, 884), [Skill.Longevity3] = new(244, 970),
-        [Skill.Shaman] = new(220, 673), [Skill.Buff] = new(70, 650), [Skill.Bless2] = new(120, 760),
-        [Skill.ExtraShaman] = new(50, 860), [Skill.Execute] = new(190, 862),
+        [Skill.Crawlers] = (0, 0),
+        [Skill.Research] = (-90, 95), [Skill.Research2] = (-90, 160), [Skill.Research3] = (-86, 240), [Skill.Learning] = (-104, 215),
+        [Skill.Power] = (0, 95), [Skill.Power2] = (0, 160), [Skill.Power3] = (0, 220),
+        [Skill.Dance] = (90, 95), [Skill.Dance2] = (90, 160), [Skill.Dance3] = (94, 240), [Skill.Chorus] = (77, 215),
+        [Skill.Breed] = (180, 95), [Skill.Breed2] = (180, 160),
+        [Skill.Tend] = (-45, 150), [Skill.Tend2] = (-50, 210), [Skill.Tend3] = (-50, 270), [Skill.TendRefresh] = (-35, 225),
+        [Skill.Shaman] = (45, 150), [Skill.Buff] = (45, 205), [Skill.Execute] = (35, 250), [Skill.LastRites] = (36, 305),
+        [Skill.Bless2] = (55, 250), [Skill.ExtraShaman] = (56, 305),
+        [Skill.Elite] = (135, 150), [Skill.EliteSpeed] = (124, 215), [Skill.EliteHealth] = (141, 220), [Skill.ExtraElite] = (135, 265),
+        [Skill.Ponder] = (225, 150), [Skill.Ponder2] = (225, 210), [Skill.Ponder3] = (225, 270), [Skill.IdleToPonder] = (238, 215),
+        [Skill.Greenstep1] = (-67.5f, 140), [Skill.Greenstep2] = (-68, 195),
+        [Skill.StrongBacks1] = (-22.5f, 140), [Skill.StrongBacks2] = (-20, 200),
+        [Skill.Speed1] = (22.5f, 140), [Skill.Speed2] = (22.5f, 200), [Skill.Speed3] = (22.5f, 260),
+        [Skill.Devotion] = (67.5f, 140),
+        [Skill.Sturdy1] = (112.5f, 140), [Skill.Sturdy2] = (112.5f, 200), [Skill.Sturdy3] = (112.5f, 260),
+        [Skill.Longevity1] = (160, 140), [Skill.Longevity2] = (165, 200), [Skill.Longevity3] = (167, 260),
+        [Skill.Eating1] = (202.5f, 140), [Skill.Eating2] = (202.5f, 200), [Skill.Eating3] = (202.5f, 260),
+        [Skill.Wisdom] = (250, 180), // (out a little, off the Ponder–Research link)
     };
+
+    // The ring in sketch units (RingScale of a ring unit each), every node but the hub nudged a little, by a fixed roll
+    // of its own (up to JitterAngle degrees round and JitterR out or in), so the map looks grown rather than drawn
+    // (Jeremy, Dec 16: "too tidy and symmetric").
+    const float RingScale = 1.8f, JitterAngle = 6, JitterR = 16;
+    static readonly Dictionary<Skill, Vector2> Sketch = Ring.ToDictionary(e => e.Key, e =>
+    {
+        var (angle, r) = e.Value;
+        if (r > 0)
+        {
+            var roll = new Random(7919 * (int)e.Key + 13);
+            angle += JitterAngle * (2 * (float)roll.NextDouble() - 1);
+            r += JitterR * (2 * (float)roll.NextDouble() - 1);
+        }
+        return Vector2.FromAngle(Mathf.DegToRad(angle)) * r * RingScale;
+    });
 
     // The sketch scaled to the panel (at 100%), and the room kept round it for radii and labels.
     const float Fit = 0.56f;
@@ -264,16 +283,21 @@ public partial class SkillGraph : Control
         _ => BoostRadius,
     };
 
-    // Each branch's colour (the command colours; DESIGN.md): purple Research, gold Power, brown Tend, blue Breed, grey
-    // Shaman and Elite; Sturdy brown and Speed gold since Dance and Tend swapped. Ponder and Dance take their crawlers' colours, pink-purple and pale yellow (Jeremy, playtest 3,
-    // Dec 15). Jobs take its ink; boosts a lighter tint.
+    // Each branch's colour (the command colours; DESIGN.md): purple Research, gold Charge, brown Tend, blue Breed, grey
+    // Shaman and Elite. Ponder and Dance take their crawlers' colours, pink-purple and pale yellow (Jeremy, playtest 3,
+    // Dec 15). The ring's passives (Dec 16) a neighbour's colour or their own: Speed gold, Strong backs brown, Wisdom
+    // purple, Eating and Longevity blue, Greenstep green, Sturdy red (health), Devotion coral. Jobs take its ink;
+    // boosts a lighter tint.
     static Color Hue(string group) => group switch
     {
         "Ponder" or "Idle to Ponder" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Ponder)),
         "Dance" => GardenView.Rgb(CommandLook.Rgb(CommandKind.Dance)),
         "Research" or "Wisdom" => new Color(0x8A4FE0FF),
         "Charge" or "Speed" => new Color(0xC9A227FF),
-        "Tend" or "Tend Refresh" or "Sturdy" => new Color(0xA0582EFF),
+        "Tend" or "Tend Refresh" or "Strong backs" => new Color(0xA0582EFF),
+        "Greenstep" => new Color(0x4E9A4EFF),
+        "Sturdy" => new Color(0xC04848FF),
+        "Devotion" => new Color(0xD9734EFF),
         "Breed" or "Eating" or "Longevity" => new Color(0x4466CCFF),
         "Crawlers" => new Color(0xB8BEC8FF),
         _ => new Color(0x9097A3FF), // the Shaman's and the Elite's
@@ -393,17 +417,23 @@ public partial class SkillGraph : Control
     static readonly (Color Hue, Skill[] Nodes)[] Families = SkillMap.Nodes.Where(n => n.Kind != SkillKind.Hub)
         .GroupBy(n => Hue(n.Group)).Select(g => (g.Key, g.Select(n => n.Id).ToArray())).ToArray();
 
-    // The hub's four petals, one for each job it touches, evenly spaced (a quarter turn apart) and turned as near as
-    // they can be to their jobs (Jeremy, Dec 15: "even out the petals").
-    (Skill Job, float Angle)[] Petals()
+    // The hub's petals: a large one for each main job it touches, evenly spaced (a quarter turn apart) and turned as near
+    // as they can be to their jobs (Jeremy, Dec 15: "even out the petals"), and behind them a small one between each two
+    // for the second job on that diagonal (Dec 16: eight petals, four and four).
+    (Skill Job, float Angle, bool Main)[] Petals()
     {
         var c = At(Skill.Crawlers);
         var jobs = SkillMap.Neighbours(Skill.Crawlers).Select(n => (Job: n, Angle: (At(n) - c).Angle())).OrderBy(j => j.Angle).ToArray();
         float step = Mathf.Tau / jobs.Length;
         var sum = jobs.Select((j, i) => Vector2.FromAngle(j.Angle - i * step)).Aggregate(Vector2.Zero, (m, v) => m + v);
         float start = sum.Angle();
-        return jobs.Select((j, i) => (j.Job, start + i * step)).ToArray();
+        var main = jobs.Select((j, i) => (j.Job, start + i * step, true));
+        var between = Seconds.Select(id => (Job: id, Angle: (At(id) - c).Angle()))
+            .Select(j => (j.Job, start + step / 2 + step * Mathf.PosMod(Mathf.Round((j.Angle - start - step / 2) / step), jobs.Length), false));
+        return [.. between, .. main];
     }
+
+    static readonly Skill[] Seconds = [Skill.Tend, Skill.Shaman, Skill.Elite, Skill.Ponder];
 
     // A leaf-shaped petal from the hub's heart outward.
     static Vector2[] Petal(Vector2 c, float angle, float from, float length, float half)
@@ -470,10 +500,11 @@ public partial class SkillGraph : Control
             Color text = UiStyle.TextFaint;
             if (node.Kind == SkillKind.Hub)
             {
-                // A flower: a petal for each first job, filled once it's learned, round a dark heart.
-                foreach (var (job, angle) in Petals())
+                // A flower: a petal for each job round the hub (small ones behind for the second jobs), filled once
+                // it's learned, round a dark heart.
+                foreach (var (job, angle, main) in Petals())
                 {
-                    var petal = Petal(c, angle, r * 0.28f, r * 1.1f, r * 0.4f);
+                    var petal = main ? Petal(c, angle, r * 0.28f, r * 1.1f, r * 0.4f) : Petal(c, angle, r * 0.28f, r * 0.82f, r * 0.3f);
                     var jobInk = Ink(SkillMap.Node(job));
                     if (state.Owns(job))
                     {

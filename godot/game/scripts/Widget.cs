@@ -1524,7 +1524,8 @@ public partial class Widget : Node
         Skill[] mid = [.. early, Skill.Power, Skill.Tend, Skill.Longevity1, Skill.Shaman, Skill.Ponder2, Skill.IdleToPonder,
             Skill.Power2, Skill.Speed1, Skill.Eating2, Skill.Breed2, Skill.TendRefresh];
         Skill[] late = [.. mid, Skill.Sturdy1, Skill.Dance, Skill.Elite, Skill.Bless2, Skill.Buff, Skill.Execute, Skill.Tend2,
-            Skill.Longevity2, Skill.Research3, Skill.Ponder3, Skill.EliteSpeed, Skill.Speed2, Skill.Dance2, Skill.Power3, Skill.Eating3];
+            Skill.Longevity2, Skill.Research3, Skill.Ponder3, Skill.EliteSpeed, Skill.Speed2, Skill.Dance2, Skill.Power3, Skill.Eating3,
+            Skill.Learning, Skill.Chorus, Skill.Greenstep1, Skill.StrongBacks1, Skill.Devotion];
         return name switch
         {
             "early" => early,

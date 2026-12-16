@@ -80,7 +80,7 @@ public class CarryTests
         Run(garden, 20);
         Assert.Equal(0, garden.Colony.Researched);
         garden.Colony.Learn(CommandKind.Research); // 3 of 3 Notes ripe: 0.65, under Wander and Idle's 1 to 1.15
-        Run(garden, 30);
+        Run(garden, 40);
         Assert.True(garden.Colony.Researched > 0);
         Assert.Equal(CommandKind.Wander, crawler.Preference); // it keeps the love it was born with
     }
@@ -178,7 +178,7 @@ public class CarryTests
         var lab = Bearing(garden, b, NodeKind.Lab);
         var crawler = Worker(garden, lab, CommandKind.Research);
         double balance = garden.GeneBalance, genes = garden.Genes;
-        // Grab (1 s), carry lab - b - a - core (3 links at 0.6 a second: 5 s), hand over (0.5 s).
+        // Grab (1 s), carry lab - b - a - core (3 links at 0.42 a second, carrying: 7.1 s), hand over (0.5 s).
         Run(garden, 1.2);
         Assert.Equal(CommandKind.Research, crawler.Command);
         var note = crawler.Carrying;
@@ -186,7 +186,7 @@ public class CarryTests
         Assert.Equal(NodeKind.Research, note!.Spec.Kind);
         Assert.Equal(2, lab.Fruits.Count); // off the plant: its +10% goes with it
         Assert.DoesNotContain(note, garden.Nodes);
-        Run(garden, 4);
+        Run(garden, 6);
         Assert.Equal(0, garden.Colony.Researched);
         Assert.Equal(note, crawler.Carrying);
         Run(garden, 2);
@@ -208,7 +208,7 @@ public class CarryTests
         var (garden, _, _) = Line();
         var lab = Bearing(garden, garden.Core, NodeKind.Lab, fill: 0.8f);
         var crawler = Worker(garden, lab, CommandKind.Research);
-        Run(garden, 1.2 + 1 / Tuning.CrawlerSpeed + 0.6);
+        Run(garden, 1.2 + 1 / (Tuning.CrawlerSpeed * (1 - Tuning.CrawlerCarrySlow)) + 0.6); // (carrying: 70% speed)
         Assert.Equal(1, garden.Colony.Researched);
         Assert.Equal(80 * Tuning.CrawlerResearchRatio, garden.Colony.GenesCarried, 3); // a fruit's power as it was
     }
