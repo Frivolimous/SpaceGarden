@@ -518,7 +518,9 @@ public static class Tuning
     // SkillChorusStep more for each other crawler dancing on the core at that moment, up to SkillChorusCap. Devotion: a
     // loved job weighs SkillDevotionLove times as much, not CrawlerLoveFactor. Last rites: an executed crawler leaves a
     // ripe Berry and SkillLastRitesMinutes of its base wisdom.
-    public const double CrawlerCarrySlow = 0.3, SkillStrongBacksStep = 0.15;
+    // (CrawlerCarrySlow not a const so the pacing run can try it off: CARRY_SLOW.)
+    public static double CrawlerCarrySlow = 0.3;
+    public const double SkillStrongBacksStep = 0.15;
     public const float SkillGreenstepStep = 0.15f, SkillGreenstepSeconds = 10;
     public const double SkillLearningWisdom = 0.5;
     public const double SkillChorusStep = 0.1, SkillChorusCap = 0.4;

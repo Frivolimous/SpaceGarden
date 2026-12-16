@@ -261,6 +261,15 @@ public class PacingTests
         ("46 Hub points (50%)", g => g.HubPointsEarned >= 46),
         ("69 Hub points (75%)", g => g.HubPointsEarned >= 69),
         ("92 Hub points (all)", g => g.HubPointsEarned >= Hubs.TotalPoints),
+        // The crawlers (playtest 4 prep): the Home Node bought, the first Home and crawler (with CRAWLERS=1 the player
+        // builds Homes: see SmartPlayer.Colony), wisdom earned enough for the first nodes (2 × n³ each, all bought in
+        // turn), and the nodes bought.
+        ("Home Node", g => g.HomeUnlocked),
+        ("first Home", g => g.Nodes.Any(n => n.Spec.IsHome)),
+        ("first crawler", g => g.Colony.Born >= 1),
+        .. new[] { 1, 2, 3, 4, 5, 6, 8, 10 }.Select(k => ($"wisdom for {k} skills",
+            (Func<Garden, bool>)(g => g.Colony.WisdomEarned >= Enumerable.Range(1, k).Sum(SkillMap.Cost)))),
+        .. new[] { 1, 3, 5 }.Select(k => ($"{k} skills bought", (Func<Garden, bool>)(g => g.Colony.Skills.Bought >= k))),
     ];
 
     static string Describe(Garden garden)
@@ -280,6 +289,26 @@ public class PacingTests
                     + $"{garden.HubLevelsBought} levels: " + string.Join(", ", garden.HubLevels.Where(l => l.Value > 0)
                         .OrderByDescending(l => l.Value).ThenBy(l => l.Key.ToString()).Select(l => $"{NodeSpecs.All[l.Key].Name} {l.Value}"))
                 : "");
+    }
+
+    // A colony at a day's end: Homes, crawlers alive (the most at once), born, bred and lost, wisdom, the skills bought
+    // in order, and what the carrying jobs moved.
+    static string DescribeColony(Garden garden, int mostAlive, double crawlerHours)
+    {
+        var c = garden.Colony;
+        var groves = garden.Nodes.Where(n => n.Spec.Kind is NodeKind.Grove or NodeKind.SeedPod or NodeKind.Orchard).ToList();
+        double gifted = SmartPlayer.Gifted.TryGetValue(garden, out var g) ? g.Value : 0;
+        var homeBuds = garden.Nodes.Where(n => n.Forming == NodeKind.Home).ToList();
+        return (gifted > 0 ? $"(given {gifted:#,0} genes for the Home Node) " : "")
+            + (homeBuds.Count > 0 ? $"(Home buds forming: {string.Join(", ", homeBuds.Select(n => $"on a {n.Spec.Name} at depth {n.Depth}, {n.Growth:0%} grown, {n.Fill:0%} full"))}) " : "")
+            + $"{garden.Nodes.Count(n => n.Spec.IsHome)} Homes (at {Fills(garden, NodeKind.Home)}, "
+            + $"{garden.Nodes.Count(n => n.Spec.IsFruit && n.Parent?.Spec.IsHome == true && n.Fill > Tuning.CrawlerRipeFill)} ripe Berries), {groves.Count} groves, "
+            + $"alive {c.Crawlers.Count} (most {mostAlive}), born {c.Born} (bred {c.Bred}), "
+            + $"died {string.Join(", ", c.Deaths.Select(d => $"{d.Value} {d.Key}"))}; "
+            + $"{crawlerHours:0} crawler-hours; wisdom earned {c.WisdomEarned:#,0} (balance {c.Wisdom:#,0}, next node {c.Skills.NextCost:#,0}); "
+            + $"skills {c.Skills.Bought}: {string.Join(", ", c.Skills.Order.Select(k => SkillMap.Node(k).Name))}; "
+            + $"Notes {c.Researched} ({c.GenesCarried:#,0} genes, {(garden.Genes > 0 ? c.GenesCarried / garden.Genes : 0):0.0%} of the core's), "
+            + $"Watts {c.Powered} ({c.PowerCarried:#,0} power); food supply {c.FoodSupply:0}/h, a crawler eats {c.BerriesNeeded:0}/h";
     }
 
     // The average fill of a kind of part, as a percentage.
@@ -363,6 +392,8 @@ public class PacingTests
         var chosen = new List<string>();
         var kept = new List<string>();
         var hubLevels = new List<string>();
+        var colonyByDay = new List<(int Seed, int Day, int Alive, int Born, int Starved, int Pruned, double Wisdom, int Skills,
+            int Notes, int Watts, double CrawlerHours, int Bred)>();
         Parallel.For(0, seeds.Length, s =>
         {
             var garden = Planted(seeds[s]);
@@ -371,6 +402,8 @@ public class PacingTests
             var underStems = new Stretches();
             var underGenerators = new Stretches();
             var producedAt = new Dictionary<int, (double Core, double Hub)>();
+            int mostAlive = 0;
+            double crawlerHours = 0;
             double t = 0;
             lines[s].Add($"seed {seeds[s]}:");
             void Check(double hours)
@@ -405,6 +438,8 @@ public class PacingTests
                     if (over) run.Overloaded[s, day - 1] += dt / Hour;
                     if (shortStems) run.UnderStems[s, day - 1] += dt / Hour;
                     if (shortGenerators) run.UnderGenerators[s, day - 1] += dt / Hour;
+                    mostAlive = Math.Max(mostAlive, garden.Colony.Crawlers.Count);
+                    crawlerHours += garden.Colony.Crawlers.Count * dt / Hour;
                 }
                 run.GenesByDay[s, day - 1] = garden.Genes;
                 run.HubGenesByDay[s, day - 1] = garden.HubGenes;
@@ -417,6 +452,11 @@ public class PacingTests
                 run.PowerGen[s, day - 1] = garden.FullPowerBalance().Production;
                 producedAt[day] = (garden.Genes, garden.HubGenes);
                 if (shownDays.Contains(day)) lines[s].Add($"  day {day,2}: {Describe(garden)}");
+                if (garden.HomeUnlocked) lines[s].Add($"  crawlers day {day,2}: {DescribeColony(garden, mostAlive, crawlerHours)}");
+                lock (colonyByDay) colonyByDay.Add((seeds[s], day, garden.Colony.Crawlers.Count, garden.Colony.Born,
+                    garden.Colony.Deaths.GetValueOrDefault(DeathCause.Starved), garden.Colony.Deaths.GetValueOrDefault(DeathCause.Pruned),
+                    garden.Colony.WisdomEarned, garden.Colony.Skills.Bought, garden.Colony.Researched, garden.Colony.Powered, crawlerHours,
+                    garden.Colony.Bred));
             }
             var waits = LongestWaits(boughtAt, days);
             for (int d = 0; d < days; d++) run.LongestWait[s, d] = waits[d];
@@ -454,6 +494,21 @@ public class PacingTests
         log?.Invoke("evolutions chosen, all seeds: " + Tally(chosen));
         log?.Invoke("Hub levels bought, all seeds: " + Tally(hubLevels));
         log?.Invoke("wildflowers kept at the end, all seeds: " + Tally(kept));
+        if (!SmartPlayer.PruneKills.IsEmpty)
+            log?.Invoke("crawlers killed by the player's prunes, all seeds: " + string.Join(", ", SmartPlayer.PruneKills
+                .OrderByDescending(k => k.Value).Select(k => $"{k.Value} {k.Key}")));
+        // The colonies, all seeds together, at each day's end.
+        for (int day = 1; day <= days; day++)
+        {
+            var at = colonyByDay.Where(c => c.Day == day).ToList();
+            if (at.All(c => c.Born == 0)) continue;
+            log?.Invoke($"colonies day {day,2} (all seeds): alive {string.Join("/", at.OrderBy(c => c.Seed).Select(c => c.Alive))}; "
+                + $"born {at.Sum(c => c.Born)} (bred {at.Sum(c => c.Bred)}), starved {at.Sum(c => c.Starved)}, pruned {at.Sum(c => c.Pruned)}; "
+                + $"skills {string.Join("/", at.OrderBy(c => c.Seed).Select(c => c.Skills))}; wisdom earned median {at.Select(c => c.Wisdom).Order().ElementAt(at.Count / 2):#,0}; "
+                + $"Notes {at.Sum(c => c.Notes)}, Watts {at.Sum(c => c.Watts)} over {at.Sum(c => c.CrawlerHours):0} crawler-hours "
+                + $"({(at.Sum(c => c.CrawlerHours) > 0 ? at.Sum(c => c.Notes) / at.Sum(c => c.CrawlerHours) : 0):0.0} Notes, "
+                + $"{(at.Sum(c => c.CrawlerHours) > 0 ? at.Sum(c => c.Watts) / at.Sum(c => c.CrawlerHours) : 0):0.0} Watts a crawler-hour)");
+        }
         return run;
     }
 
@@ -495,13 +550,39 @@ public class PacingTests
         // The player (PLAYER: bad, medium or best; see SmartPlayer.Style).
         SmartPlayer.Style = Enum.TryParse<SmartPlayer.PlayStyle>(Environment.GetEnvironmentVariable("PLAYER"), true, out var style)
             ? style : SmartPlayer.PlayStyle.Medium;
+        // Crawlers (CRAWLERS=1: the player builds Homes and buys skills; HOMES=N of them, 2 by default), and the carrying
+        // slowdown (CARRY_SLOW=0 to try it off; Strong backs' own effect is on top).
+        SmartPlayer.Crawlers = Environment.GetEnvironmentVariable("CRAWLERS") == "1";
+        if (int.TryParse(Environment.GetEnvironmentVariable("HOMES"), out int homes)) SmartPlayer.HomesWanted = homes;
+        double carrySlow = Tuning.CrawlerCarrySlow;
+        if (double.TryParse(Environment.GetEnvironmentVariable("CARRY_SLOW"), System.Globalization.CultureInfo.InvariantCulture, out double slow))
+            Tuning.CrawlerCarrySlow = slow;
+        if (double.TryParse(Environment.GetEnvironmentVariable("HOME_DAY"), System.Globalization.CultureInfo.InvariantCulture, out double homeDay))
+            SmartPlayer.HomeNodeDay = homeDay;
+        SmartPlayer.SkipSkills = (Environment.GetEnvironmentVariable("SKIP_SKILLS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(k => Enum.Parse<Skill>(k.Trim(), true)).ToHashSet();
+        try { Report(days); }
+        finally
+        {
+            SmartPlayer.Crawlers = false;
+            SmartPlayer.PruneKills.Clear();
+            SmartPlayer.HomeNodeDay = null;
+            SmartPlayer.SkipSkills = [];
+            Tuning.CrawlerCarrySlow = carrySlow;
+        }
+    }
+
+    static void Report(int days)
+    {
         var text = new System.Text.StringBuilder();
         void Log(string line)
         {
             TestContext.Current.TestOutputHelper?.WriteLine(line);
             text.AppendLine(line);
         }
-        Log($"Player: {SmartPlayer.Style}");
+        Log($"Player: {SmartPlayer.Style}" + (SmartPlayer.Crawlers ? $", with crawlers ({SmartPlayer.HomesWanted} Homes), carrying slows {Tuning.CrawlerCarrySlow:0%}"
+            + (SmartPlayer.HomeNodeDay is { } hd ? $", the Home Node given on day {hd}" : "")
+            + (SmartPlayer.SkipSkills.Count > 0 ? $", never buying {string.Join(", ", SmartPlayer.SkipSkills)}" : "") : ", no crawler care"));
         Log($"Hub points: first {Tuning.HubFirstPoint:#,0} genes, each {Tuning.HubPointGrowth}x the last, times its number to the {Tuning.HubPointPower}, and {Tuning.HubPointStep:#,0} more "
             + $"(point 10 {Tuning.HubPointCost(9):#,0}, 46 {Tuning.HubPointCost(45):#,0}, 92 {Tuning.HubPointCost(91):#,0}; all 92 "
             + $"{Enumerable.Range(0, Hubs.TotalPoints).Sum(Tuning.HubPointCost):#,0})");
