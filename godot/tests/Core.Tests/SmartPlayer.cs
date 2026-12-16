@@ -1,5 +1,7 @@
 namespace SpaceGarden.Core.Tests;
 
+using System.Runtime.CompilerServices;
+
 // A smart, attentive player, for pacing runs (DESIGN.md: "simulations assume a smart player who is actively tending"):
 // the plant is stupid, so this is the brain. Each check-in it
 //   - spends its genes on the cheapest next upgrade it can afford, again and again, saving for a generator when short
@@ -62,8 +64,8 @@ public static class SmartPlayer
     public static void Tend(Garden garden)
     {
         Research(garden);
-        PruneDrains(garden);
-        MakeRoom(garden);
+        Counted(garden, "drains", () => PruneDrains(garden));
+        Counted(garden, "making room", () => MakeRoom(garden));
         // The opening: the first grove at once, and the first lab as soon as a part has a link to spare beside it.
         if (Count(garden, NodeKind.Grove) == 0 && !Forming(garden, NodeKind.Grove)) Bud(garden, NodeKind.Grove, nearFirst: true);
         if (Count(garden, NodeKind.Lab) == 0 && !Forming(garden, NodeKind.Lab) && FreeLinks(garden) > 1)
@@ -71,19 +73,123 @@ public static class SmartPlayer
         Bloomlings(garden);
         Hub(garden);
         while (BudSided(garden, NodeKind.Stem)) { }
-        BalanceGenes(garden);
+        Counted(garden, "moving labs", () => BalanceGenes(garden));
         while (Spare(garden) >= -NodeSpecs.All[NodeKind.Lab].PowerPerSecond + Reserve && LabFill(garden) >= 0.5f && FreeLinks(garden) > 1
             && BudSided(garden, NodeKind.Lab)) { }
         while (Bud(garden, NodeKind.Generator, nearFirst: false, hungriest: true)) { }
         // (Grove buds forming count: they come out within minutes, and the player doesn't start one on every free link.)
         while (garden.Nodes.Count(n => IsGrove(n) || n.FormingBud && Garden.IsBudOf(n.Forming!.Value, NodeKind.Grove))
                 < GrovesWanted(garden) && Bud(garden, NodeKind.Grove, nearFirst: false, middle: true)) { }
+        Counted(garden, "room for a Home", () => Colony(garden));
         // The player doesn't undo, and the 30 s undo window passes (counted in physics ticks, which a pacing run
         // doesn't run; left open, it would hold off passive buds for good).
         garden.ForgetPrune();
     }
 
-    static int GrovesWanted(Garden garden) => 1 + Count(garden, NodeKind.Stem) / GroveEvery;
+    // (With crawlers, a grove for each Home on top: see Colony.)
+    static int GrovesWanted(Garden garden) => 1 + Count(garden, NodeKind.Stem) / GroveEvery
+        + (Crawlers ? garden.Nodes.Count(n => n.Spec.IsHome) : 0);
+
+    // ==== CRAWLERS (playtest 4 prep, Dec 16) ==== \\
+
+    // A newcomer's care of the crawlers, for pacing runs (CRAWLERS=1; off by default, so the gardens other tests grow
+    // with this player are unchanged): a Home as soon as the Home Node is bought, up to HomesWanted, each on a stem
+    // within NearLinks of a grove; a grove kept within NearLinks of every Home (never pruned while it's the Home's);
+    // and a skill bought whenever the wisdom covers one, from a newcomer's likely order (SkillOrder), else the first
+    // reachable node.
+    public static bool Crawlers;
+    public static int HomesWanted = 2;
+    const int NearLinks = 3;
+
+    static readonly Skill[] SkillOrder =
+    [
+        Skill.Research, Skill.Breed, Skill.Power, Skill.Ponder, Skill.Dance, Skill.Research2, Skill.Wisdom, Skill.Eating1,
+        Skill.Longevity1, Skill.Tend, Skill.StrongBacks1, Skill.Sturdy1, Skill.Breed2, Skill.Power2, Skill.Dance2,
+    ];
+
+    static void Colony(Garden garden)
+    {
+        if (!Crawlers) return;
+        GiftHomeNode(garden);
+        if (!garden.HomeUnlocked) return;
+        int Homes() => garden.Nodes.Count(n => n.Spec.IsHome || n.Forming == NodeKind.Home);
+        while (Homes() < HomesWanted && (BudNear(garden, NodeKind.Home, garden.Nodes.Where(IsGrove).ToList())
+            || RoomNearAGrove(garden) && BudNear(garden, NodeKind.Home, garden.Nodes.Where(IsGrove).ToList())
+            || BudNear(garden, NodeKind.Home, garden.Nodes.Where(IsGrove).ToList(), anywhere: true))) { }
+        foreach (var home in garden.Nodes.Where(n => n.Spec.IsHome).ToList())
+            if (!garden.Nodes.Any(n => (IsGrove(n) || n.Forming == NodeKind.Grove) && Links(n, home) <= NearLinks))
+                BudNear(garden, NodeKind.Grove, [home]);
+        while (garden.Colony.SkillAffordable && NextSkill(garden) is { } skill && garden.BuySkill(skill)) { }
+    }
+
+    static Skill? NextSkill(Garden garden)
+    {
+        var skills = garden.Colony.Skills;
+        foreach (var s in SkillOrder) if (skills.CanReach(s) && !SkipSkills.Contains(s)) return s;
+        return SkillMap.Nodes.Select(n => (Skill?)n.Id).FirstOrDefault(id => skills.CanReach(id!.Value) && !SkipSkills.Contains(id.Value));
+    }
+
+    // Skills the player never buys (SKIP_SKILLS, for comparing runs: Strong backs left out to measure carrying slowed).
+    public static HashSet<Skill> SkipSkills = [];
+
+    // From this day on (HOME_DAY), the core track up to the Home Node is bought with genes given for it (not earned:
+    // GeneBalance only, so the genes earned stay honest), standing in for a real player, who reaches it sooner (the
+    // beta's testers bought the Hub about 2.5 to 3 times sooner than this player: docs/playtest-beta-review.md).
+    public static double? HomeNodeDay;
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Garden, StrongBox<double>> Gifted = new();
+
+    static void GiftHomeNode(Garden garden)
+    {
+        if (HomeNodeDay is not { } day || garden.HomeUnlocked || HoursOf(garden) < day * 24) return;
+        var gift = Gifted.GetValue(garden, _ => new StrongBox<double>());
+        while (!garden.HomeUnlocked && garden.Next(Track.Core) is { } core)
+        {
+            if (garden.GeneBalance < core.Cost) { gift.Value += core.Cost - garden.GeneBalance; garden.GeneBalance = core.Cost; }
+            if (!garden.Buy(Track.Core)) return;
+        }
+    }
+
+    // With no free stem link near a grove for a Home, the player prunes a lab beside one (within NearLinks, on a stem,
+    // never the last lab) to make room. Returns whether it pruned.
+    static bool RoomNearAGrove(Garden garden)
+    {
+        var groves = garden.Nodes.Where(IsGrove).ToList();
+        var lab = garden.Nodes.Where(n => IsLab(n) && n.Branches.Count == 0 && n.Parent?.Spec.Kind == NodeKind.Stem
+                && n.Parent.Parent != null && Count(garden, NodeKind.Lab) > 1)
+            .Select(n => (Node: n, Links: groves.Select(g => Links(n, g)).DefaultIfEmpty(int.MaxValue).Min()))
+            .Where(x => x.Links <= NearLinks).OrderBy(x => x.Links).Select(x => x.Node).FirstOrDefault();
+        if (lab == null) return false;
+        garden.Prune(lab);
+        return true;
+    }
+
+    // A bud on a stem's free link within NearLinks of one of these parts (the nearest first). Returns whether one started.
+    // (Anywhere: failing that, the free link nearest one, on any part but the core, however far.)
+    static bool BudNear(Garden garden, NodeKind kind, List<PlantNode> near, bool anywhere = false)
+    {
+        var spot = garden.Nodes
+            .Where(n => (anywhere ? !n.Spec.IsFruit : n.Spec.Kind == NodeKind.Stem) && n.Parent != null && garden.CanSproutFrom(n, kind))
+            .Select(n => (Node: n, Links: near.Select(m => Links(n, m)).DefaultIfEmpty(int.MaxValue).Min()))
+            .Where(x => anywhere || x.Links < NearLinks).OrderBy(x => x.Links).ThenBy(x => x.Node.Depth).ThenBy(x => x.Node.Id)
+            .Select(x => x.Node).FirstOrDefault();
+        return spot != null && garden.SproutFrom(spot, kind);
+    }
+
+    // Links between two parts along the plant (a tree: up to their common ancestor and down).
+    static int Links(PlantNode a, PlantNode b)
+    {
+        var up = new Dictionary<PlantNode, int>();
+        int d = 0;
+        for (var at = a; at != null; at = at.Parent) up[at] = d++;
+        d = 0;
+        for (var at = b; at != null; at = at.Parent, d++)
+            if (up.TryGetValue(at, out int da)) return da + d;
+        return int.MaxValue;
+    }
+
+    // A grove a Home relies on (within NearLinks of one): pruned last.
+    static bool HomesGrove(Garden garden, PlantNode grove) =>
+        Crawlers && garden.Nodes.Any(n => n.Spec.IsHome && Links(n, grove) <= NearLinks);
 
     // ==== THE HUB (Nov 4) ==== \\
 
@@ -259,7 +365,12 @@ public static class SmartPlayer
             bool shortOfPower = (Spare(garden) < -NodeSpecs.All[NodeKind.Lab].PowerPerSecond + Reserve || LabFill(garden) < 0.5f)
                 && InSlots(garden, NodeKind.Generator) >= garden.Capacity.Generators;
             var core = garden.Next(Track.Core);
-            var next = shortOfPower && garden.Next(Track.Generators) is { } generator ? generator
+            // (With crawlers: the core track up to the Home Node is bought as soon as the balance covers it, before
+            // saving for a generator. Without this, a garden whose labs run under half full saves for a generator of a
+            // million genes or more and never reaches the Home Node: 0 of 8 gardens by day 21, Dec 16.)
+            bool toHome = Crawlers && !garden.HomeUnlocked && core != null && garden.GeneBalance >= core.Cost;
+            var next = toHome ? core
+                : shortOfPower && garden.Next(Track.Generators) is { } generator ? generator
                 : core != null && garden.Next(Track.Stems) is { } stem && core.Cost <= 2 * stem.Cost ? core
                 : garden.Cheapest;
             if (next == null || !garden.Buy(next.Track)) return;
@@ -301,7 +412,7 @@ public static class SmartPlayer
                 || NeedsRoom(garden, NodeKind.Generator, garden.Capacity.Generators))
             && garden.Nodes
                 .Where(n => n.Spec.Kind is NodeKind.Lab or NodeKind.Grove && n.Parent!.Spec.Kind == NodeKind.Stem
-                    && Count(garden, n.Spec.Kind) > 1)
+                    && Count(garden, n.Spec.Kind) > 1 && !(n.Spec.Kind == NodeKind.Grove && HomesGrove(garden, n)))
                 .OrderBy(n => n.Spec.Kind == NodeKind.Lab ? 0 : 1).ThenByDescending(n => n.Depth)
                 .FirstOrDefault() is { } flower)
             garden.Prune(flower);
@@ -329,17 +440,28 @@ public static class SmartPlayer
         ? made - used + garden.Nodes.Where(n => n.FormingBud).Sum(n => Math.Min(0, NodeSpecs.All[n.Forming!.Value].PowerPerSecond))
         : 0;
 
+    // Crawlers killed by each of the player's kinds of prune (CRAWLERS=1 runs; all gardens together).
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> PruneKills = new();
+
+    static void Counted(Garden garden, string what, Action act)
+    {
+        int before = garden.Colony.Deaths.GetValueOrDefault(DeathCause.Pruned);
+        act();
+        int killed = garden.Colony.Deaths.GetValueOrDefault(DeathCause.Pruned) - before;
+        if (killed > 0) PruneKills.AddOrUpdate(what, killed, (_, k) => k + killed);
+    }
+
     static void PruneDrains(Garden garden)
     {
-        PruneWild(garden);
+        Counted(garden, "wildflowers", () => PruneWild(garden));
         // Groves past the one-per-GroveEvery-stems the garden needs only drain it and take slots: plain groves go before
         // the wild ones (a Seed Pod, then an Orchard last), the farthest first.
         while (garden.Nodes.Count(IsGrove) > GrovesWanted(garden)
-            && garden.Nodes.Where(IsGrove).OrderBy(n => GroveRank(n.Spec.Kind)).ThenByDescending(n => n.Depth).FirstOrDefault()
+            && garden.Nodes.Where(IsGrove).OrderBy(n => HomesGrove(garden, n)).ThenBy(n => GroveRank(n.Spec.Kind)).ThenByDescending(n => n.Depth).FirstOrDefault()
                 is { } grove)
             garden.Prune(grove);
-        while (Spare(garden) < 0 && FarthestLab(garden, _ => true) is { } lab) garden.Prune(lab);
-        while (FarthestLab(garden, n => n.Depth > MaxLabDepth) is { } lab) garden.Prune(lab);
+        Counted(garden, "labs while overloaded", () => { while (Spare(garden) < 0 && FarthestLab(garden, _ => true) is { } lab) garden.Prune(lab); });
+        Counted(garden, "labs too far out", () => { while (FarthestLab(garden, n => n.Depth > MaxLabDepth) is { } lab) garden.Prune(lab); });
     }
 
     static PlantNode? FarthestLab(Garden garden, Func<PlantNode, bool> which) => garden.Nodes
